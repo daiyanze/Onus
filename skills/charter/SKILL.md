@@ -133,6 +133,16 @@ Look at what exists, then do the one that fits:
 Do not name a skill `run`, `review` or `code-review`: Claude Code ships
 skills with those names.
 
+**Output style (Claude Code).** Copy `templates/output-styles/onus.md` to
+`.claude/output-styles/onus.md`. In `.claude/settings.json` (create it if
+needed), set `"outputStyle": "onus"` only if the file sets no
+`outputStyle` yet; keep every other key. This makes the style the
+project's default; it also overrides the `outputStyle` a person set in
+`~/.claude/settings.json`. Each person can still pick another with
+`/output-style`, which writes to their own `.claude/settings.local.json`
+and takes precedence. List the default under `## Default changes` in the
+PR.
+
 ## 6. The check
 
 Copy `templates/scripts/check-agent-files.mjs` and its test to `scripts/`.
@@ -155,7 +165,8 @@ Add `.runs/` to `.gitignore` (the `docket` skill's decision logs).
 ## 7. Open the pull request
 
 Follow the method you just installed: title `chore(agents): adopt the
-Onus method`; sections Why, What changed, Scope, Verification. Then
+Onus method`; sections Why, What changed, Scope, Default changes,
+Verification. Then
 start a separate agent with no context from this session and have it follow
 the `cross-examine` skill on the PR. Ask it in particular to test every
 "Enforced by" entry against the code.

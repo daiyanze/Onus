@@ -105,8 +105,7 @@ npx skills add daiyanze/Onus
 - **Claude Code：** `/plugin install onus --marketplace daiyanze/onus`
   （Claude Code 2.1.275 之前：先 `/plugin marketplace add daiyanze/Onus`，
   再 `/plugin install onus@onus`）。插件里的 skill 带插件名前缀：`/onus:charter`。
-  插件启用期间，每个会话都会使用 Onus 输出风格（简短、结果先行），取代你自己的
-  `outputStyle`；停用插件即可恢复。
+  插件还会在 `/output-style` 里提供 Onus 输出风格（简短、结果先行），名为 `onus:onus`。
 - **Claude（Cowork）：** 在 Claude 桌面应用里把 `daiyanze/Onus` 添加为插件市场，
   或者从 [最新 release](https://github.com/daiyanze/Onus/releases) 上传
   `onus.plugin`。这个文件可以用 `npm run plugin` 自己打包。
@@ -118,7 +117,9 @@ npx skills add daiyanze/Onus
 ```
 
 它会写出 `AGENTS.md`、`CLAUDE.md`、`docs/development.md` 和 `docs/lessons.md`，
-链接 skill 文件夹让每个运行时都能找到它们，加上检查脚本，然后开一个 Pull Request。
+链接 skill 文件夹让每个运行时都能找到它们，加上检查脚本，把 Onus 输出风格设为项目的
+Claude Code 默认（`.claude/output-styles/onus.md`，以及 `.claude/settings.json` 里的
+`"outputStyle": "onus"`；每个人都可以用 `/output-style` 改选别的），然后开一个 Pull Request。
 它不改任何产品代码。在 Node 项目里，它会为检查脚本加一个开发依赖（`yaml`）。
 
 **3. 完成所有者那一份。** Pull Request 里会列出来：创建三个 issue 标签（`owner:agent-ok`、`owner:human`、`owner:human+agent`），保护你的基础分支
@@ -171,7 +172,7 @@ Pi 只有在你信任该项目之后，才会加载项目里的 `.agents/skills`
   怎么命名 milestone 的。
 - **询问你：** 只问仓库本身回答不了的问题，通常是 issue 标签（默认
   `owner:agent-ok`、`owner:human`、`owner:human+agent`）和哪些路径需要你批准。
-- **写入：** 四份文档、skill 文件夹链接、检查脚本。已有的规则会迁入 `AGENTS.md`，
+- **写入：** 四份文档、skill 文件夹链接、检查脚本，以及输出风格和它在 `.claude/settings.json` 里的默认值。已有的规则会迁入 `AGENTS.md`，
   一条都不丢。已有的 `docs/development.md` 不会被覆盖：它会停下来问你。
 - **结束于：** 一个由 `cross-examine` 审查过的 Pull Request，列出只有你能做的事。
   它推断出来的不变量会标注为"（建议）"。

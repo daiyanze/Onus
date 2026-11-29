@@ -123,9 +123,8 @@ repository for you:
 - **Claude Code:** `/plugin install onus --marketplace daiyanze/onus`
   (on Claude Code before 2.1.275: `/plugin marketplace add daiyanze/Onus`,
   then `/plugin install onus@onus`). Plugin skills carry the plugin's
-  name: `/onus:charter`. The plugin also sets the Onus output style (short,
-  result-first replies) in every session while it is enabled, in place of
-  your own `outputStyle`; disable the plugin to go back.
+  name: `/onus:charter`. The plugin also offers the Onus output style
+  (short, result-first replies) in `/output-style` as `onus:onus`.
 - **Claude (Cowork):** add `daiyanze/Onus` as a plugin marketplace in the
   Claude desktop app, or upload `onus.plugin` from the
   [latest release](https://github.com/daiyanze/Onus/releases). Build that
@@ -141,7 +140,10 @@ repository for you:
 
 It writes `AGENTS.md`, `CLAUDE.md`, `docs/development.md` and
 `docs/lessons.md`, links the skill folders so every runtime finds them, adds
-the check, and opens a pull request. It changes no product code; on a Node
+the check, sets the Onus output style as the project's Claude Code default
+(`.claude/output-styles/onus.md`, `"outputStyle": "onus"` in
+`.claude/settings.json`; anyone can pick another with `/output-style`), and
+opens a pull request. It changes no product code; on a Node
 project it adds one dev dependency (`yaml`) for the check.
 
 **3. Do the owner's part.** The pull request lists it: create the three
@@ -200,7 +202,8 @@ Pi loads a project's `.agents/skills` only after you trust the project.
 - **Asks you:** only what the repository cannot say, usually the issue labels
   (defaults `owner:agent-ok`, `owner:human`, `owner:human+agent`)
   and which paths need your approval.
-- **Writes:** the four documents, the skill-folder link, the check script.
+- **Writes:** the four documents, the skill-folder link, the check script,
+  and the output style with its `.claude/settings.json` default.
   Existing rules move into `AGENTS.md`; nothing is dropped. An existing
   `docs/development.md` is not overwritten: it stops and asks.
 - **Ends with:** a pull request, reviewed by `cross-examine`, listing what
