@@ -8,5 +8,6 @@
   },
   "homepage": "https://github.com/daiyanze/Onus",
   "repository": "https://github.com/daiyanze/Onus",
-  "keywords": ["agents", "code-review", "workflow", "skills", "pull-requests"]
+  "keywords": ["agents", "code-review", "workflow", "skills", "pull-requests"],
+  "outputStyles": "./skills/charter/templates/output-styles/"
 }

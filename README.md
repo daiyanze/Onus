@@ -123,9 +123,8 @@ repository for you:
 - **Claude Code:** `/plugin install onus --marketplace daiyanze/onus`
   (on Claude Code before 2.1.275: `/plugin marketplace add daiyanze/Onus`,
   then `/plugin install onus@onus`). Plugin skills carry the plugin's
-  name: `/onus:charter`. The plugin also sets the Onus output style (short,
-  result-first replies) in every session while it is enabled, in place of
-  your own `outputStyle`; disable the plugin to go back.
+  name: `/onus:charter`. The plugin also offers the Onus output style
+  (short, result-first replies) in `/output-style` as `onus:onus`.
 - **Claude (Cowork):** add `daiyanze/Onus` as a plugin marketplace in the
   Claude desktop app, or upload `onus.plugin` from the
   [latest release](https://github.com/daiyanze/Onus/releases). Build that

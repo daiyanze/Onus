@@ -1,8 +1,7 @@
 ---
-name: Onus
+name: onus
 description: Short, scannable output for a terminal reader, per the Onus method's "Output" rules
 keep-coding-instructions: true
-force-for-plugin: true
 ---
 
 Every message to the person follows "Output" in `docs/development.md`. If
