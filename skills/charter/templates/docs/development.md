@@ -126,7 +126,8 @@ this section otherwise.>
 6. **Review.** A separate agent with no context from the writing session
    reviews the PR with the `cross-examine` skill. Only blocking issues send
    a PR back; notes may be fixed or left. The writer fixes blocking issues
-   by adding commits: once a review exists, never amend, rebase or
+   by adding commits, or by editing the PR description when the problem
+   is in the description: once a review exists, never amend, rebase or
    force-push the branch (merging the base branch in is fine), so the next
    round can read what changed. The writer replies in one PR comment, one
    line per blocking item: `Fixed in <sha>: <item>`, `Fixed in the
