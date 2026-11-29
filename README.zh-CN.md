@@ -228,7 +228,7 @@ Pi 只有在你信任该项目之后，才会加载项目里的 `.agents/skills`
 ```text
 _Review by an independent agent (<model>), at <full head SHA>._
 
-**Verdict:** approve | approve with nits | request changes - <n> blocking, <m> notes
+**Verdict:** <approve | approve with nits | request changes> - <n> blocking, <m> notes
 **Checks:** the check command's result, and where it ran.
 
 **Acceptance criteria**

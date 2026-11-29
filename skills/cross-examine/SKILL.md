@@ -197,7 +197,7 @@ is wrong, what proves it, or what to change. Write it in this shape:
 ```
 _Review by an independent agent (<model>), at <full head SHA>._
 
-**Verdict:** approve | approve with nits | request changes - <n> blocking, <m> notes
+**Verdict:** <approve | approve with nits | request changes> - <n> blocking, <m> notes
 **Checks:** the check command's result in one line, and where it ran; the
 test counts at the base and at the head.
 
@@ -236,11 +236,12 @@ written led to a problem in this review, with its signal and evidence
 Rules for the shape:
 
 1. A section with nothing in it is one line: `**Blocking issues:** none`.
-2. A blocking issue has three lines at most. If the proof needs more output,
+2. A blocking issue has three lines at most, not counting a fenced
+   replacement (rule 3). If the proof needs more output,
    put at most 5 lines of it in the review record, under the issue number.
 3. If the change is a few lines, give the replacement in a fenced block under
    the issue instead of describing it.
-4. A note is one line. Give the class of a note only if it is a nit.
+4. A note is one line.
 5. Do not summarize the PR, praise it, or explain how you found an issue.
    The proof line is the evidence; the rest of your reasoning stays in your
    own run.
@@ -314,9 +315,9 @@ A re-review is a smaller run of the same steps:
 - **Acceptance criteria block:** one line per earlier blocking item (fixed
   or not, with the evidence), then any criterion the new commits affect,
   each with the same `AC<k>` it had in the earlier review.
-- **Blocking issues block:** each earlier blocking item, in one line: `fixed
-  in <sha>`, or `still open:` and what is still wrong. Then any new blocking
-  issue, in step 7's shape. Do not repeat the earlier review.
+- **Blocking issues block:** only new blocking issues, in step 7's shape.
+  The earlier ones are in the Acceptance criteria block; do not repeat
+  them or the earlier review.
 
 ### Method notes
 

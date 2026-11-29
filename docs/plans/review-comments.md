@@ -46,9 +46,9 @@ Not taken:
 | 6 | Owner-facing lines stay in view (protected paths, defaults reserved); the audit trail folds into `<details>` "Review record" | `cross-examine` 7 |
 | 7 | No PR summary, praise or account of how a finding was found; proof output over one line goes in the record, at most 5 lines | `cross-examine` 7 |
 | 8 | Self-check before posting: delete each sentence that would not change what the writer does | `cross-examine` 7 |
-| 9 | Re-review: one line per earlier blocking item (`fixed in <sha>` / `still open:`), then new ones | `cross-examine` 8 |
+| 9 | Re-review: earlier blocking items stay in the Acceptance criteria block (one line each); the Blocking issues block holds only new ones | `cross-examine` 8 |
 | 10 | Writer's reply: one comment, one line per blocking item | `development.md` 6 |
-| 11 | "Output" points the Review row at `cross-examine` 7 | `development.md` "Output" |
+| 11 | "Output" points the Review row at `cross-examine` 7, outside its Budget | `development.md` "Output" |
 | 12 | The review template in both READMEs | `README.md`, `README.zh-CN.md` |
 
 ## Still owed
