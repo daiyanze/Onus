@@ -176,9 +176,11 @@ List in the PR what only the owner can do:
 
 ## 8. Next
 
-If the project has something a user can see or do, create its verify skill
-with `evidence-kit`. Then the owner can ask for the next issue, or plan a
-goal bigger than one issue with `brief`.
+Report with the Change shape from the `docs/development.md` you just
+installed ("Output"). Its next step: if the project has something a user
+can see or do, create its verify skill with `evidence-kit`; then the owner
+can ask for the next issue, or plan a goal bigger than one issue with
+`brief`.
 
 ### Method notes
 

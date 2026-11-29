@@ -264,7 +264,9 @@ exist on GitHub, leave it off and list it for the owner.
 
 ## 9. Report
 
-The record and the plan; any answer taken as assumed; the challenge rounds
+Shape: Plan, from `docs/development.md` ("Output") (an older copy without
+it: the `charter` skill's own `templates/docs/development.md`). It holds:
+the record and the plan; any answer taken as assumed; the challenge rounds
 and what they found; the one-way doors; the risks left open; and what the
 owner does next: review and merge the plan, ask for the issues, and label
 the ones the agent may do, starting with the riskiest.
