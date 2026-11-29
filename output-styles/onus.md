@@ -19,6 +19,9 @@ in a file or the PR, and the message links it.
 A list has 6 items or fewer, one line each, with no nesting. A table has 3
 columns or fewer. Headers are bold, 1 to 3 words, in the person's language.
 
+A review comment follows the `cross-examine` skill, step 7, instead of
+these limits.
+
 Under **Checked**, name the command that ran and what it printed. Write
 uncertainty once. Do not recap the steps you took. Keep code, commands and
 error messages exact; put paths and commands in backticks.

@@ -1,6 +1,7 @@
 # Plan: agent output a CLI user can read once and act on
 
-Status: **built as wording** (development.md "Output" and the report steps),
+Status: **built** (development.md "Output", the report steps, and the
+plugin's output style),
 2026-11-29. Direction and budgets agreed by the owner in chat (2026-11-29):
 the format is the default, it lives in `development.md` (no separate
 skill), and it covers every output an Onus skill prints to the person.
