@@ -214,8 +214,9 @@ builds on it:
 
 ## 6. Report
 
-Shape: Run report, from `docs/development.md` ("Output") (an older copy without it: the `charter` skill's own `templates/docs/development.md`).
-The items below that do not fit its budget go in the report file it links.
+Shape: Run report, from `docs/development.md` ("Output") (an older copy
+without it: the `charter` skill's own `templates/docs/development.md`). The
+items below that do not fit its budget go in the report file it links.
 
 When the condition holds, or no candidate is left:
 

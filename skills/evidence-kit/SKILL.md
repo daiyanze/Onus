@@ -80,10 +80,11 @@ checked instead.
 - Rule for later changes: when a feature file says something the app no
   longer does, fix the file in the same PR as the change that moved it.
 
-Open a PR with the skill, the harness, the CI step and a line in
-`AGENTS.md` ("How to work here") naming the skill. Follow
-`docs/development.md` for the PR and the independent review, and report with
-its Change shape ("Output") (an older copy without it: the `charter` skill's own `templates/docs/development.md`).
+Open a PR with the skill, the harness, the CI step and a line in `AGENTS.md`
+("How to work here") naming the skill. Follow `docs/development.md` for the
+PR and the independent review, and report with its Change shape ("Output")
+(an older copy without it: the `charter` skill's own
+`templates/docs/development.md`).
 
 ### Method notes
 

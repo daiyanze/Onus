@@ -101,10 +101,11 @@ decided it.
 ## 4. Report
 
 Shape: Change, or Blocked for a parked issue, or Answer for an Investigation
-or a Spike, from `docs/development.md` ("Output") (an older copy without it: the `charter` skill's own `templates/docs/development.md`).
-It holds: the PR link, what was not verified locally, the review verdict, and what
-needs the owner. For an Investigation or a Spike: the link to the answer in
-the issue, and whether the issue is closed.
+or a Spike, from `docs/development.md` ("Output") (an older copy without it:
+the `charter` skill's own `templates/docs/development.md`). It holds: the PR
+link, what was not verified locally, the review verdict, and what needs the
+owner. For an Investigation or a Spike: the link to the answer in the issue,
+and whether the issue is closed.
 
 ### Method notes
 
