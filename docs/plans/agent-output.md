@@ -1,6 +1,7 @@
 # Plan: agent output a CLI user can read once and act on
 
-Status: **built as wording** (development.md "Output" and the report steps),
+Status: **built** (development.md "Output", the report steps, and the
+plugin's output style),
 2026-11-29. Direction and budgets agreed by the owner in chat (2026-11-29):
 the format is the default, it lives in `development.md` (no separate
 skill), and it covers every output an Onus skill prints to the person.
@@ -51,12 +52,10 @@ teach surface traits). One shape per output type instead.
 | --- | --- | --- |
 | 1 | "Output": shapes, budget (3 / 15 / 30 lines), content rules; long reports go to a linked file | `development.md` |
 | 2 | Each report step names its shape and nothing more about format | `take-case` 4, `brief` 9, `docket` 6, `charter` 8, `evidence-kit` 4, `petition` 6 |
+| 3 | Output style, applied whenever the plugin is enabled (`force-for-plugin: true`), `keep-coding-instructions: true`; shipped in the plugin zip | `output-styles/onus.md`; `package.json` `plugin` |
 
 ## Still owed
 
-- Output style `output-styles/onus.md`, on by default. Shipping it needs
-  the `plugin` script in `package.json` (protected): its own PR for the
-  owner.
 - An Exhibit row in "Output", added with the `exhibit` skill (#70).
 - `cross-examine`'s output, in the review-comments PR.
 - A check script for the budget (lines by shape, nesting, table width),

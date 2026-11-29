@@ -105,6 +105,8 @@ npx skills add daiyanze/Onus
 - **Claude Code：** `/plugin install onus --marketplace daiyanze/onus`
   （Claude Code 2.1.275 之前：先 `/plugin marketplace add daiyanze/Onus`，
   再 `/plugin install onus@onus`）。插件里的 skill 带插件名前缀：`/onus:charter`。
+  插件启用期间，每个会话都会使用 Onus 输出风格（简短、结果先行），取代你自己的
+  `outputStyle`；停用插件即可恢复。
 - **Claude（Cowork）：** 在 Claude 桌面应用里把 `daiyanze/Onus` 添加为插件市场，
   或者从 [最新 release](https://github.com/daiyanze/Onus/releases) 上传
   `onus.plugin`。这个文件可以用 `npm run plugin` 自己打包。
