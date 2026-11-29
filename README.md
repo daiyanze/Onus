@@ -268,24 +268,29 @@ Run it in a new session or a new agent, never in the one that wrote the PR.
   security, cannot be undone, test weakening, scope); everything else is a
   note that never sends the PR back. The first round lists every blocking
   issue; later rounds check those and the new commits only.
-- **Posts** one comment and reads it back:
+- **Posts** one comment and reads it back. Each blocking issue is three
+  lines (what is wrong, the proof, the change); each note is one line; the
+  audit trail is folded away:
 
 ```text
 _Review by an independent agent (<model>), at <full head SHA>._
 
-**Verdict:** approve | approve with nits | request changes
+**Verdict:** approve | approve with nits | request changes - <n> blocking, <m> notes
 **Checks:** the check command's result, and where it ran.
 
 **Acceptance criteria**
 - AC<k> <criterion>: met | not met | cannot tell - the evidence.
 
 **Blocking issues**
-1. [<class>] <file:line permalink> what is wrong, why it matters, how it was
-   confirmed, and the change expected.
+1. `blocking(<class>)` <file:line permalink>: what is wrong, in one line.
+   Proof: the command and its output, or the rule and the lines.
+   Change: what the writer must change.
 
 **Non-blocking notes**
-**Claims checked** / **Not checked** / **How this review ran**
-**Second model** / **Protected paths touched** / **Defaults reserved**
+- `note`: one line.
+
+**Protected paths touched** / **Defaults reserved**
+<details>: Claims checked, Not checked, How this review ran, Second model, Method notes
 ```
 
 ### `brief`: design a goal and split it into issues
