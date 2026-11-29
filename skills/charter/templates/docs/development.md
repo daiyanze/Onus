@@ -128,7 +128,9 @@ this section otherwise.>
    a PR back; notes may be fixed or left. The writer fixes blocking issues
    by adding commits: once a review exists, never amend, rebase or
    force-push the branch (merging the base branch in is fine), so the next
-   round can read what changed. A new agent re-reviews. A review that only
+   round can read what changed. The writer replies in one PR comment, one
+   line per blocking item: `Fixed in <sha>: <item>`, or `Not fixed: <item>`
+   and why. A new agent re-reviews. A review that only
    stopped the PR for its size is not a round. The loop stops when
    one blocking item is still not fixed after two rounds, or after three
    rounds without approval. Then do not try another fix: test the premise
@@ -322,6 +324,7 @@ use `#` headers.
 | Run report (`docket`) | **Result**: the exit condition, holds or not, with the command · **Merged** / **Waiting**: one line per PR · **Needs you**: each decision with a recommendation · **Risks** if any |
 | Blocked | Line 1: what failed and where · **Tried** at most 3 · **Next**: one recommendation, or the question |
 | Petition | **Draft**: path and status · **Change** 1 line · **Why** 1 to 2 lines, with an evidence link · **Tried locally**: the draft's `trial` field |
+| Review | `cross-examine` step 7, which sets its whole shape and limits; nothing else in this section applies to it |
 | Progress | One line, at a phase change or a finding |
 
 A report ends with **Method notes**: one line per note, or `none`

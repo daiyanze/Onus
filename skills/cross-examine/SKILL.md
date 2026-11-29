@@ -191,12 +191,13 @@ expect: a later round checks these and the new commits, not the rest
 
 ## 7. Output
 
-One comment:
+One comment. The writer reads it once and acts on it: each line says what
+is wrong, what proves it, or what to change. Write it in this shape:
 
 ```
 _Review by an independent agent (<model>), at <full head SHA>._
 
-**Verdict:** approve | approve with nits | request changes
+**Verdict:** <approve | approve with nits | request changes> - <n> blocking, <m> notes
 **Checks:** the check command's result in one line, and where it ran; the
 test counts at the base and at the head.
 
@@ -204,12 +205,19 @@ test counts at the base and at the head.
 - AC<k> <criterion>: met | not met | cannot tell - the evidence.
 
 **Blocking issues**
-1. [<class>] <file:line permalink> what is wrong, why it matters, how it was
-   confirmed (the command and the output it printed, or the rule and the
-   lines), and the change you expect.
+1. `blocking(<class>)` <file:line permalink>: what is wrong, in one line.
+   Proof: the command and the output line that shows it, or the rule and the lines.
+   Change: what the writer must change.
 
 **Non-blocking notes**
-- ...
+- `note`: one line. (`nit` for a nit.)
+
+**Protected paths touched:** list them, or "none".
+**Defaults reserved:** each `reserved` line of `## Default changes`, and
+each default of a reserved kind the change sets or changes that the list
+leaves out (question 6), or "none".
+
+<details><summary>Review record</summary>
 
 **Claims checked:** each claim from the description (in a re-review: from
 the writer's reply): confirmed, or not.
@@ -218,14 +226,27 @@ the writer's reply): confirmed, or not.
 repository has no `AGENTS.md`; whether the passes were separate agents or
 shared one context; whether the diff was read before the description.
 **Second model:** <model>, or "none available", or "not needed".
-**Protected paths touched:** list them, or "none".
-**Defaults reserved:** each `reserved` line of `## Default changes`, and
-each default of a reserved kind the change sets or changes that the list
-leaves out (question 6), or "none".
 **Method notes:** each place where following this skill or the method as
 written led to a problem in this review, with its signal and evidence
 (`docs/development.md`, "Method notes"), or "none".
+
+</details>
 ```
+
+Rules for the shape:
+
+1. A section with nothing in it is one line: `**Blocking issues:** none`.
+2. A blocking issue has three lines at most, not counting a fenced
+   replacement (rule 3). If the proof needs more output,
+   put at most 5 lines of it in the review record, under the issue number.
+3. If the change is a few lines, give the replacement in a fenced block under
+   the issue instead of describing it.
+4. A note is one line.
+5. Do not summarize the PR, praise it, or explain how you found an issue.
+   The proof line is the evidence; the rest of your reasoning stays in your
+   own run.
+6. Before posting, read each sentence and ask: without it, would the writer
+   do anything differently? If not, delete it.
 
 Each criterion line starts with `AC<k>`, `<k>` being the criterion's place
 in the issue's list (step 3), and keeps the criterion's own words, shortened
@@ -294,6 +315,9 @@ A re-review is a smaller run of the same steps:
 - **Acceptance criteria block:** one line per earlier blocking item (fixed
   or not, with the evidence), then any criterion the new commits affect,
   each with the same `AC<k>` it had in the earlier review.
+- **Blocking issues block:** only new blocking issues, in step 7's shape.
+  The earlier ones are in the Acceptance criteria block; do not repeat
+  them or the earlier review.
 
 ### Method notes
 

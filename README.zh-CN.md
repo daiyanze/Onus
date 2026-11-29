@@ -222,24 +222,28 @@ Pi 只有在你信任该项目之后，才会加载项目里的 `.agents/skills`
 - **分三轮查找**（规则、bug、测试证据），然后丢掉所有它证明不了的候选问题。
   只有五类问题算阻塞（正确性、规则与安全、不可撤销、测试放水、范围），其余都是不会
   打回 PR 的备注。第一轮列齐所有阻塞项，之后几轮只查这些和新提交。
-- **发布** 一条评论，并回读确认：
+- **发布** 一条评论，并回读确认。每个阻塞项三行（错在哪、证据、要改什么），每条备注一行，
+  审查记录折叠起来：
 
 ```text
 _Review by an independent agent (<model>), at <full head SHA>._
 
-**Verdict:** approve | approve with nits | request changes
+**Verdict:** <approve | approve with nits | request changes> - <n> blocking, <m> notes
 **Checks:** the check command's result, and where it ran.
 
 **Acceptance criteria**
 - AC<k> <criterion>: met | not met | cannot tell - the evidence.
 
 **Blocking issues**
-1. [<class>] <file:line permalink> what is wrong, why it matters, how it was
-   confirmed, and the change expected.
+1. `blocking(<class>)` <file:line permalink>: what is wrong, in one line.
+   Proof: the command and its output, or the rule and the lines.
+   Change: what the writer must change.
 
 **Non-blocking notes**
-**Claims checked** / **Not checked** / **How this review ran**
-**Second model** / **Protected paths touched** / **Defaults reserved**
+- `note`: one line.
+
+**Protected paths touched** / **Defaults reserved**
+<details>: Claims checked, Not checked, How this review ran, Second model, Method notes
 ```
 
 ### `brief`：设计一个目标并拆成 issue
