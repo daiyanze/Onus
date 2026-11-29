@@ -142,7 +142,9 @@ The headings under the title are the form's field ids. Check that
 `.runs/` is in `.gitignore` (`git check-ignore .runs/petitions`); if it is
 not, say so and write the draft anyway, outside any commit.
 
-Report the draft's path and status. An agent that wrote it adds to its
+Report the draft's path and status, with the Petition shape from
+`docs/development.md` ("Output"; an older copy without it: the `charter`
+skill's own `templates/docs/development.md`). An agent that wrote it adds to its
 report's `Method notes`: `Drafted a petition: <path>. Run petition to send
 it.`
 

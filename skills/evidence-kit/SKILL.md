@@ -82,7 +82,8 @@ checked instead.
 
 Open a PR with the skill, the harness, the CI step and a line in
 `AGENTS.md` ("How to work here") naming the skill. Follow
-`docs/development.md` for the PR and the independent review.
+`docs/development.md` for the PR and the independent review, and report with
+its Change shape ("Output") (an older copy without it: the `charter` skill's own `templates/docs/development.md`).
 
 ### Method notes
 

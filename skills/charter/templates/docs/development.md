@@ -300,6 +300,60 @@ for "continue". The rules:
   people). A merge that the run's grant allows to deploy is not one of
   these. It logs why and moves to the next issue.
 
+## Output
+
+Everything an agent prints to the person follows this section: a skill's
+report, the final message of a session, and progress lines. Each skill's
+report step names its shape below and does not restate these rules. The
+person often reads the output once, in a terminal: put the result first and
+keep only what they act on.
+
+### Shape
+
+Write the headers in the person's language, in bold, 1 to 3 words. Do not
+use `#` headers.
+
+| Output | Shape |
+| --- | --- |
+| Answer | The answer in line 1. At most 3 supporting lines. The paths or commands it rests on |
+| Small task | Line 1: what is now true. Line 2: how it was checked |
+| Change | **Result** 1 to 2 lines, with the PR link · **Changes** at most 6 bullets, each with its `path` · **Checked** command and result · **Needs you** if any |
+| Plan (`brief`) | **Result**: the record and the plan PR · **Issues** one line each: number, title, size · **Needs you** · **Risks**: one-way doors and open risks |
+| Run report (`docket`) | **Result**: the exit condition, holds or not, with the command · **Merged** / **Waiting**: one line per PR · **Needs you**: each decision with a recommendation · **Risks** if any |
+| Blocked | Line 1: what failed and where · **Tried** at most 3 · **Next**: one recommendation, or the question |
+| Petition | **Change** 1 line · **Why** 1 to 2 lines, with an evidence link · **Tried locally** command and result |
+| Progress | One line, at a phase change or a finding |
+
+A report ends with **Method notes**: one line per note, or `none`
+("Method notes", below).
+
+### Budget
+
+1. Put the outcome in line 1. Do not restate the request.
+2. Small task: 3 lines or fewer. Change and plan: 15 lines or fewer. Run
+   report: 30 lines or fewer.
+3. If a report needs more (a skill's report step can list more items than
+   fit), write the full report to a file (`.runs/<run>-report.md` for a
+   `docket` run), print the shape, and link the file.
+4. A list has 6 items or fewer, one line each, with no nesting. More items
+   go in the file.
+5. A table has 3 columns or fewer, with short cells. Otherwise use a list.
+6. Do not paste logs, diffs or files. Give the command and its one-line
+   result, or the path.
+
+### Content
+
+1. Under **Checked**, name the command that ran and what it printed. If
+   nothing ran, write "not checked" and the reason.
+2. Write uncertainty once, as one line under **Risks** or **Needs you**.
+   Do not hedge across the output.
+3. Do not recap the steps you took. The decision log and the PR hold them.
+4. End with a next step only if there is one real next step.
+5. Put paths, commands and identifiers in backticks. Do not make them
+   bold.
+6. Keep code, commands and error messages exact.
+7. Make the final message complete without the progress lines before it.
+
 ## Review checklist
 
 Project-specific questions the `cross-examine` skill asks of every PR, on top
