@@ -21,8 +21,11 @@ detection rate, so the diff is read before the description.
 
 Stop without commenting if the PR is closed or a draft, or if it already has
 a comment that starts with `_Review by an independent agent` and names the
-current head SHA, unless that comment was a size stop (below) and the
-linked issue has since granted more.
+current head SHA. Two cases go on all the same: that comment was a size
+stop (below) and the linked issue has since granted more; or its verdict
+was request changes and the writer has since replied that the fix is in
+the PR description, with no new commit (`docs/development.md`, step 6).
+The second is a re-review (step 8) whose diff is empty.
 
 Then count the change: `git diff --shortstat <base>...<head>`, leaving out
 by path only generated code, lockfiles and recorded snapshots

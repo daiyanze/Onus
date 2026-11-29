@@ -129,7 +129,8 @@ this section otherwise.>
    by adding commits: once a review exists, never amend, rebase or
    force-push the branch (merging the base branch in is fine), so the next
    round can read what changed. The writer replies in one PR comment, one
-   line per blocking item: `Fixed in <sha>: <item>`, or `Not fixed: <item>`
+   line per blocking item: `Fixed in <sha>: <item>`, `Fixed in the
+   description: <item>` when no commit was needed, or `Not fixed: <item>`
    and why. A new agent re-reviews. A review that only
    stopped the PR for its size is not a round. The loop stops when
    one blocking item is still not fixed after two rounds, or after three

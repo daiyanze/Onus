@@ -50,6 +50,7 @@ Not taken:
 | 10 | Writer's reply: one comment, one line per blocking item | `development.md` 6 |
 | 11 | "Output" points the Review row at `cross-examine` 7, outside its Budget | `development.md` "Output" |
 | 12 | The review template in both READMEs | `README.md`, `README.zh-CN.md` |
+| 13 | Step 1 goes on when the writer replied that a blocking item was fixed in the description only (found on PR #84); the reply line `Fixed in the description: <item>` | `cross-examine` 1; `development.md` 6 |
 
 ## Still owed
 
@@ -57,8 +58,5 @@ Not taken:
   commit. Needs a way to count it first.
 - A check script for the shape (three-line blocking items, one-line
   notes), under `skills/charter/templates/scripts/` (protected): its own PR.
-- `cross-examine` step 1 stops when a review already names the head SHA,
-  but a description-only fix needs a re-review on the same SHA (found on
-  PR #84). Its own PR.
 - A trial on `daiyanze/onus-test`: comment length and address rate before
   and after, with no blocking issue missed.
