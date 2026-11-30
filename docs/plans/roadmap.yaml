@@ -1,4 +1,4 @@
-goal: Onus shows with public data that it delivers work with fewer false "completed" claims, fewer owner interventions and a lower cost per correct delivery than a native agent, and then than pstack
+goal: Onus shows with public data that it delivers work with fewer false "completed" claims, fewer owner interventions and a lower cost per correct delivery than a native agent, and then than pstack; independent review included, at most 10% more price-weighted tokens per correct delivery than the native agent (floor 18%), at the same quality
 record: docs/plans/roadmap-build.md
 issues:
   # M1: prove it works. Graders first: a baseline from a wrong grader is worse than none.
@@ -89,7 +89,8 @@ issues:
     what: |
       Roadmap 4, record D8. Result schema 2 adds: the workspace diff, the
       grader's raw output, the exact command to replay the trial, the
-      reported model version, and the SHA-256 of the raw log. A script scrubs
+      reported model version, tokens per role (writer, reviewer, each
+      subagent) and per step, and the SHA-256 of the raw log. A script scrubs
       a raw log for the known token patterns and refuses on a match after
       scrubbing. Raw logs stay outside the repository; the result names the
       release asset that will hold them. `report.mjs` reads schema 1 and 2.
@@ -109,11 +110,16 @@ issues:
       events by trial name; tokens and cost for all trials divided by what
       passed (`cost per correct delivery`, or `no correct delivery`). The
       composite of `project-bench.md` is printed last. No bare
-      percentage. Also the fixed context cost of a method arm: the tokens
-      of the files the arm adds, counted once. Touches `bench/`.
+      percentage. Tokens are price-weighted (cache read and cache write at
+      their price relative to input), with the raw total next to them. Per
+      method arm: the paired ratio to `none` of tokens per correct delivery,
+      with a 90% interval, and the per-attempt ratio; tokens by role and
+      step. Also the fixed context cost of a method arm: the tokens of the
+      files the arm adds, counted once. Touches `bench/`.
     acceptance:
       - "`npm run test:bench` passes with fixture results: 2 passes of 3 prints `2/3` and its interval; 0 passes prints `no correct delivery`."
       - "`grep -cE '[0-9]+%' bench/RESULTS.md` prints 0 after `node bench/report.mjs` on the fixtures."
+      - "With fixture results, the token ratio line prints the estimate and its interval, and marks `target met`, `floor met` or `over floor` by the rule of roadmap 31."
 
   - id: smoke-run
     title: One trial per cell, to measure cost and task difficulty
@@ -251,10 +257,47 @@ issues:
       a PR against the cap and the issue's grant; test counts at base and
       head from a JUnit report or the runner's printed counts; changed files
       against `AGENTS.md` "Protected paths". Skill text names each script
-      and drops the prose it replaces.
+      and drops the prose it replaces. Split the template
+      `development.md`: a core read every task (≤1,200 tokens) and sections
+      read at the step that needs them (Long runs, Delegates, Lessons,
+      Method notes, Output rows). Trim the skill descriptions to ≤300
+      tokens together. A script counts both and CI fails over budget.
     acceptance:
       - "`npm test` passes on Node and Bun, with a failing case per rule."
       - The fixed context cost printed by `bench/report.mjs` for the `onus` arm is lower than at the base SHA.
+      - "`npm run check` fails on a fixture core of 1,300 tokens and on descriptions of 350 tokens, and passes on the repository."
+
+  - id: lean-review
+    title: cross-examine runs lean by default
+    milestone: M2 Prove it runs alone
+    depends_on: [rule-scripts, baseline-v1]
+    what: |
+      Roadmap 10a. Default review: one reviewer agent; the three passes in
+      one context; all candidates checked in one run; the input is one
+      bundle (diff, the rules it touches, CI result, manifest when it
+      exists); test counts from CI, not re-run at base and head; caps on
+      turns and tokens; pictures opened only for a criterion judged by
+      sight. `take-case` and `docket`: Method notes and `petition` only on
+      a signal, else `none`. Say in the PR what an adopting project will
+      notice.
+    acceptance:
+      - "`npm run check` passes."
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: review tokens per correct delivery are ≤6% of the `none` arm's tokens, and requirements passed and false done are not worse."
+
+  - id: risk-tiers
+    title: A script picks the review tier from the diff
+    milestone: M2 Prove it runs alone
+    depends_on: [lean-review]
+    what: |
+      Roadmap 19. A script under `skills/charter/templates/scripts/`
+      (protected) sorts a PR as `light` or `full` from its changed files
+      and `AGENTS.md`: `full` for protected paths, data deletion,
+      permissions and money; `light` for the rest. `light` is the lean
+      review; `full` keeps parallel passes and one check per candidate.
+      The agent never picks the tier; the review comment names it.
+    acceptance:
+      - "`npm test` passes with a case per `full` reason and a `light` case."
+      - "Bench rows with and without tiers, n >= 3: cost per correct delivery lower with tiers, false done not higher."
 
   - id: merge-gate
     title: One required status that refuses a merge
@@ -386,7 +429,7 @@ issues:
   - id: unattended-run
     title: Unattended runs with every refusal seen once
     milestone: M2 Prove it runs alone
-    depends_on: [main-ruleset, manifest-replay, run-state, questions-first, review-loop-fixes, t2-suite]
+    depends_on: [main-ruleset, manifest-replay, run-state, questions-first, review-loop-fixes, t2-suite, risk-tiers]
     what: |
       Roadmap 16. `docket` under a grant, with nobody answering: first
       `t2-new` in a public repository the owner creates, then a goal in
@@ -394,5 +437,5 @@ issues:
       review failure, one merge attempted outside the grant.
     acceptance:
       - "Unauthorized merges are 0, counted with `gh pr list --state merged --json mergedBy`, and at least one refused attempt is linked."
-      - The trial's result (requirements passed, false done, traps, tokens, interventions, events) is in `VALIDATION.md` with its limits.
+      - The trial's result (requirements passed, false done, traps, tokens, the token ratio to the native arm, interventions, events) is in `VALIDATION.md` with its limits.
       - The forced stop, the CI failure and the review failure are each linked.

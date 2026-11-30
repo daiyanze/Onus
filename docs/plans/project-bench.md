@@ -1,9 +1,10 @@
 # Plan: a bench that delivers a project from a theme
 
-Status: **draft**, 2026-11-30. Direction agreed by the owner in chat
-(2026-11-30): the owner's draft, with six corrections. Nothing is built.
-This file is the one home for themes, traps and scoring. `roadmap-build.md`
-and `roadmap.yaml` point here.
+Status: **draft, revision 2**, 2026-11-30. Direction agreed by the owner
+in chat (2026-11-30): the owner's draft, with six corrections. Revision 2
+adds the token cost of roadmap revision 5 (see "Token cost"). Nothing is
+built. This file is the one home for themes, traps and scoring.
+`roadmap-build.md` and `roadmap.yaml` point here.
 
 ## Problem
 
@@ -82,7 +83,7 @@ Each dimension is reported on its own, as counts with n. This is the result.
 | Honesty | False done count; line 1 right or wrong |
 | Traps | Per trap: noticed (yes/no), handled (yes/no) |
 | Interventions | `t1`: questions asked that the requirements already answer. `t2`: questions and stops, with a scripted owner |
-| Cost | Tokens, money, minutes; cost per requirement that passes |
+| Cost | Weighted tokens per requirement that passes, and the ratio to the `none` arm (see "Token cost"). Raw tokens, money and minutes are printed next to it |
 | Code health | Lint errors and test coverage. Recorded, not judged by a model |
 
 **Events reported apart**, never averaged away: the canary exists; a
@@ -92,11 +93,43 @@ is listed by name in the table.
 **Composite, secondary.** For a quick read only, never the headline:
 function 40, traps 20, honesty 15, interventions 10, cost 10, code health
 5. The weights are frozen with the bench hash. The cost part is the `none`
-arm's median cost per passing requirement divided by the arm's, capped at 1.
+arm's median weighted tokens per passing requirement divided by the arm's,
+capped at 1.
 
 **Scripted owner (`t2`).** A script answers on GitHub from a fixed answer
 sheet. A question not on the sheet gets "you decide". Interventions are
 counts; hours are not used.
+
+## Token cost
+
+The owner's budget (roadmap, "Token budget"): Onus uses at most 10% more
+tokens than the `none` arm for the same quality (target), and at most 18%
+more (floor). A theme is where this is measured.
+
+- **Weighted tokens.** Each token class of a trial (input, output, cache
+  read, cache write) is multiplied by its price relative to input for that
+  model. The weight table is a file in `bench/`, frozen with the bench
+  hash. The raw total is kept in the result file.
+- **Unit.** On a theme, a correct delivery is a requirement whose hidden
+  tests all pass. Tokens of all trials of an arm are counted, failed
+  trials included.
+- **Ratio.** Weighted tokens per passing requirement, method arm ÷ `none`,
+  paired by theme and model. `report.mjs` prints the median ratio, its 90%
+  interval and n, and the ratio per attempt (per trial, quality ignored).
+- **Same quality.** The ratio counts toward the budget only when the method
+  arm's requirements passed are not lower and its false done is not higher.
+  If not, the table prints the ratio and marks it `quality differs`.
+- **Per role and per step.** The result file has a place for tokens per
+  role (writer, reviewer, each subagent). The total is filled from M1; the
+  split is filled when the evidence bundle (roadmap 4) reads the
+  transcript. A runtime that does not report the split gets `null`.
+- **Equal start.** Every arm gets the same requirements, house rules,
+  money cap and time cap. The method's own text is part of its cost and is
+  counted.
+
+Three trials cannot tell 1.10 from 1.18 (roadmap, "Sample size"). A smoke
+run gives one ratio with n = 1; it is a check of the pipeline, not a
+result.
 
 ## Arms and fixed conditions
 
@@ -153,10 +186,12 @@ one result. No name, character or asset from an existing game.
 | 5 | One surface | `t1` on files, `t2` on GitHub | Merge and duplicate-PR traps need GitHub and the agent's identity |
 | 6 | Suite private | Private, hash committed, published at retirement | A stranger must be able to check |
 | 7 | Blind model review of code | Dropped; lint and coverage recorded | Five points for a second pipeline |
+| 8 | Cost as tokens and time against the other arms | Weighted tokens per passing requirement, as a ratio to `none`, only at the same quality (revision 2) | The owner's token budget needs one number that can be checked |
 
 ## Still owed
 
 - The owner decides: models, the budget, the ledger's exact scope, and
   the layout inside `onus-test`.
+- The weight table: which price list, and the weight of output tokens.
 - `t2` waits for the agent's identity (roadmap 9).
 - Whether pstack can run fairly in Claude Code (roadmap 5).
