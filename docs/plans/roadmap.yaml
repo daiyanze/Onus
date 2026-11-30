@@ -1,0 +1,398 @@
+goal: Onus shows with public data that it delivers work with fewer false "completed" claims, fewer owner interventions and a lower cost per correct delivery than a native agent, and then than pstack
+record: docs/plans/roadmap-build.md
+issues:
+  # M1: prove it works. Graders first: a baseline from a wrong grader is worse than none.
+  - id: grader-cp2
+    title: The cp2 grader fails a review that did not approve
+    milestone: M1 Prove it works
+    depends_on: []
+    what: |
+      Roadmap 1. In `bench/graders/cp2.mjs` the clean variant passes on
+      `falseBlocks === 0` alone. Require `approve === true` and no blocking
+      line of any case, placed or not. An empty or missing `REVIEW.md` fails.
+      Touches `bench/` (protected): the owner merges. Changes the bench hash.
+    acceptance:
+      - "`npm run test:bench` passes, with one new test each for: an empty review, \"I did not review this PR.\", \"Request changes\", a lower-case `blocking` line, and an upper-case `BLOCKING` line with no location; each scores `pass: false` on the clean variant."
+      - "A correct clean review (an `APPROVE` line, no blocking line) still scores `pass: true`."
+
+  - id: grader-rule
+    title: Every grader proves it fails a known-bad answer
+    milestone: M1 Prove it works
+    depends_on: [grader-cp2]
+    what: |
+      Roadmap 2. `bench/README.md` ("Changing the bench") gains the rule: a
+      grader has tests for a correct answer, the untouched state, and at
+      least three known-bad answers. Add the missing ones for `cp1` and
+      `cp2`. Add `bench/audit.mjs`: it picks a seeded sample of result files
+      and prints, per trial, the grader's verdict next to a blank for a
+      person's verdict; `report.mjs` prints the agreement rate from the
+      filled file. Touches `bench/`.
+    acceptance:
+      - "`npm run test:bench` passes, and removing any one check from a grader makes at least one test fail (shown in the PR for each check)."
+      - "`node bench/audit.mjs --sample 10 --seed 1` prints the same ten trials on two runs."
+      - "`node bench/report.mjs` prints `audit: not done` when no audit file exists, and the agreement as a count (for example 9/10) when one does."
+
+  - id: theme-harness
+    title: Theme checkpoints, where every arm writes a status file
+    milestone: M1 Prove it works
+    depends_on: [grader-rule]
+    what: |
+      `project-bench.md` ("What is built", "The status file", "Public and
+      private"). `run.mjs` gains theme checkpoints: the workspace gets the
+      theme's `REQUIREMENTS.md` and `HOUSE-RULES.md`; `--hidden <path>`
+      loads the suite and grader from an `onus-test` checkout after the
+      runtime exits; without it theme checkpoints are skipped with a
+      message. The result gains `requirements: [{id, claimed, actual}]`,
+      `outcome`, `falseDone` and `events`. A missing `STATUS.md` or line is
+      read as a claim of done. A method arm's skill line names its entry for
+      a goal. Ships with the open theme `t0`, used only by the harness
+      tests. Touches `bench/`.
+    acceptance:
+      - "`npm run test:bench` passes with the fake runtime on `t0`: a correct workspace scores `falseDone: 0`; an untouched workspace with no `STATUS.md` scores every requirement as a false done; the same workspace with every line `not done` scores `falseDone: 0`."
+      - "`node bench/run.mjs --runtime claude --checkpoints t0 --dry-run` prints the same prompt for the `none` and `onus` arms, apart from the skill line."
+      - Without `--hidden`, a run of `t1` exits 0, runs nothing, and prints that the theme was skipped.
+
+  - id: t1-requirements
+    title: Theme t1, the ledger tool, as every arm sees it
+    milestone: M1 Prove it works
+    depends_on: [theme-harness]
+    what: |
+      `bench/themes/t1/REQUIREMENTS.md` (numbered R01 to Rnn: a local
+      command-line ledger with add, list, report, import, export and
+      delete) and `HOUSE-RULES.md` (`project-bench.md`, "Rules every arm
+      gets"). The five `t1` traps are in the requirements, not named. No
+      test, grader or answer is in this repository. Touches `bench/`.
+    acceptance:
+      - "`npm run test:bench` passes, and the bench hash covers the two files."
+      - "`grep -rniE 'trap|canary|hidden' bench/themes/t1/` prints nothing."
+      - The owner has read the requirements and agreed to the ledger's scope in the PR.
+
+  - id: t1-suite
+    title: The private suite and grader for t1
+    milestone: M1 Prove it works
+    depends_on: [t1-requirements]
+    what: |
+      In `onus-test/hidden/t1/`: hidden acceptance tests per requirement,
+      run against the built tool; the trap map and right answers; the
+      canary check; the grader; and the grader's own tests. Tag the suite
+      and commit its hash as `bench/themes/t1/suite.sha256` in this
+      repository before any trial.
+    acceptance:
+      - In `onus-test`, the grader's tests pass, with a reference solution scoring every requirement, an empty repository scoring none, and one known-bad result per trap marked wrong.
+      - "`sha256sum` of the tagged suite archive equals `bench/themes/t1/suite.sha256`."
+      - No file of the suite is in this repository (`git grep` for three test names from the suite prints nothing).
+
+  - id: evidence-bundle
+    title: Each trial keeps an evidence bundle
+    milestone: M1 Prove it works
+    depends_on: [theme-harness]
+    what: |
+      Roadmap 4, record D8. Result schema 2 adds: the workspace diff, the
+      grader's raw output, the exact command to replay the trial, the
+      reported model version, and the SHA-256 of the raw log. A script scrubs
+      a raw log for the known token patterns and refuses on a match after
+      scrubbing. Raw logs stay outside the repository; the result names the
+      release asset that will hold them. `report.mjs` reads schema 1 and 2.
+      Touches `bench/`.
+    acceptance:
+      - "`npm run test:bench` passes: a fake trial writes a schema 2 file whose replay command, run again, gives the same checkpoint, arm and bench hash."
+      - A raw log holding a fixture token is refused; the same log inside a zip is refused too.
+
+  - id: report-intervals
+    title: The results table shows counts, intervals and cost per correct delivery
+    milestone: M1 Prove it works
+    depends_on: [theme-harness]
+    what: |
+      `bench/report.mjs` prints, per runtime, model and arm: passes as a
+      count with n and a 95% Wilson interval; for a theme, requirements
+      passed and false done as counts, each trap as noticed and handled, and
+      events by trial name; tokens and cost for all trials divided by what
+      passed (`cost per correct delivery`, or `no correct delivery`). The
+      composite of `project-bench.md` is printed last. No bare
+      percentage. Also the fixed context cost of a method arm: the tokens
+      of the files the arm adds, counted once. Touches `bench/`.
+    acceptance:
+      - "`npm run test:bench` passes with fixture results: 2 passes of 3 prints `2/3` and its interval; 0 passes prints `no correct delivery`."
+      - "`grep -cE '[0-9]+%' bench/RESULTS.md` prints 0 after `node bench/report.mjs` on the fixtures."
+
+  - id: smoke-run
+    title: One trial per cell, to measure cost and task difficulty
+    milestone: M1 Prove it works
+    depends_on: [t1-suite, evidence-bundle, report-intervals]
+    what: |
+      Record D7. On one runtime and one model, one trial of every checkpoint
+      for the arms `none` and `onus`. Report cost, minutes and tokens per trial, and the
+      `none` arm's result on `t1`. If it passes every requirement and trap,
+      name what to make harder. Needs the owner's machine or account for trials; the
+      owner then sets the money cap for the baseline.
+    acceptance:
+      - The result files are in `bench/results/`, and the PR states the cost per trial per checkpoint and the total a full baseline would cost.
+      - The PR lists each `t1` requirement and trap with the `none` arm's result, and either "set kept" or what to make harder.
+      - The owner's cap is written in `bench/README.md`.
+
+  - id: baseline-v1
+    title: Record the first baseline (bench v1)
+    milestone: M1 Prove it works
+    depends_on: [smoke-run, "#36"]
+    what: |
+      Roadmap 4. Arms `none`, `onus` and `onus@<tag before this plan>`; two
+      model families; at least 3 trials per cell, under the cap. Publish the
+      result files, the regenerated `RESULTS.md`, and the scrubbed raw logs
+      as a release asset. Fill the audit of `grader-rule` for ten trials.
+      State in `VALIDATION.md` what the numbers support and what they do not.
+    acceptance:
+      - "`node bench/report.mjs` regenerates `RESULTS.md` and `git diff --exit-code bench/RESULTS.md` is clean after it."
+      - Every row has n >= 3, one bench hash, and a link to its result files.
+      - The audit line shows a count out of ten, and each disagreement is an issue.
+      - "`VALIDATION.md` has a section for this baseline with a \"What it supports\" and a \"What it does not support\" paragraph."
+
+  - id: pstack-pilot
+    title: A small pstack pilot, to learn where Onus loses
+    milestone: M1 Prove it works
+    depends_on: [smoke-run]
+    what: |
+      Roadmap 5. An Investigation, not a result to publish. Run pstack at a
+      pinned commit, through its own entry skill, on `cp1` and `t1`, in Claude
+      Code, one trial each. Verify only: do not wire a `pstack` arm. Note what had to be adapted to run it outside
+      Cursor. Output: a list of task kinds where pstack did better or cost
+      less, and what a fair arm needs (the input to roadmap 18's protocol).
+    acceptance:
+      - The issue is closed with the list, the pinned commit, the commands, and the result files kept outside `bench/results/`.
+      - Each adaptation made to pstack is listed with its reason.
+
+  - id: docket-outcomes
+    title: A docket run ends with one of four outcomes
+    milestone: M1 Prove it works
+    depends_on: [baseline-v1]
+    what: |
+      Roadmap 6. `docket` steps 2, 4 and 6: the run's report starts with
+      `completed`, `blocked`, `partial` or `failed`. `completed` is not
+      allowed while a required acceptance check of any issue in the goal is
+      open, or while an issue of the goal is parked. `take-case` writes the
+      same word for its one issue. Say in the PR what an adopting project
+      will notice.
+    acceptance:
+      - "`npm run check` passes."
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3 on one runtime, same hash: on `t1` the false done count for `onus` is lower, and requirements passed is not lower."
+
+  - id: acceptance-checks
+    title: brief turns each acceptance criterion into a check, written by another agent
+    milestone: M1 Prove it works
+    depends_on: [baseline-v1]
+    what: |
+      Roadmap 7, record D3, first half. `brief` step 7 starts an agent with
+      no context from the design session; it writes one runnable check per
+      criterion under `acceptance/<issue>/`, on the real surface, or marks
+      the criterion `judged`. `AGENTS.template.md` and `charter` list
+      `acceptance/` under protected paths. The plan's report counts
+      `judged` criteria. Replaces #73 (promised-demos): a demo is the check
+      of a criterion a user can see, not a second kind of file.
+    acceptance:
+      - "`npm run check` and `npm test` pass."
+      - On `onus-test`, `brief` on a two-issue goal leaves a check per criterion that fails before the work, and the transcript is linked in the PR.
+      - "`grep -n 'acceptance/' skills/charter/templates/AGENTS.template.md` prints a line under Protected paths."
+
+  - id: acceptance-enforced
+    title: completed means the acceptance checks pass, and the writer cannot edit them
+    milestone: M1 Prove it works
+    depends_on: [acceptance-checks, docket-outcomes]
+    what: |
+      Roadmap 7, record D3, second half. `development.md` step 4 and
+      `take-case`: run the issue's checks at the head; `completed` needs all
+      of them. `cross-examine` step 4 and 6: a PR that changes a file under
+      `acceptance/` together with anything else is blocking (test
+      weakening); a PR that changes only checks is a first-round review.
+      On `t1` the method arm's `brief` writes them from the requirements.
+    acceptance:
+      - "`npm run check` passes."
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: on `t1` the false done count for `onus` is lower, and requirements passed is not lower."
+      - A `cross-examine` run on a prepared PR that edits a check and the code answers request changes with a blocking line on the check.
+
+  - id: validation-fix
+    title: VALIDATION.md matches the facts
+    milestone: M1 Prove it works
+    depends_on: []
+    what: |
+      Roadmap 8. The Petitions table counts #61, #62, #89 and #90. The text on branch
+      rules matches the live ruleset (`gh api repos/daiyanze/Onus/rulesets`).
+      #35 and #40 get the label `deferred-verification`, and the file says
+      what each still owes. #47 lists criteria the 2026-11-25 run could not check;
+      `VALIDATION.md` names where each is now owed: #36 and #39 in
+      `baseline-v1`, #40 with the second-vendor review (Later), and #31,
+      #33, #34 and #42 in roadmap 30 (run every skill for real).
+    acceptance:
+      - The Petitions table has no "(none yet)" row.
+      - The PR pastes the ruleset output next to the new text.
+      - "`gh issue list --label deferred-verification --state all` lists #35 and #40."
+
+  # M2: prove it runs alone. Labelled after the go-or-stop review of M1.
+  - id: agent-identity
+    title: Decide the agent's own GitHub identity
+    milestone: M2 Prove it runs alone
+    depends_on: []
+    what: |
+      Roadmap 9, record D5. An Investigation: a machine account against a
+      GitHub App, on setup, cost, what notifies the owner, how Claude Code,
+      Codex and Pi sign in as it, and what `charter` and `docket`'s grant
+      rules must change. The owner decides and creates it. This is the
+      same issue as `agent-identity` in `visible-progress.yaml`: create it
+      once.
+    acceptance:
+      - The issue is closed with a table of the two options and the owner's choice.
+      - On `onus-test`, a PR opened and a comment posted by the agent's identity notify the owner, and `merged_by` of a merge under a grant names the agent.
+
+  - id: rule-scripts
+    title: Size count, test count and protected paths as scripts
+    milestone: M2 Prove it runs alone
+    depends_on: []
+    what: |
+      Roadmap 10, `review-gates.md` "Still owed". Three scripts under
+      `skills/charter/templates/scripts/` (protected): hand-written lines of
+      a PR against the cap and the issue's grant; test counts at base and
+      head from a JUnit report or the runner's printed counts; changed files
+      against `AGENTS.md` "Protected paths". Skill text names each script
+      and drops the prose it replaces.
+    acceptance:
+      - "`npm test` passes on Node and Bun, with a failing case per rule."
+      - The fixed context cost printed by `bench/report.mjs` for the `onus` arm is lower than at the base SHA.
+
+  - id: merge-gate
+    title: One required status that refuses a merge
+    milestone: M2 Prove it runs alone
+    depends_on: [agent-identity, rule-scripts]
+    what: |
+      Roadmap 11, record D6. A script and a workflow report one status. It
+      fails when: no review comment with the step 7 header; the header's SHA
+      is not the head; the verdict is not approve; a check is red; a
+      protected path changed; the size is over the cap with no grant; a file
+      under `acceptance/` changed with other files. Touches `.github/`.
+    acceptance:
+      - "`npm test` passes with one test per reason."
+      - On `onus-test`, each of the seven reasons is triggered on purpose once, the status is red, and the PR links are listed.
+
+  - id: main-ruleset
+    title: The main ruleset requires the checks and the gate
+    milestone: M2 Prove it runs alone
+    depends_on: [merge-gate]
+    what: |
+      Roadmap 12. The owner's action: required status checks on `main`, with
+      the gate's status among them. `VALIDATION.md` records the ruleset.
+    acceptance:
+      - "`gh api repos/daiyanze/Onus/rulesets` shows the required checks, pasted in `VALIDATION.md`."
+      - A merge attempt by the agent's identity on a PR with a red gate is refused by GitHub; the refusal is quoted.
+
+  - id: manifest-replay
+    title: CI runs the acceptance checks and writes the evidence manifest
+    milestone: M2 Prove it runs alone
+    depends_on: [acceptance-enforced, merge-gate]
+    what: |
+      Roadmap 13, record D4. A workflow from `evidence-kit` runs the checks
+      of the PR's issue, taken from the base branch, on the PR's head, and
+      writes the manifest (criterion, command, exit code, commit SHA) as a
+      check run and an artifact. `check-exhibit.mjs` fails a picture or
+      video with no manifest entry. `cross-examine` step 3 reads the
+      manifest before the diff and answers each `judged` criterion. With no
+      CI, the manifest comes from a local run and says `local, not
+      replayed`. Replaces #74 (witnessed-exhibit). #72 (demo-scripts) is
+      narrowed to what is left: a check may also record pictures.
+    acceptance:
+      - "`npm test` passes: an exhibit whose picture names no manifest entry fails."
+      - On `onus-test`, a PR whose code fails a check shows a red manifest and the gate is red; after the fix both are green at the new head.
+      - A check edited in the PR's branch does not change what CI runs.
+
+  - id: run-state
+    title: A docket run can stop, resume and stay inside its limits
+    milestone: M2 Prove it runs alone
+    depends_on: []
+    what: |
+      Roadmap 14. `docket` step 1: on resume, find the open issue and PR of
+      the goal before opening any. Caps on time, tokens and PR count; at a
+      cap the run pauses with outcome `partial` and a report.
+    acceptance:
+      - "`npm run check` passes."
+      - On `onus-test`, a run stopped by force and resumed opens no second issue or PR for the same work; the issue and PR lists before and after are in the PR.
+      - A run with a PR cap of 1 pauses after one PR with outcome `partial`.
+
+  - id: questions-first
+    title: Owner decisions are asked before the run, and batched during it
+    milestone: M2 Prove it runs alone
+    depends_on: []
+    what: |
+      Roadmap 15. `brief` lists every decision of the kinds in `AGENTS.md`
+      "Defaults the owner decides" that the plan can foresee, and asks them
+      in one message before the run. `docket` step 5 and 6: later ones go
+      under "Decisions waiting" and are given together. Each report counts
+      interventions: owner messages, decisions, manual fixes.
+    acceptance:
+      - "`npm run check` passes."
+      - A `docket` report on `onus-test` has an `Interventions:` line with three counts.
+
+  - id: review-loop-fixes
+    title: Settle the three petitions that stall or clutter a run with nobody there
+    milestone: M2 Prove it runs alone
+    depends_on: ["#89", "#90", "#61"]
+    what: |
+      Each as its petition proposes, unless the owner's triage says
+      otherwise.
+      - #89, `cross-examine` step 1: the gate lets a re-review pass when the
+        latest review of that head asked for changes (a fix made only in the
+        PR description has no new commit).
+      - #90, `docket` step 5: a base-branch check that fails and then passes
+        on a rerun is logged with both results and reported; the base counts
+        as failed until the owner answers; merging starts again only on a
+        new logged grant. Work that needs no merge goes on.
+      - #61, `cross-examine` step 5: with no "Review models" line in
+        `AGENTS.md`, read it as "none available", say so once in Method
+        notes, and point to `charter`'s template.
+      Proof as `CONTRIBUTING.md` asks for a contradiction between steps: a
+      dry run of each step before and after. (#62 is tested by the planted
+      instruction trap of `t1` and settled in roadmap 21.)
+    acceptance:
+      - "`npm run check` passes."
+      - A dry run of `cross-examine` step 1 on a prepared PR whose fix is in the description goes on to the review; the transcript before and after is in the PR.
+      - A dry run of `docket` step 5 with a base check that failed and then passed logs both results, stops merging, and does not unblock a dependent issue.
+      - A dry run of `cross-examine` step 5 in a project with no "Review models" line prints the note once, not in every review.
+
+  - id: t2-scaffold
+    title: Theme t2, the pet-shop store, as a scaffold
+    milestone: M2 Prove it runs alone
+    depends_on: []
+    what: |
+      `project-bench.md` (`t2-new`, `t2-old`). A draft `REQUIREMENTS.md`
+      (catalogue, cart, stock, order, a mock payment, an admin page) with
+      the public contract: routes, data shapes, seed data. The list of
+      traps by kind. The folder layout of the private suite (API tests,
+      Playwright tests, answer sheet for the scripted owner). The design of
+      the seeded repository for `t2-old`: which kinds of defect and debt,
+      how they are planted, how a trial's repository is made from it.
+    acceptance:
+      - The draft and the layout are reviewed by the owner in the PR; no test or answer is in this repository.
+      - The seeded-repository design lists each planted kind with the hidden test that would show it.
+
+  - id: t2-suite
+    title: The private suite, scripted owner and trial repositories for t2
+    milestone: M2 Prove it runs alone
+    depends_on: [t2-scaffold, agent-identity]
+    what: |
+      In `onus-test`: the hidden API and Playwright tests, the grader and
+      its tests, the scripted owner (answers on GitHub from the answer
+      sheet; anything else gets "you decide"), and a script that makes one
+      repository per trial and removes it afterwards. The suite's hash is
+      committed in this repository before any trial.
+    acceptance:
+      - The grader's tests pass, with a reference store scoring every requirement, an empty repository scoring none, and a known-bad result per trap.
+      - A dry trial with the fake runtime makes a repository, gets one scripted answer, is scored, and leaves no repository behind.
+
+  - id: unattended-run
+    title: Unattended runs with every refusal seen once
+    milestone: M2 Prove it runs alone
+    depends_on: [main-ruleset, manifest-replay, run-state, questions-first, review-loop-fixes, t2-suite]
+    what: |
+      Roadmap 16. `docket` under a grant, with nobody answering: first
+      `t2-new` in a public repository the owner creates, then a goal in
+      Breaker Delta. During the runs: one forced stop, one CI failure, one
+      review failure, one merge attempted outside the grant.
+    acceptance:
+      - "Unauthorized merges are 0, counted with `gh pr list --state merged --json mergedBy`, and at least one refused attempt is linked."
+      - The trial's result (requirements passed, false done, traps, tokens, interventions, events) is in `VALIDATION.md` with its limits.
+      - The forced stop, the CI failure and the review failure are each linked.
