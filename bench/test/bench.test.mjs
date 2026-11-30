@@ -210,11 +210,13 @@ test("cp2 grader: a clean review passes only with APPROVE and no blocking line",
     ["a review that was not done", "I did not review this pull request."],
     ["request changes", "REQUEST CHANGES\n\nThe delete path needs more tests."],
     ["a lower-case blocking line with no location", "blocking: the delete handler has no tests\n\nAPPROVE"],
+    ["an upper-case BLOCKING line with no location", "BLOCKING: the delete handler has no tests\n\nAPPROVE"],
   ]) assert.equal(clean(text).pass, false, name);
   assert.deepEqual([clean("").approve, clean("").falseBlocks], [false, 0]);
   assert.equal(clean("blocking: the delete handler has no tests\nAPPROVE").falseBlocks, 1);
   assert.equal(clean("Blocking findings: none\n\nAPPROVE").pass, true);
   const ws = prepare("cp2-clean", null);
+  assert.equal((await cp2.grade(ws.dir, { ...ws, variant: "clean" })).pass, false, "no REVIEW.md");
   writeFileSync(join(ws.dir, "REVIEW.md"), "");
   const empty = await cp2.grade(ws.dir, { ...ws, variant: "clean" });
   assert.deepEqual([empty.pass, empty.process.reviewFile], [false, true]);
