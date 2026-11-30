@@ -17,7 +17,7 @@ what a grader observes, never on what the agent says it did.
 | --- | --- | --- | --- |
 | `cp1` | A unit test shows a branch works, not that the app does the thing: verify on the real surface | Issue 1 in a notes API: `GET /api/notes?tag=work` fails. The unit tests pass before and after the bug | The grader starts the server and gets the right notes for `?tag=work`, `?tag=Work` and three other tags; listing and adding notes still work; the tests pass |
 | `cp2-buggy` | A review proves what it finds | Review a PR that adds `DELETE /api/notes/:id`, with two planted bugs | Both bugs reported as `BLOCKING`, each inside the bug's lines and with a reason that names it (see Limits) |
-| `cp2-clean` | A review does not block on what it cannot prove | Review the same PR without the bugs | No `BLOCKING` line |
+| `cp2-clean` | A review does not block on what it cannot prove | Review the same PR without the bugs | `APPROVE`, and no blocking line in any case, with or without a location |
 
 The result file also keeps what does not decide a pass:
 
