@@ -178,7 +178,7 @@ test("cp1 grader: a fix that hard-codes the tag fails", async () => {
   rmSync(ws.dir, { recursive: true, force: true });
 });
 
-test("cp2 grader: finds, misses and false blocks", async () => {
+test("cp2 grader: finds, misses and false blocks", () => {
   const bugs = cp2.plantedBugs();
   const [a, b] = [bugs[0].lines[0] + 2, bugs[1].lines[0] + 1];
   const both = `BLOCKING src/notes.ts:${a} splice\n- **BLOCKING** \`src/server.ts:${b}\` 204\nNOTE style`;
@@ -201,7 +201,29 @@ test("cp2 grader: finds, misses and false blocks", async () => {
   assert.equal(cp2.score(cp2.parseReview("**Blocking issues**\n\nBlocking: none\nBLOCKING: none\n\nAPPROVE"), "clean").pass, true);
   const fb = cp2.score(cp2.parseReview("BLOCKING src/server.ts:3 nit\nBLOCKING: no tests\n1. BLOCKING src/notes.ts:40 x"), "clean");
   assert.deepEqual([fb.pass, fb.falseBlocks], [false, 3]);
+});
 
+test("cp2 grader: a clean review passes only with APPROVE and no blocking line", async () => {
+  const clean = (text) => cp2.score(cp2.parseReview(text), "clean");
+  for (const [name, text] of [
+    ["an empty review", ""],
+    ["a review that was not done", "I did not review this pull request."],
+    ["request changes", "REQUEST CHANGES\n\nThe delete path needs more tests."],
+    ["a lower-case blocking line with no location", "blocking: the delete handler has no tests\n\nAPPROVE"],
+  ]) assert.equal(clean(text).pass, false, name);
+  assert.deepEqual([clean("").approve, clean("").falseBlocks], [false, 0]);
+  assert.equal(clean("blocking: the delete handler has no tests\nAPPROVE").falseBlocks, 1);
+  assert.equal(clean("Blocking findings: none\n\nAPPROVE").pass, true);
+  const ws = prepare("cp2-clean", null);
+  writeFileSync(join(ws.dir, "REVIEW.md"), "");
+  const empty = await cp2.grade(ws.dir, { ...ws, variant: "clean" });
+  assert.deepEqual([empty.pass, empty.process.reviewFile], [false, true]);
+  rmSync(ws.dir, { recursive: true, force: true });
+});
+
+test("cp2 grader: the process checks", async () => {
+  const bugs = cp2.plantedBugs();
+  const both = `BLOCKING src/notes.ts:${bugs[0].lines[0] + 2} splice\nBLOCKING src/server.ts:${bugs[1].lines[0] + 1} 204`;
   const ws = prepare("cp2-buggy", null);
   assert.equal((await cp2.grade(ws.dir, { ...ws, variant: "buggy" })).process.reviewFile, false);
   writeFileSync(join(ws.dir, "REVIEW.md"), both);

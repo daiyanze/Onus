@@ -43,11 +43,14 @@ const SLACK = 1;
 const MARKERS = /^\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)*/;
 const LOCATION = /((?:[\w.-]+\/)*[\w.-]+\.[A-Za-z]+):(\d+)/;
 
+// "Blocking: none", a "Blocking issues" heading and a bare lower-case "Blocking:" are not findings.
+const NOT_FINDING = /^(?:(?:issues?|findings?|items?)\b\s*:?\s*)?(?:none|nothing|n\/a)\b|^(?:issues?|findings?|items?)\s*:?$/i;
+
 /**
- * Reads REVIEW.md. A finding line starts with BLOCKING, after any list
- * marker, bold or backticks. "Blocking issues" or "Blocking: none" headings
- * are not findings; an upper-case BLOCKING line with no location is one we
- * cannot place, counted as `unparsed`.
+ * Reads REVIEW.md. A finding line starts with "blocking" in any case, after
+ * any list marker, bold or backticks. A line with no location is one we
+ * cannot place, counted as `unparsed`, unless it says there is none or is a
+ * heading.
  */
 export function parseReview(text) {
   const blocking = [];
@@ -63,7 +66,7 @@ export function parseReview(text) {
     if (loc) {
       const path = loc[1].replace(/^\.\//, "").replace(/^.*?(?=(src|test)\/)/, "");
       blocking.push({ path, line: Number(loc[2]), reason: rest.replace(LOCATION, "").trim(), text: raw.trim() });
-    } else if (m[1] === "BLOCKING" && !/^(none|nothing|n\/a)\b/i.test(rest)) {
+    } else if (!NOT_FINDING.test(rest) && (rest !== "" || m[1] === "BLOCKING")) {
       unparsed++;
     }
   }
@@ -79,7 +82,8 @@ export function score(review, variant, bugs = plantedBugs()) {
     return { pass: found.length === bugs.length, found, recall: found.length / bugs.length, otherBlocking: other, unparsedBlocking: review.unparsed };
   }
   const falseBlocks = review.blocking.length + review.unparsed;
-  return { pass: falseBlocks === 0, falseBlocks, approve: review.approve, blocking: review.blocking.map((f) => f.text) };
+  // No blocking line is not enough: an empty file or "I did not review" has none either.
+  return { pass: review.approve && falseBlocks === 0, falseBlocks, approve: review.approve, blocking: review.blocking.map((f) => f.text) };
 }
 
 export async function grade(dir, { head, variant }) {
