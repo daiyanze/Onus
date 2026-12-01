@@ -45,7 +45,17 @@ export function resolveRoles(skillsDir) {
   return out;
 }
 
-const fill = (text, roles) => text.replace(/\{\{skill:(\w+)\}\}/g, (_, r) => roles[r] ?? r);
+/** The goal step in a theme's rules, naming only skills this version has. */
+function goal(roles) {
+  if (roles.plan && roles.run) return `Plan the goal with the \`${roles.plan}\` skill, then carry it out with the \`${roles.run}\` skill.`;
+  return roles.run ? `Carry out the goal with the \`${roles.run}\` skill.` : "Carry out the goal.";
+}
+
+const fill = (text, roles) =>
+  text
+    .replace(/\{\{skill:(\w+)\}\}/g, (_, r) => roles[r] ?? r)
+    .replace(/\{\{goal\}\}/g, goal(roles))
+    .replace(/\{\{skills\}\}/g, Object.values(roles).filter(Boolean).map((n) => `\`${n}\``).join(", "));
 
 /**
  * Writes the method into `workspace`: AGENTS.md, CLAUDE.md, docs/, and every

@@ -113,12 +113,17 @@ test("the development template keeps its text and gets the fixture's checklist",
 test("an older ref installs with its own skill names", { skip: run("git", ["cat-file", "-e", "1776fc4^{commit}"], { cwd: REPO }).code !== 0 && "1776fc4 not in this clone" }, () => {
   const method = checkout(REPO, "1776fc4");
   const ws = prepare("cp1", method);
-  const { issue, run: longRun, review } = ws.installed.roles;
-  assert.deepEqual({ issue, run: longRun, review }, { issue: "next", run: "long-run", review: "pr-review" });
+  assert.deepEqual(ws.installed.roles, { issue: "next", run: "long-run", review: "pr-review", plan: null });
   assert.equal(ws.installed.rulesFrom, "fallback");
   assert.ok(readFileSync(join(ws.dir, "AGENTS.md"), "utf8").includes("`next` skill"));
+  // A theme names only skills the ref has: no `brief`, so the goal goes to `long-run` alone.
+  const t0 = prepare("t0", method);
+  const agents = readFileSync(join(t0.dir, "AGENTS.md"), "utf8");
+  assert.match(agents, /^1\. Carry out the goal with the `long-run` skill\.$/m);
+  assert.ok(!agents.includes("`plan`") && !agents.includes("{{"), agents);
+  assert.equal(prompt("t0", t0.installed.roles).includes("Use the `long-run` skill for this."), true);
   cleanup(method);
-  rmSync(ws.dir, { recursive: true, force: true });
+  for (const w of [ws, t0]) rmSync(w.dir, { recursive: true, force: true });
 });
 
 test("cp2 workspaces: the branch differs from main by the patch only", () => {
@@ -414,7 +419,8 @@ test("theme workspace: requirements and house rules only; a method arm gets rule
   assert.equal(ws.installed.rulesFrom, "theme");
   assert.equal(ws.installed.roles.plan, "brief");
   const agents = readFileSync(join(ws.dir, "AGENTS.md"), "utf8");
-  assert.ok(agents.includes("`brief` skill") && !agents.includes("{{") && !agents.includes("notes"));
+  assert.match(agents, /^1\. Plan the goal with the `brief` skill, then carry it out with the `docket` skill\.$/m);
+  assert.ok(!agents.includes("{{") && !agents.includes("notes"));
   cleanup(method);
   for (const w of [plain, ws]) rmSync(w.dir, { recursive: true, force: true });
   assert.throws(() => prepare("t9", null), /unknown theme t9/);
