@@ -161,11 +161,31 @@ model; do not compare runtimes with each other.
   marker, bold or backticks) and name `path:line` are findings. A review that
   puts findings under its own headings without that word is not read.
 
+## Auditing the graders
+
+A grader can be wrong in ways its tests do not show. Once per bench
+version, a person checks a sample of trials by hand:
+
+```sh
+node bench/audit.mjs --sample 10 --seed 1 > bench/results/AUDIT.tsv
+# read each trial's files and fill the `person` column with pass or fail
+node bench/report.mjs
+```
+
+The same seed gives the same sample. `report.mjs` prints `audit: not
+done` until the column is filled, then the agreement as a count, for
+example `audit: 9/10 agree`. Each disagreement is an issue.
+
 ## Changing the bench
 
 A new checkpoint needs a fixture state, a prompt, a grader in
-`bench/graders/`, and tests in `bench/test/` that show the grader fails the
-untouched state and passes a correct answer. Any change to the fixture,
+`bench/graders/`, and tests in `bench/test/`. A grader's tests cover:
+
+- a correct answer, which passes;
+- the untouched state, which fails;
+- at least three known-bad answers, each of which fails;
+- every check the grader makes: removing any one check from the grader
+  makes at least one test fail. Show this in the PR, one line per check. Any change to the fixture,
 patches, prompts or graders changes the bench hash, so old and new results
 stay in separate rows.
 

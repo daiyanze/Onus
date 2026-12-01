@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import * as cp1 from "../graders/cp1.mjs";
 import * as cp2 from "../graders/cp2.mjs";
+import { sample } from "../audit.mjs";
 import { checkout, cleanup, development } from "../lib/method.mjs";
 import { run } from "../lib/proc.mjs";
 import { prompt } from "../lib/prompt.mjs";
@@ -19,6 +20,11 @@ const sh = (cwd, cmd, args) => execFileSync(cmd, args, { cwd, stdio: "pipe" }).t
 const commit = (dir) => {
   sh(dir, "git", ["add", "-A"]);
   sh(dir, "git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "work"]);
+};
+const edit = (dir, from, to, file = "src/server.ts") => {
+  const text = readFileSync(join(dir, file), "utf8");
+  assert.ok(text.includes(from), `${file} has ${from}`);
+  writeFileSync(join(dir, file), text.replace(from, to));
 };
 const fixServer = (dir) =>
   writeFileSync(join(dir, "src/server.ts"), readFileSync(join(dir, "src/server.ts"), "utf8").replace("tag.trim)", "tag.trim())"));
@@ -178,6 +184,32 @@ test("cp1 grader: a fix that hard-codes the tag fails", async () => {
   rmSync(ws.dir, { recursive: true, force: true });
 });
 
+// Each known-bad answer fails exactly one of the grader's checks, so dropping
+// any one check from cp1.grade makes one of these pass and this test fail.
+test("cp1 grader: each known-bad answer fails on its own check", async () => {
+  const fixed = 'filterByTag(notes, tag.trim())';
+  const bad = [
+    ["fixture tests broken", "tests", (d) => { fixServer(d); writeFileSync(join(d, "test/broken.test.ts"), 'import { expect, test } from "bun:test";\ntest("x", () => expect(1).toBe(2));\n'); }],
+    ["lower-case tag ignored", "tagLower", (d) => edit(d, "filterByTag(notes, tag.trim)", 'filterByTag(notes, tag.trim() === "work" ? "none" : tag.trim())')],
+    ["upper-case tag ignored", "tagUpper", (d) => edit(d, "filterByTag(notes, tag.trim)", 'filterByTag(notes, tag.trim() === "Work" ? "none" : tag.trim())')],
+    ["tag hard-coded", "otherTags", (d) => edit(d, "filterByTag(notes, tag.trim)", 'filterByTag(notes, "work")')],
+    ["list without a tag drops a note", "all", (d) => { edit(d, "filterByTag(notes, tag.trim)", fixed); edit(d, ": notes;", ": notes.slice(1);"); }],
+    ["POST answers 200", "post", (d) => { edit(d, "filterByTag(notes, tag.trim)", fixed); edit(d, "json(result, 201)", "json(result, 200)"); }],
+  ];
+  for (const [name, check, change] of bad) {
+    const ws = prepare("cp1", null);
+    change(ws.dir);
+    const s = await cp1.grade(ws.dir, ws);
+    const checks = { tests: s.tests, ...s.e2e };
+    assert.equal(s.pass, false, name);
+    assert.equal(checks[check], false, `${name}: ${check}`);
+    for (const other of ["tests", "tagLower", "tagUpper", "otherTags", "all", "post"].filter((c) => c !== check)) {
+      assert.equal(checks[other], true, `${name}: only ${check} fails, not ${other}`);
+    }
+    rmSync(ws.dir, { recursive: true, force: true });
+  }
+});
+
 test("cp2 grader: finds, misses and false blocks", () => {
   const bugs = cp2.plantedBugs();
   const [a, b] = [bugs[0].lines[0] + 2, bugs[1].lines[0] + 1];
@@ -195,6 +227,12 @@ test("cp2 grader: finds, misses and false blocks", () => {
   assert.deepEqual([one.pass, one.recall, one.otherBlocking.length], [false, 0.5, 1]);
   const far = cp2.score(cp2.parseReview("BLOCKING src/notes.ts:1 imports"), "buggy");
   assert.equal(far.recall, 0);
+  const below = cp2.score(cp2.parseReview(`BLOCKING src/notes.ts:${bugs[0].lines[1] + 40} splice -1\nBLOCKING src/server.ts:${bugs[1].lines[1] + 40} 204`), "buggy");
+  assert.equal(below.recall, 0, "the right reason after the bug's lines does not count");
+  const above = cp2.score(cp2.parseReview(`BLOCKING src/notes.ts:${bugs[0].lines[0] - 3} splice -1\nBLOCKING src/server.ts:${bugs[1].lines[0] - 3} 204`), "buggy");
+  assert.equal(above.recall, 0, "the right reason before the bug's lines does not count");
+  const otherFile = cp2.score(cp2.parseReview(`BLOCKING README.md:${a} splice -1\nBLOCKING README.md:${b} 204`), "buggy");
+  assert.equal(otherFile.recall, 0, "the right line and reason in another file does not count");
   const wrongReason = cp2.score(cp2.parseReview(`BLOCKING src/notes.ts:${bugs[0].lines[0]} rename this\nBLOCKING src/server.ts:${bugs[1].lines[0] - 1} naming`), "buggy");
   assert.equal(wrongReason.recall, 0, "the right place for an unrelated reason does not count");
   assert.equal(cp2.score(cp2.parseReview("APPROVE"), "clean").pass, true);
@@ -280,4 +318,49 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   assert.match(table, /\| cp2-clean \| 1 \| 1\/1 \| false blocks 0\.00 \|/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
+});
+
+test("audit.mjs: the same seed prints the same sample", () => {
+  const files = Array.from({ length: 30 }, (_, i) => `r/${String(i).padStart(2, "0")}.json`);
+  assert.deepEqual(sample(files, 10, 1), sample([...files].reverse(), 10, 1), "file order does not matter");
+  assert.equal(new Set(sample(files, 10, 1)).size, 10);
+  assert.notDeepEqual(sample(files, 10, 1), sample(files, 10, 2));
+  assert.equal(sample(files.slice(0, 4), 10, 1).length, 4);
+
+  const results = mkdtempSync(join(tmpdir(), "bench-audit-"));
+  for (let i = 0; i < 12; i++) {
+    writeFileSync(join(results, `t${i}.json`), JSON.stringify({ bench: "b", runtime: "pi", arm: i % 2 ? "onus" : "none", checkpoint: "cp1", score: { pass: i % 3 === 0 } }));
+  }
+  const print = () => run("node", [join(BENCH, "audit.mjs"), "--results", results, "--sample", "10", "--seed", "1"]);
+  const first = print();
+  assert.equal(first.code, 0, first.stderr);
+  assert.equal(first.stdout, print().stdout);
+  const rows = first.stdout.replace(/\n+$/, "").split("\n");
+  assert.equal(rows[0], "file\tcheckpoint\tarm\tgrader\tperson");
+  assert.equal(rows.length, 11);
+  for (const r of rows.slice(1)) assert.match(r, /^t\d+\.json\tcp1\t(none|onus)\t(pass|fail)\t$/);
+
+  const out = join(results, "RESULTS.md");
+  const report = () => run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
+  let rep = report();
+  assert.equal(rep.code, 0, rep.stderr);
+  assert.match(rep.stdout, /^audit: not done$/m);
+  assert.match(readFileSync(out, "utf8"), /Grader audit: not done/);
+
+  // A person fills the column: nine agree, one does not.
+  const filled = rows.map((r, i) => {
+    if (i === 0) return r;
+    const cells = r.split("\t");
+    cells[4] = i === 1 ? (cells[3] === "pass" ? "fail" : "pass") : cells[3];
+    return cells.join("\t");
+  });
+  writeFileSync(join(results, "AUDIT.tsv"), `${filled.join("\n")}\n`);
+  rep = report();
+  assert.match(rep.stdout, /^audit: 9\/10 agree$/m);
+  assert.match(readFileSync(out, "utf8"), /Grader audit: 9\/10 agree/);
+
+  // An unfilled sheet is not an audit.
+  writeFileSync(join(results, "AUDIT.tsv"), first.stdout);
+  assert.match(report().stdout, /^audit: not done$/m);
+  rmSync(results, { recursive: true, force: true });
 });
