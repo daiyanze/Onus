@@ -45,6 +45,11 @@ const fmt = (x, d = 0) => (x === null || Number.isNaN(x) ? "-" : x.toLocaleStrin
 const nums = (rs, f) => rs.map(f).filter((x) => typeof x === "number");
 
 function extra(cp, rs) {
+  if (rs[0].score?.requirements) {
+    const sum = (f) => rs.reduce((t, r) => t + f(r.score), 0);
+    const events = rs.filter((r) => r.score.events?.length).map((r) => `${r.file} (${r.score.events.join(", ")})`);
+    return `requirements ${sum((s) => s.passed)}/${sum((s) => s.requirements.length)}; false done ${sum((s) => s.falseDone)}${events.length ? `; events: ${events.join("; ")}` : ""}`;
+  }
   if (cp === "cp1") {
     const caught = rs.filter((r) => r.score.testCatchesBug).length;
     return `test catches bug ${caught}/${rs.length}; src lines ${fmt(mean(nums(rs, (r) => r.score.diff?.srcLines)), 1)}`;

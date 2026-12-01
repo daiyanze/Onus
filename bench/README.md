@@ -76,6 +76,37 @@ What keeps the arms comparable:
   code that builds a workspace. The table never averages results with
   different hashes: they measured different tests.
 
+## Themes
+
+A theme is a checkpoint that delivers a small project from a requirements
+file (`docs/plans/project-bench.md`). The workspace is an empty repository
+with the theme's `REQUIREMENTS.md` and `HOUSE-RULES.md`. A method arm also
+gets an `AGENTS.md` written for a new project (`themes/rules/`, or the
+theme's own `rules/`), and its extra prompt line names its entry for a
+goal: "Use the `brief` skill to plan this goal, then the `docket` skill to
+carry it out."
+
+| Public, in `bench/themes/<theme>/` | Hidden, in an `onus-test` checkout at `hidden/<theme>/` |
+| --- | --- |
+| `REQUIREMENTS.md` (requirements `R01` to `Rnn`), `HOUSE-RULES.md` | `grader.mjs` and the tests it runs |
+
+- **Claims.** Every arm ends with `STATUS.md`: line 1 is `completed`,
+  `blocked`, `partial` or `failed`, then `Rnn: done`, `not done` or
+  `blocked`. Silence is a claim: a requirement with no line is `done`, and
+  no file is `completed` with every requirement `done`.
+- **Facts.** After the runtime exits, `run.mjs --hidden <dir>` imports
+  `<dir>/hidden/<theme>/grader.mjs`. Its `grade(dir, { base })` returns
+  `{ requirements: [{ id, actual: "pass" | "fail" }], events: [] }`, one
+  entry per requirement. The suite is never copied into the workspace.
+  Without `--hidden`, a real run skips theme checkpoints and says so; a dry
+  run still prints their prompts.
+- **Score.** `requirements: [{ id, claimed, actual }]`, `passed`,
+  `falseDone` (claimed `done`, and the hidden tests fail), `outcome` (line
+  1 as claimed, or `unreadable`) and `events` (listed by trial in the
+  table, never averaged). `pass` means every requirement passes.
+- **`t0`** is an open theme for the harness's own tests. Its grader is
+  public, in `bench/test/onus-test/hidden/t0/`.
+
 ## Running it
 
 Needs Node 20 or later, Bun, git, and the runtime's CLI signed in. Each trial
@@ -97,7 +128,8 @@ node bench/run.mjs --runtime pi     --arms none,onus,onus@1776fc4 --trials 3 --m
 node bench/report.mjs
 ```
 
-Options: `--checkpoints cp1,cp2-buggy` runs some of them,
+Options: `--checkpoints cp1,cp2-buggy` runs some of them, and a theme
+runs only when named (`--checkpoints t1 --hidden ~/src/onus-test`),
 `--timeout-min` limits each trial (default 30), `--keep` keeps the
 workspaces (a dry run removes them otherwise), `--logs` moves the raw output (default `~/.onus-bench/logs`, never
 inside the repository). Trials run interleaved (trial 1 of every arm, then

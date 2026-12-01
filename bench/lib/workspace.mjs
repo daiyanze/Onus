@@ -1,6 +1,6 @@
 // Builds the repository one trial works in. Only the fixture (and, for a
 // method arm, the method) goes in; graders and patches stay in bench/.
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,9 @@ import { git } from "./proc.mjs";
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CHECKPOINTS = ["cp1", "cp2-buggy", "cp2-clean"];
 
+/** A theme checkpoint (t0, t1, t2-new, ...): requirements in, hidden tests after. */
+export const isTheme = (checkpoint) => /^t\d+(-[a-z]+)?$/.test(checkpoint);
+
 const overlay = (from, to) => cpSync(join(BENCH, from), to, { recursive: true });
 
 /**
@@ -17,6 +20,7 @@ const overlay = (from, to) => cpSync(join(BENCH, from), to, { recursive: true })
  * graders compare against, and what the method install resolved.
  */
 export function prepare(checkpoint, method) {
+  if (isTheme(checkpoint)) return prepareTheme(checkpoint, method);
   if (!CHECKPOINTS.includes(checkpoint)) throw new Error(`unknown checkpoint ${checkpoint}`);
   const dir = mkdtempSync(join(tmpdir(), "notes-"));
   overlay("fixture", dir);
@@ -37,4 +41,23 @@ export function prepare(checkpoint, method) {
   }
   const head = git(dir, ["rev-parse", "HEAD"]).trim();
   return { dir, base, head, installed };
+}
+
+/**
+ * An empty repository with the theme's REQUIREMENTS.md and HOUSE-RULES.md.
+ * A method arm gets rules written for a new project (the theme's own
+ * `rules/`, else `themes/rules/`), not the notes app's.
+ */
+function prepareTheme(theme, method) {
+  const src = join(BENCH, "themes", theme);
+  if (!existsSync(join(src, "REQUIREMENTS.md"))) throw new Error(`unknown theme ${theme}: no bench/themes/${theme}/REQUIREMENTS.md`);
+  const dir = mkdtempSync(join(tmpdir(), "project-"));
+  for (const f of ["REQUIREMENTS.md", "HOUSE-RULES.md"]) cpSync(join(src, f), join(dir, f));
+  const rules = existsSync(join(src, "rules")) ? join(src, "rules") : join(BENCH, "themes/rules");
+  const installed = method ? install(method, dir, rules, { force: true }) : null;
+  git(dir, ["init", "-q", "-b", "main"]);
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "-m", "Initial commit"]);
+  const base = git(dir, ["rev-parse", "HEAD"]).trim();
+  return { dir, base, head: base, installed };
 }

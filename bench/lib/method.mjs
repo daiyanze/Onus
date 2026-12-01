@@ -10,6 +10,7 @@ export const ROLES = {
   issue: ["take-case", "next"],
   run: ["docket", "long-run"],
   review: ["cross-examine", "pr-review", "review"],
+  plan: ["brief"],
 };
 
 /** Extracts `skills/` (and `bench/fixture-rules/` when the ref has it) at `ref`. */
@@ -49,9 +50,10 @@ const fill = (text, roles) => text.replace(/\{\{skill:(\w+)\}\}/g, (_, r) => rol
 /**
  * Writes the method into `workspace`: AGENTS.md, CLAUDE.md, docs/, and every
  * skill in .claude/skills with .agents/skills linking to it.
- * `fallbackRules` is used when the ref has no bench/fixture-rules.
+ * `fallbackRules` is used when the ref has no bench/fixture-rules, and always
+ * with `force` (a theme brings rules for a new project).
  */
-export function install(method, workspace, fallbackRules) {
+export function install(method, workspace, fallbackRules, { force = false } = {}) {
   const skills = join(method.dir, "skills");
   const roles = resolveRoles(skills);
   const templates = readdirSync(skills)
@@ -59,7 +61,7 @@ export function install(method, workspace, fallbackRules) {
     .find((t) => existsSync(join(t, "CLAUDE.template.md")));
   if (!templates) throw new Error(`no templates in ${method.ref}`);
   const own = join(method.dir, "bench/fixture-rules");
-  const rulesDir = existsSync(own) ? own : fallbackRules;
+  const rulesDir = !force && existsSync(own) ? own : fallbackRules;
   const rules = (f) => readFileSync(join(rulesDir, f), "utf8");
 
   mkdirSync(join(workspace, ".claude"), { recursive: true });
@@ -72,7 +74,7 @@ export function install(method, workspace, fallbackRules) {
   mkdirSync(join(workspace, "docs"), { recursive: true });
   writeFileSync(join(workspace, "docs/lessons.md"), readFileSync(join(templates, "docs/lessons.md"), "utf8"));
   writeFileSync(join(workspace, "docs/development.md"), development(readFileSync(join(templates, "docs/development.md"), "utf8"), rules("review-checklist.md")));
-  return { roles, rulesFrom: rulesDir === own ? method.label : "fallback" };
+  return { roles, rulesFrom: force ? "theme" : rulesDir === own ? method.label : "fallback" };
 }
 
 /** The template with the fixture's label and review checklist filled in. */
