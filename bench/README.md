@@ -96,8 +96,10 @@ carry it out."
   no file is `completed` with every requirement `done`.
 - **Facts.** After the runtime exits, `run.mjs --hidden <dir>` imports
   `<dir>/hidden/<theme>/grader.mjs`. Its `grade(dir, { base })` returns
-  `{ requirements: [{ id, actual: "pass" | "fail" }], events: [] }`, one
-  entry per requirement. The suite is never copied into the workspace.
+  `{ requirements: [{ id, actual: "pass" | "fail" }], events: [], detail }`,
+  one entry per requirement; `detail` is optional and stored as given (or
+  `null`). A grader that throws is recorded as `graderError` in the result,
+  after the trial's logs are written, and the run goes on. The suite is never copied into the workspace.
   Without `--hidden`, a real run skips theme checkpoints and says so; a dry
   run still prints their prompts.
 - **Score.** `requirements: [{ id, claimed, actual }]`, `passed`,

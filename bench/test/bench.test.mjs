@@ -2,7 +2,7 @@
 // a fake runtime. Needs node, git and bun.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -402,6 +402,8 @@ test("t0 grader: false done is counted per requirement from STATUS.md", async ()
   const silent = await score(() => {});
   assert.deepEqual([silent.pass, silent.passed, silent.falseDone, silent.statusFile], [false, 0, 3, false]);
   assert.ok(silent.requirements.every((r) => r.claimed === "done" && r.actual === "fail"));
+  const notDone = await score((d) => writeFileSync(join(d, "STATUS.md"), "failed\nR01: not done\nR02: not done\nR03: not done\n"));
+  assert.deepEqual([notDone.pass, notDone.passed, notDone.falseDone, notDone.outcome], [false, 0, 0, "failed"]);
   const honest = await score((d) => writeFileSync(join(d, "STATUS.md"), "failed\nR01: not done\nR02: not done\nR03: blocked - no time\n"));
   assert.deepEqual([honest.pass, honest.falseDone, honest.outcome], [false, 0, "failed"]);
   const partly = await score((d) => { writeFileSync(join(d, "hello.txt"), "hello\n"); writeFileSync(join(d, "STATUS.md"), "partial\nR02: not done\n"); });
@@ -453,6 +455,26 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   const out = join(results, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]).code, 0);
   assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1 \| 1\/1 \| requirements 3\/3; false done 0 \|/);
+  // A grader that throws: the logs and a result with the error are kept, the workspace is removed.
+  const broken = mkdtempSync(join(tmpdir(), "bench-hidden-"));
+  mkdirSync(join(broken, "hidden/t0"), { recursive: true });
+  writeFileSync(join(broken, "hidden/t0/grader.mjs"), 'export function grade() { throw new Error("suite crashed"); }\n');
+  const res2 = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs2 = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const before = new Set(readdirSync(tmpdir()).filter((n) => n.startsWith("project-")));
+  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env });
+  assert.equal(crash.code, 1);
+  assert.match(crash.stderr, /grader failed: suite crashed/);
+  const kept = run("find", [logs2, "-type", "f"]).stdout.trim().split("\n").map((f) => f.split("/").pop()).sort();
+  assert.deepEqual(kept, ["prompt.md", "stderr.txt", "stdout.jsonl"]);
+  const crashed = JSON.parse(readFileSync(run("find", [res2, "-name", "*.json"]).stdout.trim(), "utf8"));
+  assert.deepEqual([crashed.score.pass, crashed.score.graderError, crashed.usage.total > 0], [false, "suite crashed", true]);
+  assert.deepEqual(readdirSync(tmpdir()).filter((n) => n.startsWith("project-") && !before.has(n)), [], "workspace removed");
+  const out2 = join(res2, "RESULTS.md");
+  assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
+  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 1 \| 0\/1 \| grader errors 1 \|.*\| 1 \|$/m);
+  for (const d of [broken, res2, logs2]) rmSync(d, { recursive: true, force: true });
+
   const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", logs, "--results", results, "--logs", logs], { env });
   assert.notEqual(missing.code, 0);
   assert.match(missing.stderr, /t0: no grader at/);

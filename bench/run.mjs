@@ -101,14 +101,23 @@ async function trial(arm, checkpoint, t) {
   const r = await runAsync(cmd, args, { cwd: ws.dir, env: trialEnv(ws.dir), timeoutMs: Number(o["timeout-min"]) * 60_000 });
   const durationMs = Date.now() - started.getTime();
   const usage = rt.parse(r.stdout);
-  const score = await grade(checkpoint, ws.dir, { ...ws, hidden });
 
+  // The trial ran and was paid for: keep its logs before anything can fail.
   const stamp = started.toISOString().replace(/[:.]/g, "-");
   const rel = join(rt.name, modelDir, arm.name, checkpoint, `${stamp}-t${t}`);
   mkdirSync(join(o.logs, rel), { recursive: true });
   writeFileSync(join(o.logs, rel, "stdout.jsonl"), r.stdout);
   writeFileSync(join(o.logs, rel, "stderr.txt"), r.stderr);
   writeFileSync(join(o.logs, rel, "prompt.md"), text);
+
+  // A grader that throws is recorded, not fatal: the trial's result stays.
+  let score;
+  try {
+    score = await grade(checkpoint, ws.dir, { ...ws, hidden });
+  } catch (e) {
+    score = { pass: false, graderError: e.message };
+    console.error(`${tag}: grader failed: ${e.message}`);
+  }
 
   const result = {
     schema: 1,
@@ -134,8 +143,8 @@ async function trial(arm, checkpoint, t) {
   mkdirSync(join(out, ".."), { recursive: true });
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
-  if (r.code !== 0 || !usage) failures++;
-  const theme = isTheme(checkpoint) ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone})` : "";
+  if (r.code !== 0 || !usage || score.graderError) failures++;
+  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone})` : "";
   console.log(`${tag}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
 }
 
