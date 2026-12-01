@@ -1,21 +1,36 @@
 #!/usr/bin/env node
 // Writes bench/RESULTS.md from every result file under bench/results.
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { BENCH } from "./lib/workspace.mjs";
+import { HEADER } from "./audit.mjs";
 
 const { values: o } = parseArgs({
   options: {
     results: { type: "string", default: join(BENCH, "results") },
     out: { type: "string", default: join(BENCH, "RESULTS.md") },
+    audit: { type: "string" },
   },
 });
+
+/** The grader audit: rows of AUDIT.tsv whose `person` column is filled, and how many agree with the grader. */
+function audit(file) {
+  if (!existsSync(file)) return "audit: not done";
+  const [head, ...lines] = readFileSync(file, "utf8").split("\n").filter((l) => l.trim());
+  const col = (name) => head.split("\t").indexOf(name);
+  if (col("grader") === -1 || col("person") === -1) return `audit: not done (${relative(BENCH, file)} has no ${HEADER.join(", ")} header)`;
+  const filled = lines.map((l) => l.split("\t")).filter((r) => /^(pass|fail)$/.test(r[col("person")]?.trim() ?? ""));
+  if (filled.length === 0) return "audit: not done";
+  const agree = filled.filter((r) => r[col("person")].trim() === r[col("grader")].trim()).length;
+  return `audit: ${agree}/${filled.length} agree`;
+}
 
 const walk = (d) => readdirSync(d).flatMap((n) => {
   const p = join(d, n);
   return statSync(p).isDirectory() ? walk(p) : p.endsWith(".json") ? [p] : [];
 });
+const auditLine = audit(o.audit ?? join(o.results, "AUDIT.tsv"));
 const results = walk(o.results).map((f) => ({ file: relative(BENCH, f), ...JSON.parse(readFileSync(f, "utf8")) }));
 
 const groups = new Map();
@@ -55,5 +70,8 @@ Do not edit by hand. How the bench works and what each column means:
 ${rows.length === 0 ? "No results yet.\n" : `| Bench | Runtime | Model | Arm | Checkpoint | n | Pass | Detail | Tokens, mean (min-max) | Cost, mean | Minutes | Broken |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 ${rows.join("\n")}
-`}`);
+`}
+Grader ${auditLine} (\`node bench/audit.mjs\`, see \`bench/README.md\`).
+`);
 console.log(`${results.length} results, ${rows.length} rows -> ${relative(process.cwd(), o.out) || o.out}`);
+console.log(auditLine);

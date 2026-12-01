@@ -5,3 +5,5 @@ Do not edit by hand. How the bench works and what each column means:
 `bench/README.md`.
 
 No results yet.
+
+Grader audit: not done (`node bench/audit.mjs`, see `bench/README.md`).
