@@ -89,8 +89,16 @@ issues:
     what: |
       Roadmap 4, record D8. Result schema 2 adds: the workspace diff, the
       grader's raw output, the exact command to replay the trial, the
-      reported model version, tokens per role (writer, reviewer, each
-      subagent) and per step, and the SHA-256 of the raw log. A script scrubs
+      reported model version, tokens and tool calls per role (writer,
+      reviewer, each subagent) and per category (skill loads, document
+      reads, candidate scan, CI wait, tests, review, log rows), and the
+      SHA-256 of the raw log. When the runtime does not report a category,
+      a script derives it from the transcript (`token-audit.md`, the audit
+      script); a value that neither gives is `null`. The same script gives:
+      output split into thinking and text, tool calls before the first
+      edit, tokens spent after the first failed fix of a check, and the
+      cache write of each call that follows a wait of more than 4 minutes.
+      A script scrubs
       a raw log for the known token patterns and refuses on a match after
       scrubbing. Raw logs stay outside the repository; the result names the
       release asset that will hold them. `report.mjs` reads schema 1 and 2.
@@ -98,6 +106,7 @@ issues:
     acceptance:
       - "`npm run test:bench` passes: a fake trial writes a schema 2 file whose replay command, run again, gives the same checkpoint, arm and bench hash."
       - A raw log holding a fixture token is refused; the same log inside a zip is refused too.
+      - "On a fixture Claude Code transcript, the bundle gives tool calls and weighted tokens per category, thinking and text output, tool calls before the first edit, tokens after the first failed fix, and the cache write after a wait of more than 4 minutes; a test checks each against the fixture."
 
   - id: report-intervals
     title: The results table shows counts, intervals and cost per correct delivery
@@ -124,7 +133,7 @@ issues:
   - id: smoke-run
     title: One trial per cell, to measure cost and task difficulty
     milestone: M1 Prove it works
-    depends_on: [t1-suite, evidence-bundle, report-intervals]
+    depends_on: [t1-suite, evidence-bundle, report-intervals, token-waste]
     what: |
       Record D7. On one runtime and one model, one trial of every checkpoint
       for the arms `none` and `onus`. Report cost, minutes and tokens per trial, and the
@@ -142,7 +151,9 @@ issues:
     depends_on: [smoke-run, "#36"]
     what: |
       Roadmap 4. Arms `none`, `onus` and `onus@<tag before this plan>`; two
-      model families; at least 3 trials per cell, under the cap. Publish the
+      model families; at least 3 trials per cell, under the cap. A cell
+      that already has a result for the same bench hash, method SHA,
+      runtime and model is not run again. Publish the
       result files, the regenerated `RESULTS.md`, and the scrubbed raw logs
       as a release asset. Fill the audit of `grader-rule` for ten trials.
       State in `VALIDATION.md` what the numbers support and what they do not.
@@ -151,6 +162,37 @@ issues:
       - Every row has n >= 3, one bench hash, and a link to its result files.
       - The audit line shows a count out of ten, and each disagreement is an issue.
       - "`VALIDATION.md` has a section for this baseline with a \"What it supports\" and a \"What it does not support\" paragraph."
+
+  - id: token-waste
+    title: Remove token waste that carries no information
+    milestone: M1 Prove it works
+    depends_on: []
+    what: |
+      Roadmap 10c, kind 1 cuts (`roadmap.md`, Rules). Skill text:
+      `take-case` waits for CI with one blocking call
+      (`gh pr checks <n> --watch --fail-fast`) whose timeout is shorter
+      than the prompt cache's lifetime (4 minutes until the baseline
+      measures it), never a poll loop; on timeout the session reports
+      `CI pending` and ends, and the next session reads the result;
+      `docket` starts the next issue and checks CI at the next pickup;
+      `take-case` starts no review agent when the owner runs review in
+      another session, and never a second review of a head that has one;
+      `docket` writes a log row in the same call as the action it logs; the
+      output style holds its own rules and names no file to read; every
+      skill drops the "older copy: read the charter's template" fallback;
+      `cross-examine` takes base test counts from CI's run of the base when
+      it exists, and posts and reads back its comment in one call;
+      `VALIDATION.md` is updated once per milestone, not in every PR. Script:
+      `charter` writes a method version line into `docs/development.md`, and
+      `check-agent-files` fails a copy whose version is older than the
+      skills' (protected path: its own PR). Say in each PR what an adopting
+      project will notice.
+    acceptance:
+      - "`npm run check` and `npm test` pass."
+      - "`grep -rn \"older copy\" skills/` prints nothing, and no skill names `templates/docs/development.md` as a file to read."
+      - "`check-agent-files` fails a fixture whose `docs/development.md` has an older method version, with a test."
+      - "`grep -rnE \"sleep|poll\" skills/take-case/SKILL.md skills/docket/SKILL.md` prints no step that waits for CI, and each skill names the timeout and what the session does when it is reached."
+      - "On the smoke run, tool calls per issue of `onus` are lower than of `onus@<base SHA>` on `cp1`, with requirements passed and false done not worse (n = 1, flow check only; the baseline gives the real comparison)."
 
   - id: standalone-review
     title: cross-examine reviews a diff, a commit or a PR in a repository without Onus
@@ -240,11 +282,13 @@ issues:
       criterion under `acceptance/<issue>/`, on the real surface, or marks
       the criterion `judged`. `AGENTS.template.md` and `charter` list
       `acceptance/` under protected paths. The plan's report counts
-      `judged` criteria. Replaces #73 (promised-demos): a demo is the check
+      `judged` criteria. Each issue `brief` writes names the files it
+      expects to change and the commands of its checks, so the writer does
+      not search for them. Replaces #73 (promised-demos): a demo is the check
       of a criterion a user can see, not a second kind of file.
     acceptance:
       - "`npm run check` and `npm test` pass."
-      - On `onus-test`, `brief` on a two-issue goal leaves a check per criterion that fails before the work, and the transcript is linked in the PR.
+      - On `onus-test`, `brief` on a two-issue goal leaves a check per criterion that fails before the work, and each issue names its files and its check commands; the transcript is linked in the PR.
       - "`grep -n 'acceptance/' skills/charter/templates/AGENTS.template.md` prints a line under Protected paths."
 
   - id: acceptance-enforced
@@ -309,39 +353,79 @@ issues:
       separate worktree, the new tests of a bug fix fail at base and pass
       at head, and the failure is the asserted one (not a missing module,
       a syntax error or a setup error). Skill text names each script
-      and drops the prose it replaces. Split the template
+      and drops the prose it replaces. A test or script run prints counts
+      and the failing cases only, and writes the full log to a file. Where
+      the runtime has hooks, the size and protected-path checks run from a
+      hook at commit or at stop and reach the model only when they fail;
+      other runtimes call the script. A script prints the lessons whose
+      scope matches the files the issue names, and the writer reads those,
+      not the whole `lessons.md`. Split the template
       `development.md`: a core read every task (≤1,200 tokens) and sections
       read at the step that needs them (Long runs, Delegates, Lessons,
-      Method notes, Output rows). Trim the skill descriptions to ≤300
-      tokens together. A script counts both and CI fails over budget.
+      Method notes, Output rows). The core tells the agent to send reads
+      and commands that do not depend on each other in one turn. Each
+      `SKILL.md` core ≤1,500 tokens, rare
+      branches in `references/` read only on that branch. A delegate gets
+      its unit's brief and the rules it touches, not the whole documents,
+      and returns at most 15 lines plus the paths of the files that hold
+      the rest.
+      Trim the skill descriptions to ≤300 tokens together. A script counts
+      the three budgets and CI fails over any of them.
     acceptance:
       - "`npm test` passes on Node and Bun, with a failing case per rule."
       - The fixed context cost printed by `bench/report.mjs` for the `onus` arm is lower than at the base SHA.
-      - "`npm run check` fails on a fixture core of 1,300 tokens and on descriptions of 350 tokens, and passes on the repository."
+      - "`npm run check` fails on a fixture core of 1,300 tokens, a fixture `SKILL.md` core of 1,600 tokens and descriptions of 350 tokens, and passes on the repository."
       - "The regression-proof script passes a fixture fix whose test fails at base on its assertion, and fails a fixture whose test passes at base, and one whose test fails at base on an import error."
+      - "The lessons script, given two paths on a fixture `lessons.md`, prints the lessons whose scope matches them and no other, with a test."
+      - "On a passing fixture the hook prints nothing; on a protected-path change it prints the refusal, with a test for each."
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: tool calls per issue lower, requirements passed and false done not worse."
 
-  - id: lean-review
-    title: cross-examine runs lean by default
+  - id: flow-scripts
+    title: Candidate pick, review bundle and PR skeleton as scripts
     milestone: M2 Prove it runs alone
-    depends_on: [rule-scripts, baseline-v1, review-baseline]
+    depends_on: [rule-scripts]
     what: |
-      Roadmap 10a. Default review: one reviewer agent; the three passes in
-      one context; all candidates checked in one run; the input is one
-      bundle (diff, the rules it touches, CI result, manifest when it
-      exists); test counts from CI, not re-run at base and head; caps on
-      turns and tokens; pictures opened only for a criterion judged by
-      sight. `take-case` and `docket`: Method notes and `petition` only on
-      a signal, else `none`. Say in the PR what an adopting project will
-      notice.
+      Roadmap 10, kind 2 cuts. Three scripts with tests: the candidate pick
+      of `take-case` steps 1 and 2 (labels, open PRs, "Depends on" forms,
+      milestone order) prints the top 3, the 3 biggest blockers and every
+      dependency line it cannot read, and the skill then fetches one issue
+      body; the review bundle writes one file with the diff, the rules of
+      `AGENTS.md` and the review checklist that the changed paths touch,
+      the CI result with test counts at base and head, and the manifest
+      when it exists; the PR skeleton fills `## Scope` (the reach command
+      and its output, `--shortstat`, protected paths) and
+      `## Verification` (commands and counts). Skill text names each script
+      and drops the prose it replaces.
+    acceptance:
+      - "`npm test` passes on Node and Bun, with a case per rule of `take-case` steps 1 and 2 (in progress, open dependency, range, `None.`, unreadable line, owner label, milestone order)."
+      - On a fixture repository, the candidate pick prints the same choice the skill text gives, and its output is 20 lines or fewer.
+      - "The review bundle of a fixture PR holds every rule whose path the diff touches and no rule whose path it does not."
+
+  - id: review-cheaper
+    title: cross-examine keeps its full strength at lower cost
+    milestone: M2 Prove it runs alone
+    depends_on: [flow-scripts, baseline-v1, review-baseline]
+    what: |
+      Roadmap 10a, kind 2 cuts. The three passes stay separate and
+      independent, and every finding still needs its proof. The reviewer
+      and each pass read the review bundle, not the repository's documents;
+      one validator agent, apart from the finders, checks every candidate,
+      each by its own run; test counts come from CI; pictures are opened
+      only for a criterion judged by sight; Method notes only when a log
+      row or a check raised a signal. Where a script builds a pass's input
+      (a headless run), the bundle comes first and is the same bytes for
+      every pass, and the pass's own instruction comes last; this part
+      lands only if a measured run shows the bundle read from cache. Say in
+      the PR what an adopting project will notice.
     acceptance:
       - "`npm run check` passes."
-      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: review tokens per correct delivery are ≤6% of the `none` arm's tokens, and requirements passed and false done are not worse."
-      - On the review bench, the lean review's known bugs caught is not lower than the full review's, on the same cases.
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: review tokens per correct delivery lower, requirements passed and false done not worse."
+      - "On the review bench, no known bug that the old review caught in both runs is missed in both runs, and false positives are not higher."
 
   - id: finding-ledger
     title: Findings keep an ID across rounds, and re-reviews check only what is open
     milestone: M2 Prove it runs alone
-    depends_on: [lean-review]
+    depends_on: [review-cheaper]
     what: |
       Roadmap 10b. `cross-examine` step 7 and 8: each finding has an ID
       (`F1`, `F2`, ...) kept across rounds in the review comment; the
@@ -366,7 +450,9 @@ issues:
       files and `AGENTS.md`: `full` for protected paths, data deletion,
       permissions, money and shared code; in doubt, `full`; `light` for
       the rest. The tier sets five things, written in `development.md`:
-      planning depth (`brief` or not), verification scope, review strength
+      planning depth (`brief` or not; `brief` sketches in code only when
+      the candidate shapes differ at a boundary, and its challenger reads
+      one bundle), verification scope, review strength
       (`light` is the lean review; `full` keeps parallel passes and one
       check per candidate), whether a second model reviews, and whether the
       owner confirms. No tier skips the acceptance checks or a safety rule.
@@ -376,6 +462,22 @@ issues:
       - "`npm test` passes with a case per `full` reason and a `light` case."
       - "Bench rows with and without tiers, n >= 3: cost per correct delivery lower with tiers, false done not higher."
 
+  - id: lean-review
+    title: A light-tier review runs lean, only where data shows no loss
+    milestone: M2 Prove it runs alone
+    depends_on: [risk-tiers, review-baseline]
+    what: |
+      Roadmap 10d, a kind 3 cut. For a `light` PR: one reviewer agent, the
+      three passes in one context, at most 6 tool calls. A `full` PR keeps
+      the review of `review-cheaper`. Merges only by the kind 3 rule of
+      `roadmap.md`; if the bench says no, the PR is closed with the numbers
+      and `light` keeps the full review. Say in the PR what an adopting
+      project will notice.
+    acceptance:
+      - "`npm run check` passes."
+      - "On the review bench, light-tier cases: no known bug that the full review caught in both runs is missed in both runs by the lean review, and false positives are not higher."
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: review tokens per correct delivery are at or under the review share that `baseline-v1` set, and requirements passed and false done are not worse."
+
   - id: model-map
     title: A role-to-model map picks each role's model
     milestone: M2 Prove it runs alone
@@ -383,10 +485,13 @@ issues:
     what: |
       Roadmap 20. `charter` writes a role → model map in `AGENTS.md`
       (planning, writing, search, review, check of candidates, reports),
-      per tier. `take-case`, `docket` and `cross-examine` start subagents
-      with the map's model; the agent does not choose. A role that fails
+      per tier. The map also gives each role its reasoning effort; steps
+      with no decision in them (fill the PR skeleton, write a log row) use
+      the lowest. `take-case`, `docket` and `cross-examine` start subagents
+      with the map's model and effort; the agent does not choose. A role that fails
       the same task twice moves up one model, and the report says so. The
-      reviewer moves to a cheaper model only where the review bench shows
+      reviewer moves to a cheaper model or a lower effort only where the
+      review bench shows
       its known bugs caught not lower. `report.mjs` prints mixed-model cost
       (money per correct delivery) next to the token ratio. Say in the PR
       what an adopting project will notice.
@@ -448,10 +553,15 @@ issues:
       git (issues, branches, PRs, reviews, CI, merges); the decision log is
       only an index and is corrected from them. Caps on time, tokens and PR
       count; at a cap the run pauses with outcome `partial` and a report.
+      The parent starts a fresh writer subagent for each issue and keeps
+      only log rows, PR numbers and verdicts in its own context; a writer's
+      return is at most 15 lines plus the paths of the files that hold the
+      rest.
     acceptance:
       - "`npm run check` passes."
       - On `onus-test`, a run stopped by force and resumed opens no second issue or PR for the same work; the issue and PR lists before and after are in the PR.
       - A run with a PR cap of 1 pauses after one PR with outcome `partial`.
+      - "On a run of 3 issues, each issue's writer is its own subagent session (shown in the transcript), and the parent's context at the third issue is smaller than at the first issue plus that issue's writer session."
       - "Each break is drilled once on `onus-test` and the resume does the right next step with no duplicate: during writing; worker exit; after the PR opens; during CI; review posted but not logged; merged but not logged; session restart; expired permission; issue claimed and released. One line per drill in the PR, with links."
 
   - id: questions-first
@@ -463,10 +573,12 @@ issues:
       "Defaults the owner decides" that the plan can foresee, and asks them
       in one message before the run. `docket` step 5 and 6: later ones go
       under "Decisions waiting" and are given together. Each report counts
-      interventions: owner messages, decisions, manual fixes.
+      interventions: owner messages, decisions, manual fixes. A script
+      counts them from the issue's and the PR's events; the agent does not
+      write the numbers (roadmap 10c).
     acceptance:
       - "`npm run check` passes."
-      - A `docket` report on `onus-test` has an `Interventions:` line with three counts.
+      - A `docket` report on `onus-test` has an `Interventions:` line with three counts, and the script gives the same three counts for that run.
 
   - id: review-loop-fixes
     title: Settle the three petitions that stall or clutter a run with nobody there
