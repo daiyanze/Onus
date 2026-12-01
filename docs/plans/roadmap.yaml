@@ -1,4 +1,4 @@
-goal: Onus shows with public data that it delivers work with fewer false "completed" claims, fewer owner interventions and a lower cost per correct delivery than a native agent, and then than pstack; independent review included, at most 10% more price-weighted tokens per correct delivery than the native agent (floor 18%), at the same quality
+goal: Onus shows with public data that it delivers work with fewer false "completed" claims, fewer owner interventions and a lower cost per correct delivery than a native agent, and then than pstack; independent review included, at most 10% more price-weighted tokens per correct delivery than the native agent (floor 18%), at the same quality; and a review that catches more real bugs with fewer false alarms, measured on real pull requests
 record: docs/plans/roadmap-build.md
 issues:
   # M1: prove it works. Graders first: a baseline from a wrong grader is worse than none.
@@ -152,6 +152,55 @@ issues:
       - The audit line shows a count out of ten, and each disagreement is an issue.
       - "`VALIDATION.md` has a section for this baseline with a \"What it supports\" and a \"What it does not support\" paragraph."
 
+  - id: standalone-review
+    title: cross-examine reviews a diff, a commit or a PR in a repository without Onus
+    milestone: M1 Prove it works
+    depends_on: []
+    what: |
+      Roadmap 4a. `cross-examine` step 1 and 2: with no `AGENTS.md` or no
+      `docs/development.md`, take the rules from the repository's README,
+      contributing guide, package scripts and CI workflow, and say so once
+      in the comment. Input is a PR number, a commit range, or the working
+      tree's diff; for the last two the comment is written to a file, not
+      posted. Context separation and "proof or Not checked" stay. Say in
+      the PR what an adopting project will notice.
+    acceptance:
+      - "`npm run check` passes."
+      - A run on a clone of a public repository with no Onus files, on one commit range, writes a review file with the step 7 header and no rule quoted from Onus; the transcript is linked in the PR.
+
+  - id: review-bench
+    title: A review bench of real pull requests with known bugs
+    milestone: M1 Prove it works
+    depends_on: [grader-rule]
+    what: |
+      Roadmap 4a. `bench/review/`: a case list of merged pull requests from
+      open-source projects that later needed a fix, each with the fix PR as
+      the answer key and the bugs it names, plus controls with no known
+      bug; a holdout list fixed in a commit before any `cross-examine`
+      wording change it measures. A runner checks out the PR's base and
+      head and starts one review per arm with no access to the fix. A
+      grader file per run, filled blind (the arm's name hidden): each known
+      bug caught, partial or missed; false positives; noise. `report.mjs`
+      prints recall and false positives as counts, and tokens. Arms: the
+      runtime's own review, `verified-code-review` at a pinned commit,
+      `cross-examine`. Touches `bench/`.
+    acceptance:
+      - "`npm run test:bench` passes with the fake runtime on two fixture cases: the arm's workspace holds no file of the fix PR, and the grading sheet hides the arm's name."
+      - "The case list has at least 12 PRs with known bugs and 2 controls, from at least 3 projects, and 4 holdouts; each line links the PR and the fix."
+
+  - id: review-baseline
+    title: Record the first review bench result
+    milestone: M1 Prove it works
+    depends_on: [review-bench, standalone-review, smoke-run]
+    what: |
+      Roadmap 4a. One runtime and one model, three arms, two runs per PR,
+      under the owner's money cap. Grading done blind by the owner or by an
+      agent with the answer key and no arm names, then a sample of five
+      checked by the owner. Publish result files and `RESULTS.md` rows.
+    acceptance:
+      - Every row has n and a link to its result files; holdout results are shown apart.
+      - "`VALIDATION.md` has a section with a \"What it supports\" and a \"What it does not support\" paragraph."
+
   - id: pstack-pilot
     title: A small pstack pilot, to learn where Onus loses
     milestone: M1 Prove it works
@@ -248,7 +297,7 @@ issues:
       - On `onus-test`, a PR opened and a comment posted by the agent's identity notify the owner, and `merged_by` of a merge under a grant names the agent.
 
   - id: rule-scripts
-    title: Size count, test count and protected paths as scripts
+    title: Size count, test count, protected paths and regression proof as scripts
     milestone: M2 Prove it runs alone
     depends_on: []
     what: |
@@ -256,7 +305,10 @@ issues:
       `skills/charter/templates/scripts/` (protected): hand-written lines of
       a PR against the cap and the issue's grant; test counts at base and
       head from a JUnit report or the runner's printed counts; changed files
-      against `AGENTS.md` "Protected paths". Skill text names each script
+      against `AGENTS.md` "Protected paths"; regression proof: in a
+      separate worktree, the new tests of a bug fix fail at base and pass
+      at head, and the failure is the asserted one (not a missing module,
+      a syntax error or a setup error). Skill text names each script
       and drops the prose it replaces. Split the template
       `development.md`: a core read every task (≤1,200 tokens) and sections
       read at the step that needs them (Long runs, Delegates, Lessons,
@@ -266,11 +318,12 @@ issues:
       - "`npm test` passes on Node and Bun, with a failing case per rule."
       - The fixed context cost printed by `bench/report.mjs` for the `onus` arm is lower than at the base SHA.
       - "`npm run check` fails on a fixture core of 1,300 tokens and on descriptions of 350 tokens, and passes on the repository."
+      - "The regression-proof script passes a fixture fix whose test fails at base on its assertion, and fails a fixture whose test passes at base, and one whose test fails at base on an import error."
 
   - id: lean-review
     title: cross-examine runs lean by default
     milestone: M2 Prove it runs alone
-    depends_on: [rule-scripts, baseline-v1]
+    depends_on: [rule-scripts, baseline-v1, review-baseline]
     what: |
       Roadmap 10a. Default review: one reviewer agent; the three passes in
       one context; all candidates checked in one run; the input is one
@@ -283,21 +336,64 @@ issues:
     acceptance:
       - "`npm run check` passes."
       - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: review tokens per correct delivery are ≤6% of the `none` arm's tokens, and requirements passed and false done are not worse."
+      - On the review bench, the lean review's known bugs caught is not lower than the full review's, on the same cases.
 
-  - id: risk-tiers
-    title: A script picks the review tier from the diff
+  - id: finding-ledger
+    title: Findings keep an ID across rounds, and re-reviews check only what is open
     milestone: M2 Prove it runs alone
     depends_on: [lean-review]
     what: |
+      Roadmap 10b. `cross-examine` step 7 and 8: each finding has an ID
+      (`F1`, `F2`, ...) kept across rounds in the review comment; the
+      writer's reply answers each ID; a declined finding has a one-line
+      counter-proof; a re-review checks open IDs and the new commits only;
+      a confirmed finding makes the reviewer check its analogous sites once
+      and list them. A real blocker never passes because a round limit is
+      hit: it goes to the owner as now. Say in the PR what an adopting
+      project will notice.
+    acceptance:
+      - "`npm run check` passes."
+      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3: review rounds and review tokens per PR lower; known bugs caught on the review bench not lower."
+      - A dry run on a prepared PR with one declined finding and one fixed finding re-reviews only those two IDs and the new commit; the transcript is in the PR."
+
+  - id: risk-tiers
+    title: A script picks the tier from the diff, and the tier sets the process
+    milestone: M2 Prove it runs alone
+    depends_on: [finding-ledger]
+    what: |
       Roadmap 19. A script under `skills/charter/templates/scripts/`
-      (protected) sorts a PR as `light` or `full` from its changed files
-      and `AGENTS.md`: `full` for protected paths, data deletion,
-      permissions and money; `light` for the rest. `light` is the lean
-      review; `full` keeps parallel passes and one check per candidate.
-      The agent never picks the tier; the review comment names it.
+      (protected) sorts a change as `light` or `full` from its changed
+      files and `AGENTS.md`: `full` for protected paths, data deletion,
+      permissions, money and shared code; in doubt, `full`; `light` for
+      the rest. The tier sets five things, written in `development.md`:
+      planning depth (`brief` or not), verification scope, review strength
+      (`light` is the lean review; `full` keeps parallel passes and one
+      check per candidate), whether a second model reviews, and whether the
+      owner confirms. No tier skips the acceptance checks or a safety rule.
+      The agent never picks or lowers the tier; the PR and the review
+      comment name it.
     acceptance:
       - "`npm test` passes with a case per `full` reason and a `light` case."
       - "Bench rows with and without tiers, n >= 3: cost per correct delivery lower with tiers, false done not higher."
+
+  - id: model-map
+    title: A role-to-model map picks each role's model
+    milestone: M2 Prove it runs alone
+    depends_on: [risk-tiers, review-baseline]
+    what: |
+      Roadmap 20. `charter` writes a role → model map in `AGENTS.md`
+      (planning, writing, search, review, check of candidates, reports),
+      per tier. `take-case`, `docket` and `cross-examine` start subagents
+      with the map's model; the agent does not choose. A role that fails
+      the same task twice moves up one model, and the report says so. The
+      reviewer moves to a cheaper model only where the review bench shows
+      its known bugs caught not lower. `report.mjs` prints mixed-model cost
+      (money per correct delivery) next to the token ratio. Say in the PR
+      what an adopting project will notice.
+    acceptance:
+      - "`npm run check` passes."
+      - "Bench rows: Onus with the map against the `none` arm on the strongest model alone, n >= 3, same hash: money per correct delivery printed with its interval; false done not higher."
+      - A dry run where a search subagent fails the same task twice shows the third attempt on the next model up, in the transcript.
 
   - id: merge-gate
     title: One required status that refuses a merge
@@ -348,13 +444,15 @@ issues:
     milestone: M2 Prove it runs alone
     depends_on: []
     what: |
-      Roadmap 14. `docket` step 1: on resume, find the open issue and PR of
-      the goal before opening any. Caps on time, tokens and PR count; at a
-      cap the run pauses with outcome `partial` and a report.
+      Roadmap 14. `docket` step 1: on resume, state comes from GitHub and
+      git (issues, branches, PRs, reviews, CI, merges); the decision log is
+      only an index and is corrected from them. Caps on time, tokens and PR
+      count; at a cap the run pauses with outcome `partial` and a report.
     acceptance:
       - "`npm run check` passes."
       - On `onus-test`, a run stopped by force and resumed opens no second issue or PR for the same work; the issue and PR lists before and after are in the PR.
       - A run with a PR cap of 1 pauses after one PR with outcome `partial`.
+      - "Each break is drilled once on `onus-test` and the resume does the right next step with no duplicate: during writing; worker exit; after the PR opens; during CI; review posted but not logged; merged but not logged; session restart; expired permission; issue claimed and released. One line per drill in the PR, with links."
 
   - id: questions-first
     title: Owner decisions are asked before the run, and batched during it
@@ -425,6 +523,21 @@ issues:
     acceptance:
       - The grader's tests pass, with a reference store scoring every requirement, an empty repository scoring none, and a known-bad result per trap.
       - A dry trial with the fake runtime makes a repository, gets one scripted answer, is scored, and leaves no repository behind.
+
+  - id: repeat-traps
+    title: Measure repeated mistakes over a sequence of t2 issues
+    milestone: M2 Prove it runs alone
+    depends_on: [t2-suite]
+    what: |
+      Roadmap 17a. In `onus-test/hidden/t2/`: a sequence of issues where
+      the same trap kind comes back (at least three kinds, each at least
+      three times). The grader counts, per arm, later issues that repeat a
+      mistake an earlier issue of the same run made, and whether the method
+      recorded it (lesson or check) before. `report.mjs` prints the
+      repeated mistake rate as counts. Touches `bench/` for the report.
+    acceptance:
+      - The grader's tests pass with a reference run that repeats nothing and a known-bad run that repeats each kind.
+      - A dry trial with the fake runtime prints the repeated-mistake line for `none` and `onus`.
 
   - id: unattended-run
     title: Unattended runs with every refusal seen once
