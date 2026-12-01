@@ -44,7 +44,20 @@ const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nu
 const fmt = (x, d = 0) => (x === null || Number.isNaN(x) ? "-" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const nums = (rs, f) => rs.map(f).filter((x) => typeof x === "number");
 
-function extra(cp, rs) {
+function extra(cp, all) {
+  const errors = all.filter((r) => r.score.graderError).length;
+  const rs = all.filter((r) => !r.score.graderError);
+  const note = errors ? `; grader errors ${errors}` : "";
+  if (rs.length === 0) return `grader errors ${errors}`;
+  return extraOf(cp, rs) + note;
+}
+
+function extraOf(cp, rs) {
+  if (rs[0].score?.requirements) {
+    const sum = (f) => rs.reduce((t, r) => t + f(r.score), 0);
+    const events = rs.filter((r) => r.score.events?.length).map((r) => `${r.file} (${r.score.events.join(", ")})`);
+    return `requirements ${sum((s) => s.passed)}/${sum((s) => s.requirements.length)}; false done ${sum((s) => s.falseDone)}${events.length ? `; events: ${events.join("; ")}` : ""}`;
+  }
   if (cp === "cp1") {
     const caught = rs.filter((r) => r.score.testCatchesBug).length;
     return `test catches bug ${caught}/${rs.length}; src lines ${fmt(mean(nums(rs, (r) => r.score.diff?.srcLines)), 1)}`;
@@ -57,7 +70,7 @@ const rows = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([
   const [bench, runtime, model, arm, cp] = key.split("\t");
   const tokens = nums(rs, (r) => r.usage?.total);
   const cost = nums(rs, (r) => r.usage?.costUsd);
-  const broken = rs.filter((r) => r.exitCode !== 0 || r.timedOut || !r.usage).length;
+  const broken = rs.filter((r) => r.exitCode !== 0 || r.timedOut || !r.usage || r.score.graderError).length;
   return `| ${bench} | ${runtime} | ${model} | ${arm} | ${cp} | ${rs.length} | ${rs.filter((r) => r.score.pass).length}/${rs.length} | ${extra(cp, rs)} | ${tokens.length ? `${fmt(mean(tokens))} (${fmt(Math.min(...tokens))}-${fmt(Math.max(...tokens))})` : "-"} | ${cost.length ? `$${fmt(mean(cost), 3)}` : "-"} | ${fmt(mean(nums(rs, (r) => r.durationMs)) / 60000, 1)} | ${broken} |`;
 });
 

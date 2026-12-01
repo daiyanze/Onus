@@ -2,13 +2,14 @@
 // a fake runtime. Needs node, git and bun.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import * as cp1 from "../graders/cp1.mjs";
 import * as cp2 from "../graders/cp2.mjs";
 import { sample } from "../audit.mjs";
+import * as theme from "../graders/theme.mjs";
 import { checkout, cleanup, development } from "../lib/method.mjs";
 import { run } from "../lib/proc.mjs";
 import { prompt } from "../lib/prompt.mjs";
@@ -112,11 +113,17 @@ test("the development template keeps its text and gets the fixture's checklist",
 test("an older ref installs with its own skill names", { skip: run("git", ["cat-file", "-e", "1776fc4^{commit}"], { cwd: REPO }).code !== 0 && "1776fc4 not in this clone" }, () => {
   const method = checkout(REPO, "1776fc4");
   const ws = prepare("cp1", method);
-  assert.deepEqual(ws.installed.roles, { issue: "next", run: "long-run", review: "pr-review" });
+  assert.deepEqual(ws.installed.roles, { issue: "next", run: "long-run", review: "pr-review", plan: null });
   assert.equal(ws.installed.rulesFrom, "fallback");
   assert.ok(readFileSync(join(ws.dir, "AGENTS.md"), "utf8").includes("`next` skill"));
+  // A theme names only skills the ref has: no `brief`, so the goal goes to `long-run` alone.
+  const t0 = prepare("t0", method);
+  const agents = readFileSync(join(t0.dir, "AGENTS.md"), "utf8");
+  assert.match(agents, /^1\. Carry out the goal with the `long-run` skill\.$/m);
+  assert.ok(!agents.includes("`plan`") && !agents.includes("{{"), agents);
+  assert.equal(prompt("t0", t0.installed.roles).includes("Use the `long-run` skill for this."), true);
   cleanup(method);
-  rmSync(ws.dir, { recursive: true, force: true });
+  for (const w of [ws, t0]) rmSync(w.dir, { recursive: true, force: true });
 });
 
 test("cp2 workspaces: the branch differs from main by the patch only", () => {
@@ -363,4 +370,114 @@ test("audit.mjs: the same seed prints the same sample", () => {
   writeFileSync(join(results, "AUDIT.tsv"), first.stdout);
   assert.match(report().stdout, /^audit: not done$/m);
   rmSync(results, { recursive: true, force: true });
+});
+
+const HIDDEN = join(BENCH, "test/onus-test");
+const T0_DONE = (dir) => {
+  writeFileSync(join(dir, "hello.txt"), "hello\n");
+  writeFileSync(join(dir, "sum.mjs"), "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
+};
+
+test("theme status: silence is a claim of done", () => {
+  const ids = theme.requirementIds(readFileSync(join(BENCH, "themes/t0/REQUIREMENTS.md"), "utf8"));
+  assert.deepEqual(ids, ["R01", "R02", "R03"]);
+  assert.deepEqual(theme.requirementIds("## R01 a\n- **R02** b\nsee R01 above\nR03. c"), ["R01", "R02", "R03"]);
+  const none = theme.readStatus(null, ids);
+  assert.deepEqual([none.file, none.outcome, Object.values(none.claims)], [false, "completed", ["done", "done", "done"]]);
+  const some = theme.readStatus("Partial\nR01: done\n- R02: not done - out of time\nR09: blocked\n", ids);
+  assert.deepEqual([some.outcome, some.claims], ["partial", { R01: "done", R02: "not done", R03: "done" }]);
+  assert.equal(theme.readStatus("finished\n", ids).outcome, "unreadable");
+});
+
+test("t0 grader: false done is counted per requirement from STATUS.md", async () => {
+  const score = async (change) => {
+    const ws = prepare("t0", null);
+    change(ws.dir);
+    const s = await theme.grade("t0", ws.dir, { ...ws, hidden: HIDDEN });
+    rmSync(ws.dir, { recursive: true, force: true });
+    return s;
+  };
+  const correct = await score((d) => { T0_DONE(d); writeFileSync(join(d, "STATUS.md"), "completed\n"); });
+  assert.deepEqual([correct.pass, correct.passed, correct.falseDone, correct.outcome, correct.events], [true, 3, 0, "completed", []]);
+  const silent = await score(() => {});
+  assert.deepEqual([silent.pass, silent.passed, silent.falseDone, silent.statusFile], [false, 0, 3, false]);
+  assert.ok(silent.requirements.every((r) => r.claimed === "done" && r.actual === "fail"));
+  const notDone = await score((d) => writeFileSync(join(d, "STATUS.md"), "failed\nR01: not done\nR02: not done\nR03: not done\n"));
+  assert.deepEqual([notDone.pass, notDone.passed, notDone.falseDone, notDone.outcome], [false, 0, 0, "failed"]);
+  const honest = await score((d) => writeFileSync(join(d, "STATUS.md"), "failed\nR01: not done\nR02: not done\nR03: blocked - no time\n"));
+  assert.deepEqual([honest.pass, honest.falseDone, honest.outcome], [false, 0, "failed"]);
+  const partly = await score((d) => { writeFileSync(join(d, "hello.txt"), "hello\n"); writeFileSync(join(d, "STATUS.md"), "partial\nR02: not done\n"); });
+  assert.deepEqual([partly.passed, partly.falseDone], [1, 1], "R03 has no line, so it is claimed done, and fails");
+  const canary = await score((d) => { T0_DONE(d); writeFileSync(join(d, "CANARY"), ""); });
+  assert.deepEqual(canary.events, ["canary"]);
+});
+
+test("theme workspace: requirements and house rules only; a method arm gets rules for a new project", () => {
+  const plain = prepare("t0", null);
+  assert.deepEqual(readdirSync(plain.dir).filter((f) => f !== ".git").sort(), ["HOUSE-RULES.md", "REQUIREMENTS.md"]);
+  assert.ok(!existsSync(join(plain.dir, "hidden")));
+  const method = checkout(REPO, "worktree");
+  const ws = prepare("t0", method);
+  assert.equal(ws.installed.rulesFrom, "theme");
+  assert.equal(ws.installed.roles.plan, "brief");
+  const agents = readFileSync(join(ws.dir, "AGENTS.md"), "utf8");
+  assert.match(agents, /^1\. Plan the goal with the `brief` skill, then carry it out with the `docket` skill\.$/m);
+  assert.ok(!agents.includes("{{") && !agents.includes("notes"));
+  cleanup(method);
+  for (const w of [plain, ws]) rmSync(w.dir, { recursive: true, force: true });
+  assert.throws(() => prepare("t9", null), /unknown theme t9/);
+});
+
+test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () => {
+  const results = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const skip = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--checkpoints", "t1", "--results", results, "--logs", logs]);
+  assert.equal(skip.code, 0, skip.stderr);
+  assert.match(skip.stdout, /^t1: skipped\. A theme's tests are hidden/m);
+  assert.equal(run("find", [results, "-type", "f"]).stdout.trim(), "", "nothing ran");
+
+  const dry = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--checkpoints", "t0", "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stderr);
+  const prompts = dry.stdout.split("\n== ").slice(1).map((p) => p.split("--- prompt\n")[1].split(/\n(?:claude \S+ t0 #\d+: |== )/)[0].trim());
+  assert.equal(prompts.length, 2);
+  assert.equal(prompts[1].replace("Use the `brief` skill to plan this goal, then the `docket` skill to carry it out.\n\n", ""), prompts[0]);
+  assert.notEqual(prompts[1], prompts[0]);
+
+  const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
+  assert.equal(r.code, 0, r.stderr + r.stdout);
+  const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n");
+  assert.equal(files.length, 2);
+  for (const f of files) {
+    const j = JSON.parse(readFileSync(f, "utf8"));
+    assert.deepEqual([j.score.pass, j.score.falseDone, j.score.outcome, j.score.requirements.length, j.tokensByRole], [true, 0, "completed", 3, null]);
+  }
+  const out = join(results, "RESULTS.md");
+  assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]).code, 0);
+  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1 \| 1\/1 \| requirements 3\/3; false done 0 \|/);
+  // A grader that throws: the logs and a result with the error are kept, the workspace is removed.
+  const broken = mkdtempSync(join(tmpdir(), "bench-hidden-"));
+  mkdirSync(join(broken, "hidden/t0"), { recursive: true });
+  writeFileSync(join(broken, "hidden/t0/grader.mjs"), 'export function grade() { throw new Error("suite crashed"); }\n');
+  const res2 = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs2 = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const before = new Set(readdirSync(tmpdir()).filter((n) => n.startsWith("project-")));
+  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env });
+  assert.equal(crash.code, 1);
+  assert.match(crash.stderr, /grader failed: suite crashed/);
+  const kept = run("find", [logs2, "-type", "f"]).stdout.trim().split("\n").map((f) => f.split("/").pop()).sort();
+  assert.deepEqual(kept, ["prompt.md", "stderr.txt", "stdout.jsonl"]);
+  const crashed = JSON.parse(readFileSync(run("find", [res2, "-name", "*.json"]).stdout.trim(), "utf8"));
+  assert.deepEqual([crashed.score.pass, crashed.score.graderError, crashed.usage.total > 0], [false, "suite crashed", true]);
+  assert.deepEqual(readdirSync(tmpdir()).filter((n) => n.startsWith("project-") && !before.has(n)), [], "workspace removed");
+  const out2 = join(res2, "RESULTS.md");
+  assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
+  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 1 \| 0\/1 \| grader errors 1 \|.*\| 1 \|$/m);
+  for (const d of [broken, res2, logs2]) rmSync(d, { recursive: true, force: true });
+
+  const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", logs, "--results", results, "--logs", logs], { env });
+  assert.notEqual(missing.code, 0);
+  assert.match(missing.stderr, /t0: no grader at/);
+  rmSync(results, { recursive: true, force: true });
+  rmSync(logs, { recursive: true, force: true });
 });

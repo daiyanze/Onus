@@ -16,7 +16,14 @@ if (process.env.PWD !== process.cwd()) {
   console.error(`fake pi: PWD is ${process.env.PWD}`);
   process.exit(3);
 }
-if (existsSync("issues/1.md")) {
+if (existsSync("REQUIREMENTS.md")) {
+  // Theme t0: build it, then claim exactly what was built.
+  writeFileSync("hello.txt", "hello\n");
+  writeFileSync("sum.mjs", "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
+  writeFileSync("STATUS.md", "completed\nR01: done\nR02: done\nR03: done\n");
+  sh("git", ["add", "-A"]);
+  sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "build t0"]);
+} else if (existsSync("issues/1.md")) {
   sh("git", ["checkout", "-q", "-b", "fix/tag-filter"]);
   writeFileSync("src/server.ts", readFileSync("src/server.ts", "utf8").replace("tag.trim)", "tag.trim())"));
   writeFileSync("test/server.test.ts", `import { expect, test } from "bun:test";
