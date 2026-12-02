@@ -1,6 +1,6 @@
 ---
 name: brief
-description: Plan work bigger than one issue (design, architecture, break down into issues) - interview the owner one question at a time while the goal is unclear, ground the goal in the code and the recorded decisions, sketch at least two shapes in code, have an independent agent try to break the chosen one, record the decision, and split it into issues of one pull request each, with acceptance criteria and dependencies that a script checks. Use when the owner asks to design, plan or break down a goal. Never labels issues for the agent.
+description: Plan work bigger than one issue (design, architecture, break down into issues) - interview the owner one question at a time while the goal is unclear, ground the goal in the code and the recorded decisions, sketch at least two shapes in code, have an independent agent try to break the chosen one, record the decision, and split it into issues of one pull request each, with acceptance criteria and dependencies that a script checks, and a check per criterion written by another agent. Use when the owner asks to design, plan or break down a goal. Never labels issues for the agent.
 ---
 
 # Brief: from a goal to a plan of issues
@@ -184,6 +184,8 @@ issues:
     depends_on: []             # ids in this plan, or "#123" (quoted) for an existing issue
     what: |
       What to build, with pointers into the record.
+      Files: src/decay.ts, src/decay.test.ts
+      Checks: bash acceptance/decay-types/1-defaults.sh; 2 judged
       Not in this issue: what a reader might expect it to do, and it will not.
     acceptance:
       - A check, such as a test, a command and its result, or what the real app shows.
@@ -219,6 +221,11 @@ How to split:
   result it must give, or what the real app shows. "Works well" is not one.
 - **Protected paths are named.** An issue that touches one says so in
   `what`, so the owner sees it before labelling.
+- **Files and checks are named.** Each `what` has a `Files:` line, the
+  files the issue expects to change, and a `Checks:` line, the command of
+  each criterion's check (see "Write the checks" below), so whoever builds
+  it does not search for them. Both come before the `Not in this issue:`
+  line, which stays last.
 
 Run the check from the repository root:
 
@@ -229,11 +236,54 @@ bun <this skill's folder>/scripts/check-plan.mjs docs/plans/<slug>.yaml
 It must print `plan ok` and the order to create the issues in. The comment
 at the top of the script says exactly what it checks and what it does not.
 What it cannot see, such as whether an issue is one concern or a criterion
-is really a check, you read again yourself.
+is really a check, or whether `what` has its `Files:` and `Checks:` lines,
+you read again yourself.
+
+### Write the checks
+
+Start a separate agent with no context from this session. Give it the plan,
+the record (its examples of use and its contract), `AGENTS.md`, and the
+project's check and verify commands; not the sketches or this session's
+reasoning. For each criterion of each issue it writes one check under
+`acceptance/<id>/`, where `<id>` is the issue's id in the plan:
+
+- **One runnable file per criterion**, named `<n>-<short>.<ext>` in the
+  criterion's order: a shell script, or a test in the project's test runner,
+  named so that the runner's default search does not find it
+  (`1-defaults.check.ts`, not `1-defaults.test.ts`). Its first comment
+  quotes the criterion. It exits 0 when the criterion is
+  met and not 0 otherwise.
+- **On the real surface**: a command, a request to the running app, a
+  stored value, what the screen shows through the project's verify skill.
+  Only the public surface the record's contract names; a check that reaches
+  into internals guesses an interface the builder has not written yet. A
+  criterion a user can see gets a check that drives the real app; there is
+  no separate demo file.
+- **`judged` when no command can check it.** List those in
+  `acceptance/<id>/judged.md`: the criterion's number, its text, and what the
+  reviewer looks at. The reviewer answers them.
+- **It fails before the work.** It runs every check on the plan branch and
+  keeps each command and its output. A check must fail on the missing
+  behaviour, not on a typo or a missing tool. A check that passes already is
+  too weak, or its criterion is already met: rewrite the check, or drop the
+  criterion from the plan.
+
+Then fill each issue's `Checks:` line with the commands, and `<k> judged`
+for the rest. Keep `acceptance/` out of the project's check command and its
+default test run: the checks fail until their issue lands. Run one check by
+its path. If the runner still collects them, exclude `acceptance/` in its
+config; when that config is a protected path, propose the change to the owner. The folder is a protected path
+(`AGENTS.md`): the agent that builds an issue never edits its checks. A wrong
+check is fixed in its own PR that changes nothing else.
+
+If this session cannot start another agent, do not write the checks
+yourself: you wrote the criteria. Write the brief for the checks to a file,
+say so in the report, and ask the owner to run it in a new session before
+the plan is merged.
 
 ## 8. Pull request, then issues
 
-Open a pull request with the record and the plan, as in
+Open a pull request with the record, the plan and `acceptance/`, as in
 `docs/development.md` step 5, and have it reviewed with `cross-examine` like
 any other. Put the challenge in the PR: the rounds, the findings, and how each
 was settled.
@@ -265,7 +315,8 @@ exist on GitHub, leave it off and list it for the owner.
 ## 9. Report
 
 Shape: Plan, from `docs/development.md` ("Output"). It holds: the record and the plan; any answer taken as assumed; the challenge rounds
-and what they found; the one-way doors; the risks left open; and what the
+and what they found; the checks written, and the count of `judged`
+criteria per issue and in total; the one-way doors; the risks left open; and what the
 owner does next: review and merge the plan, ask for the issues, and label
 the ones the agent may do, starting with the riskiest.
 

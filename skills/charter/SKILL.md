@@ -75,6 +75,9 @@ placeholder behind.
   `<...>` condition, only when the owner said nothing outside the
   repository depends on its formats and APIs yet. Otherwise delete the
   line: old paths are then removed only by a decision the owner makes.
+- **Protected paths.** Keep `acceptance/` in the list even before the
+  folder exists: `brief` writes each issue's checks there, and the agent
+  that builds the issue must not be able to change them.
 - **Base branch.** `<base branch>` is the branch you branched from. If it
   is not the default branch, say so in the PR.
 - **Invariants.** Take them from what the project already states (README,
