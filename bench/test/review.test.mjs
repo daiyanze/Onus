@@ -110,7 +110,7 @@ test("run.mjs refuses bad options and missing arm prerequisites before any revie
   const f = fixture();
   const out = join(f.root, "out");
   const env = { ...process.env, PATH: `${join(REVIEW, "../test/fake-bin")}:${process.env.PATH}` };
-  const start = (...extra) => run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "all", "--out", out, ...extra], { env });
+  const start = (...extra) => run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "all", "--out", out, "--mirrors", join(f.root, "mirrors"), ...extra], { env });
   try {
     for (const [args, says] of [
       [["--runs", "abc"], /--runs must be/],
@@ -146,7 +146,7 @@ test("a run with the fake runtime: two fixture cases, two arms, blind sheets, a 
   const f = fixture();
   const out = join(f.root, "out");
   const env = { ...process.env, PATH: `${join(REVIEW, "../test/fake-bin")}:${process.env.PATH}` };
-  const r = run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "all", "--runs", "1", "--arms", "own,cross-examine", "--out", out], { env });
+  const r = run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "all", "--runs", "1", "--arms", "own,cross-examine", "--out", out, "--mirrors", join(f.root, "mirrors")], { env });
   try {
     assert.equal(r.code, 0, r.stderr + r.stdout);
     const key = JSON.parse(readFileSync(join(out, "key.json"), "utf8"));
@@ -174,6 +174,26 @@ test("a run with the fake runtime: two fixture cases, two arms, blind sheets, a 
     assert.equal(own.noise, 1);
     assert.ok(own.tokens > 0);
     assert.equal(rows.find((x) => x.arm === "cross-examine" && x.set === "holdout").known, 0);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("two versions of cross-examine are two arms in the key, the run files and the report", () => {
+  const f = fixture();
+  const out = join(f.root, "out");
+  const env = { ...process.env, PATH: `${join(REVIEW, "../test/fake-bin")}:${process.env.PATH}` };
+  const r = run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "fx-bug", "--runs", "1", "--arms", "cross-examine,cross-examine@HEAD", "--out", out, "--mirrors", join(f.root, "mirrors")], { env });
+  try {
+    assert.equal(r.code, 0, r.stderr + r.stdout);
+    const key = JSON.parse(readFileSync(join(out, "key.json"), "utf8"));
+    assert.deepEqual(Object.values(key).map((k) => k.arm).sort(), ["cross-examine", "cross-examine@HEAD"]);
+    const files = readdirSync(join(out, "runs"));
+    assert.equal(files.filter((n) => n.includes("-cross-examine_HEAD-")).length, 1, files.join(" "));
+    for (const k of Object.values(key)) assert.equal(JSON.parse(readFileSync(join(out, k.result), "utf8")).armLabel, k.arm);
+    assert.deepEqual(summarize([out]).map((x) => x.arm), ["cross-examine", "cross-examine@HEAD"]);
+    const dup = run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--arms", "own,own", "--out", join(f.root, "dup"), "--mirrors", join(f.root, "mirrors")], { env });
+    assert.equal(dup.code, 2, dup.stderr);
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }

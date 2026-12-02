@@ -49,8 +49,12 @@ for (const id of pick) if (!["all", "main", "holdout"].includes(id) && !all.some
 const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
   const [name, ref] = a.split("@");
   if (!ARMS.includes(name) || (ref && name !== "cross-examine")) throw new Error(`unknown arm ${a}`);
-  return { name, ref };
+  return { name, ref, label: ref ? `${name}@${ref}` : name };
 });
+if (new Set(arms.map((a) => a.label)).size !== arms.length) {
+  console.error(`--arms lists an arm twice: ${o.arms}`);
+  process.exit(2);
+}
 /** A whole number (or any positive number with `frac`) above 0, else exit 2 before anything runs. */
 const positive = (flag, frac) => {
   const v = o[flag];
@@ -91,7 +95,7 @@ async function review(c, src, arm, r) {
   const skill = installArm(arm.name, dir, armOpts(arm));
   const text = prompt(skill);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir });
-  const tag = `${rt.name} ${arm.name} ${c.id} #${r}`;
+  const tag = `${rt.name} ${arm.label} ${c.id} #${r}`;
   const leaked = leaks(rt.name, dir);
   if (leaked.length) console.warn(`${tag}: user-level files also load in this arm: ${leaked.join(", ")}`);
   if (o["dry-run"]) {
@@ -104,15 +108,15 @@ async function review(c, src, arm, r) {
   const usage = rt.parse(res.stdout);
   const reviewText = existsSync(join(dir, "REVIEW.md")) ? readFileSync(join(dir, "REVIEW.md"), "utf8") : "";
   const id = randomBytes(4).toString("hex");
-  const runFile = join(out, "runs", `${c.id}-${arm.name}-r${r}-${id}.json`);
+  const runFile = join(out, "runs", `${c.id}-${arm.label.replace(/[^\w.-]+/g, "_")}-r${r}-${id}.json`);
   const result = {
     schema: 1, case: c.id, holdout: c.holdout, pr: c.pr, runtime: rt.name, model: o.model ?? null, modelReported: rt.reportedModel(res.stdout),
-    arm: arm.name, armRef: arm.ref ?? null, run: r, sheet: id, durationMs: Date.now() - started, exitCode: res.code, timedOut: res.timedOut,
+    arm: arm.name, armRef: arm.ref ?? null, armLabel: arm.label, run: r, sheet: id, durationMs: Date.now() - started, exitCode: res.code, timedOut: res.timedOut,
     leakedUserFiles: leaked, usage, review: reviewText,
   };
   writeFileSync(runFile, `${JSON.stringify(result, null, 2)}\n`);
   writeFileSync(join(out, "sheets", `${id}.md`), sheet(id, c, reviewText));
-  key[id] = { case: c.id, holdout: c.holdout, arm: arm.name, run: r, result: `runs/${runFile.split("/").pop()}` };
+  key[id] = { case: c.id, holdout: c.holdout, arm: arm.label, run: r, result: `runs/${runFile.split("/").pop()}` };
   writeFileSync(keyFile, `${JSON.stringify(key, null, 2)}\n`);
   if (!o.keep) rmSync(dir, { recursive: true, force: true });
   if (res.code !== 0 || !usage) failures++;

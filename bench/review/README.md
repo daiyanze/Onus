@@ -21,7 +21,9 @@ history. "No known bug" is not the same as "no bug".
   refuses a checkout at another commit. The skill ships a Python script the
   reviewing agent may run.
 - `cross-examine`: this checkout's `skills/cross-examine`, or
-  `cross-examine@<ref>` for another version.
+  `cross-examine@<ref>` for another version. Each version is its own arm
+  (`cross-examine@<ref>` in `key.json`, the run file name and the report),
+  so `--arms cross-examine,cross-examine@v0.3.0` compares two.
 
 ## Run
 
