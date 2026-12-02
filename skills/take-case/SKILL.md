@@ -128,9 +128,9 @@ review). Take the first that applies:
    fail, and no required acceptance check is open: every acceptance
    criterion of the issue is shown to pass at the PR's head, by its check
    where the issue has one, else by the evidence in the PR. Where the issue
-   has checks under `acceptance/<id>/`, that means all of them exit 0 at
-   the head, unedited by the PR; one that fails, or that the PR changes, is
-   open.
+   has checks under `acceptance/<id>/`, that means every command on its
+   `Checks:` line exits 0 at the head, unedited by the PR (`judged.md` is
+   the reviewer's); one that fails, or that the PR changes, is open.
 4. `partial`: anything else, for example a criterion the PR lists as
    blocked or not verified.
 
