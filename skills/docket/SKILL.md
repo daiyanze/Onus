@@ -54,7 +54,9 @@ such issue closed by a merged PR, or, for an Investigation or a Spike
 The condition holding is not by itself `completed` (step 6). A required
 acceptance check is open while an acceptance criterion of an issue in the
 goal has not been shown to pass at the head of its PR: by the criterion's
-check, where the issue has one, else by the evidence in the PR. A criterion
+check, where the issue has one, else by the evidence in the PR. An
+Investigation or a Spike has no PR: its criteria count as passed when its
+answer is in the issue and the issue is closed (step 4). A criterion
 the PR lists as blocked or not verified is open. Log the exit condition
 with this line: `completed needs: condition holds, no required acceptance
 check open, no issue of the goal parked`.

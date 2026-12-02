@@ -127,8 +127,10 @@ Line 1 starts with one outcome word for the issue, the same words as the
 4. `partial`: anything else, for example a criterion the PR lists as
    blocked or not verified.
 
-Never write `completed` because the work looks done; name the open
-criterion that stops it.
+An Investigation or a Spike has no PR: its criteria count as passed when
+its answer is in the issue and the issue is closed, so it can end
+`completed`. Never write `completed` because the work looks done; name the
+open criterion that stops it.
 
 Shape: Change, or Blocked for a parked issue, or Answer for an Investigation
 or a Spike, from `docs/development.md` ("Output"). It holds: the PR
