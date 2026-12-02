@@ -143,8 +143,7 @@ The headings under the title are the form's field ids. Check that
 not, say so and write the draft anyway, outside any commit.
 
 Report the draft's path and status, with the Petition shape from
-`docs/development.md` ("Output"; an older copy without it: the `charter`
-skill's own `templates/docs/development.md`). An agent that wrote it adds to its
+`docs/development.md` ("Output"). An agent that wrote it adds to its
 report's `Method notes`: `Drafted a petition: <path>. Run petition to send
 it.`
 
@@ -181,6 +180,4 @@ Only when the person asks to send a draft.
 ### Method notes
 
 Check the signals in `docs/development.md` ("Method notes") against this
-run, and list each note with its signal, step and evidence, or `none`. A
-project chartered before that section existed does not have it: read it from
-the `charter` skill's own `templates/docs/development.md`.
+run, and list each note with its signal, step and evidence, or `none`.

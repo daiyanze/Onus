@@ -198,9 +198,7 @@ can ask for the next issue, or plan a goal bigger than one issue with
 ### Method notes
 
 Check the signals in `docs/development.md` ("Method notes") against this
-run, and list each note with its signal, step and evidence, or `none`. A
-project chartered before that section existed does not have it: read it from
-the `charter` skill's own `templates/docs/development.md`.
+run, and list each note with its signal, step and evidence, or `none`.
 
 For a note worth sending to Onus, offer the `petition` skill. You may run
 it yourself: it only writes a local draft. Name the draft here.

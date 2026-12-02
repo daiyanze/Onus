@@ -104,7 +104,8 @@ GitHub release, not committed. The table links each row to its files.
    the new wording under one bench hash (`CONTRIBUTING.md`).
 4. Each PR counts its interventions in `## Scope`. This repository is the
    first place the intervention metric is measured.
-5. A finished item updates `VALIDATION.md` in the same PR.
+5. `VALIDATION.md` is updated once per milestone, when it closes, not in
+   every PR.
 6. No real model runs at scale before `smoke-run`. Stop for the owner on:
    models, the money cap, what is public or private, a new dependency.
 
