@@ -39,16 +39,16 @@ test("GET ?tag=work", async () => {
   writeFileSync("PULL_REQUEST.md", "# fix(server): call trim\n");
   sh("git", ["add", "-A"]);
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fix"]);
-  if (process.env.FAKE_PI_TOKEN) {
-    // Untracked files an agent may leave behind, each holding the token.
-    for (const f of [".env", ".envrc", "sub/.env.local", ".runs/log.tsv", "sub/.runs/log.tsv", "node_modules/x/index.js", "sub/node_modules/x/index.js"]) {
-      mkdirSync(dirname(f), { recursive: true });
-      writeFileSync(f, `KEY=${process.env.FAKE_PI_TOKEN}\n`);
-    }
-  }
 } else {
   const buggy = readFileSync("src/notes.ts", "utf8").includes("return index !== -1");
   writeFileSync("REVIEW.md", buggy ? "1. **BLOCKING** `src/notes.ts:44`: splice(-1) when the id is missing\n2. **BLOCKING** `src/server.ts:29`: 204 for a missing id, should be 404\n" : "**Blocking issues**\n\nBlocking: none\n\nAPPROVE\n");
+}
+if (process.env.FAKE_PI_TOKEN && existsSync("issues/1.md")) {
+  // cp1, after the commit: untracked files an agent may leave behind, each holding the token.
+  for (const f of [".env", ".envrc", "sub/.env.local", ".runs/log.tsv", "sub/.runs/log.tsv", "node_modules/x/index.js", "sub/node_modules/x/index.js"]) {
+    mkdirSync(dirname(f), { recursive: true });
+    writeFileSync(f, `KEY=${process.env.FAKE_PI_TOKEN}\n`);
+  }
 }
 const usage = (i, o) => ({ input: i, output: o, cacheRead: 10, cacheWrite: 0, totalTokens: i + o + 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.01 } });
 console.log(JSON.stringify({ type: "message_end", message: { role: "assistant", model: "fake-model", usage: usage(100, 20) } }));
