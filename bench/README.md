@@ -209,8 +209,9 @@ still read by `report.mjs`.
   previous call of its session. `node bench/lib/token-audit.mjs <file>...`
   runs it on any transcript.
 - **Raw logs** stay under `--logs`, never in the repository, and are
-  private: nothing uploads them until the owner decides whether scrubbed
-  logs may be public (D8 in `docs/plans/roadmap-build.md`). The result
+  private: scrubbed logs are not attached to a public release either;
+  only the results table and the hashes are public (D8 in
+  `docs/plans/roadmap-build.md`, decided 2026-12-02). The result
   names the release asset that will hold them, the SHA-256 of each file
   as written (`sha256`), and the SHA-256 of the copy that
   `node bench/scrub.mjs --out <dir> <trial log dir>` writes for it
