@@ -210,8 +210,8 @@ still read by `report.mjs`.
   runs it on any transcript.
 - **Raw logs** stay under `--logs`, never in the repository, and are
   private: scrubbed logs are not attached to a public release either.
-  The results table, the committed diff and grader output, and the
-  hashes are public; raw logs are not (D8 in
+  The results table, the diff and grader output files in
+  `bench/results`, and the hashes are public; raw logs are not (D8 in
   `docs/plans/roadmap-build.md`, decided 2026-12-02). The result
   names the asset file the scrubbed logs would be stored as (`asset`);
   nothing uploads them, and any store stays private per D8. It also
