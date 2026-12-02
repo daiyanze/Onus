@@ -135,7 +135,13 @@ context. Each pass returns candidate issues with file, line and reason.
   test that asserts only that a mock was called, never a result or a state;
   expected data, a snapshot or a fixture changed without the PR saying why;
   a bug fix whose failing test did not land first (`docs/development.md`,
-  "Bug fix", step 4); and the counts from step 3.
+  "Bug fix", step 4); and the counts from step 3. A PR that changes a file
+  under `acceptance/` (an issue's checks, written by `brief` before the
+  work) and anything else has weakened a test, whatever the edit does: the
+  diff's file list confirms it. A PR that changes only files under
+  `acceptance/` fixes a wrong check: review it as a first round, against
+  the criterion each check quotes, and ask whether the check still fails
+  without the behaviour.
 
 ### General questions
 
@@ -206,7 +212,9 @@ needed".
   3. **Cannot be undone:** a change to stored data or a migration with no
      way back, which the PR does not name as such.
   4. **Test weakening:** a weakened test (step 4), or a behaviour the PR
-     claims that no test or run shows.
+     claims that no test or run shows. A check under `acceptance/` changed
+     together with anything else is always blocking: one line per changed
+     check file, and the change you expect is to move it to a PR of its own.
   5. **Scope:** an acceptance criterion is not met; the change alters what
      users or callers get in a way the issue did not ask for, or does
      what the issue's "Not in this issue" section rules out; or the PR
