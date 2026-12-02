@@ -87,8 +87,10 @@ checkpoint cells run on one family.
 
 **D8. Evidence bundle (roadmap 4).** Result schema 2 adds: the diff, the
 grader's output, the command to replay, and the hash of the raw log. Raw
-logs are scrubbed for the known secret patterns, then attached to a
-GitHub release, not committed. The table links each row to its files.
+logs are scrubbed for the known secret patterns and kept private, not
+committed. The results table, the diff and grader output files in
+`bench/results`, and the hashes are public; raw logs are not. The table links each row only
+to its public files (result, diff, grader output), never to a raw log.
 
 **D9. Hidden suites are private, and their hash is public**
 (`project-bench.md`, "Public and private"). Checkpoint graders stay in
@@ -165,7 +167,9 @@ The owner reads `RESULTS.md` and decides:
 2. D3: is `acceptance/<issue>/` the right place, and may a check be fixed
    without the owner (its own PR, reviewed), or is it reserved?
 3. D7: the two model families and the money cap.
-4. D8: may scrubbed raw logs be public?
+4. D8: decided 2026-12-02: raw logs stay private; the results table,
+   the diff and grader output files in `bench/results`, and the hashes
+   are public.
 5. D9: the layout inside `onus-test`, and who may read it.
 
 ## Open issues and this plan (19 open, read 2026-11-30)

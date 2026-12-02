@@ -32,6 +32,9 @@ const walk = (d) => readdirSync(d).flatMap((n) => {
 });
 const auditLine = audit(o.audit ?? join(o.results, "AUDIT.tsv"));
 const results = walk(o.results).map((f) => ({ file: relative(BENCH, f), ...JSON.parse(readFileSync(f, "utf8")) }));
+// Schema 2 adds the evidence bundle and the transcript's split; the fields read here are in both.
+const unknown = results.filter((r) => ![1, 2].includes(r.schema ?? 1));
+if (unknown.length) throw new Error(`result schema not 1 or 2: ${unknown.map((r) => r.file).join(", ")}`);
 
 const groups = new Map();
 for (const r of results) {

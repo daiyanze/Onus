@@ -150,11 +150,17 @@ model; do not compare runtimes with each other.
 
 ## A result file
 
-`bench/results/<runtime>/<model>/<arm>/<checkpoint>/<start time>-t<n>.json`
+`bench/results/<runtime>/<model>/<arm>/<checkpoint>/<start time>-t<n>.json`,
+with the trial's workspace diff (`.diff`) and the grader's raw output
+(`.grader.txt`) beside it. The diff takes in untracked files but leaves out
+ignored files, `.env*`, `.runs/` and `node_modules/`, and it is scrubbed
+like a raw log before it is written (`scrub.mjs`); if a token is still
+found, the file holds only a refusal line and `evidence.diff.refused`
+names the patterns.
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "bench": "3f1c0a9b2e7d",
   "runtime": "claude", "model": null, "modelReported": "claude-opus-5-5",
   "arm": "onus-0.4.0+8d89c12",
@@ -162,9 +168,63 @@ model; do not compare runtimes with each other.
   "checkpoint": "cp1", "trial": 1, "durationMs": 312000, "exitCode": 0,
   "leakedUserFiles": [],
   "usage": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0, "costUsd": 0 },
-  "score": { "pass": true, "testCatchesBug": true, "e2e": { "pass": true } }
+  "tokensByRole": { "writer": { "calls": 40, "toolCalls": 38, "weighted": 0 }, "reviewer": { "calls": 9, "toolCalls": 6, "weighted": 0 } },
+  "tokensByCategory": { "skillLoads": { "toolCalls": 2, "weighted": 0 }, "tests": { "toolCalls": 4, "weighted": 0 } },
+  "transcript": { "output": { "thinking": 0, "text": 0 }, "toolCallsBeforeFirstEdit": 7, "tokensAfterFirstFailedFix": 0, "cacheAfterWait": [] },
+  "score": { "pass": true, "testCatchesBug": true, "e2e": { "pass": true } },
+  "evidence": {
+    "diff": { "file": "2026-12-01T10-00-00-000Z-t1.diff", "sha256": "..." },
+    "graderOutput": "2026-12-01T10-00-00-000Z-t1.grader.txt",
+    "replay": { "sha": "<repository commit>", "command": ["node", "bench/run.mjs", "--runtime", "claude", "--arms", "onus@8d89c12", "--checkpoints", "cp1", "--trials", "1", "--timeout-min", "30"] },
+    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." }, "scrubbedSha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
+  }
 }
 ```
+
+Schema 1 files (no `evidence`, `tokensByCategory` or `transcript`) are
+still read by `report.mjs`.
+
+## Evidence
+
+- **Replay.** `evidence.replay.command`, run from the repository root at
+  `evidence.replay.sha` (add `--results` and `--logs` as you like), runs
+  the same checkpoint and arm on the same bench. A method arm is pinned to
+  its commit; an arm built from uncommitted skills (`-dirty`) replays only
+  with the same working tree.
+- **Per role and per category.** No runtime reports them, so
+  `bench/lib/token-audit.mjs` reads them from the transcript. It reads
+  Claude Code transcripts only (the session's file under
+  `~/.claude/projects`, and its subagents'); they are copied into the
+  trial's logs. Codex and Pi have no reader yet: their fields are `null`.
+  Weighted tokens: input 1, cache write 1.25, cache read 0.1, output 5.
+  Roles: `writer` (the main session), `reviewer` (a subagent whose prompt
+  names review), `subagent-<id>`. Categories: `skillLoads`, `docReads`,
+  `candidateScan`, `ciWait`, `tests`, `review`, `logRows` (anything under
+  `.runs/`), `other`; a call with several tool calls splits its tokens
+  among them. The same script gives output split into thinking and text
+  (by the share of characters in the call's blocks, an estimate), tool
+  calls before the first edit, weighted tokens after the first failed fix
+  of a check (a check fails, the writer edits, the same command fails
+  again), and the cache write of every call more than 4 minutes after the
+  previous call of its session. `node bench/lib/token-audit.mjs <file>...`
+  runs it on any transcript.
+- **Raw logs** stay under `--logs`, never in the repository, and are
+  private: scrubbed logs are not attached to a public release either.
+  The results table, the diff and grader output files in
+  `bench/results`, and the hashes are public; raw logs are not (D8 in
+  `docs/plans/roadmap-build.md`, decided 2026-12-02). The result
+  names the asset file the scrubbed logs would be stored as (`asset`);
+  nothing uploads them, and any store stays private per D8. It also
+  gives the SHA-256 of each file
+  as written (`sha256`), and the SHA-256 of the copy that
+  `node bench/scrub.mjs --out <dir> <trial log dir>` writes for it
+  (`scrubbedSha256`, by file name). A stored copy whose hash differs
+  is not the trial's log. Before a copy is stored, `node bench/scrub.mjs <dir>` refuses
+  if any file holds a known token pattern, and
+  `node bench/scrub.mjs --out <dir> <logs>` writes scrubbed copies and
+  refuses if a token is still found in one (it also reads JSON `\u`
+  escapes and `%XX`). A zip is not rewritten: a token in any entry, or in
+  a zip inside it, refuses it. On a refusal, store no copy.
 
 ## Limits
 

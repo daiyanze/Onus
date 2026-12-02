@@ -18,6 +18,19 @@ const RUNTIMES = {
     reportedModel: (stdout) => {
       try { return Object.keys(JSON.parse(stdout.trim().split("\n").pop()).modelUsage ?? {}).join(",") || null; } catch { return null; }
     },
+    // The session's transcript and its subagents' (`token-audit.mjs` reads them).
+    transcripts: (stdout) => {
+      let id;
+      try { id = JSON.parse(stdout.trim().split("\n").pop()).session_id; } catch { return []; }
+      const root = join(homedir(), ".claude/projects");
+      if (!id || !existsSync(root)) return [];
+      return readdirSync(root).flatMap((d) => {
+        const main = join(root, d, `${id}.jsonl`);
+        const subs = join(root, d, id, "subagents");
+        if (!existsSync(main)) return [];
+        return [main, ...(existsSync(subs) ? readdirSync(subs).filter((f) => f.endsWith(".jsonl")).map((f) => join(subs, f)) : [])];
+      });
+    },
   },
   codex: {
     // workspace-write keeps .git read-only in current Codex, so a trial could
@@ -50,7 +63,7 @@ export const RUNTIME_NAMES = Object.keys(RUNTIMES);
 export function runtime(name) {
   const r = RUNTIMES[name];
   if (!r) throw new Error(`unknown runtime ${name}; one of ${RUNTIME_NAMES.join(", ")}`);
-  return { name, ...r, parse: parsers[name] };
+  return { name, transcripts: () => [], ...r, parse: parsers[name] };
 }
 
 /**

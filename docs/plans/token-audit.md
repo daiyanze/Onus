@@ -230,5 +230,4 @@ is measured.
   share the cached system prompt: measured by the audit script (C1, C2).
 - Which hook events each runtime gives, and whether a hook's output on
   failure reaches the model (N10): checked when item 10 is built.
-- `onus-token-audit.mjs` is not in the repository yet; it arrives with
-  `evidence-bundle`.
+- The audit script is `bench/lib/token-audit.mjs` (from `evidence-bundle`).
