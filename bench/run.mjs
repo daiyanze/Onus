@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 // Runs bench trials and writes one result file per trial. See bench/README.md.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { grade } from "./graders/index.mjs";
 import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
 import { checkout, cleanup } from "./lib/method.mjs";
-import { runAsync } from "./lib/proc.mjs";
+import { run, runAsync } from "./lib/proc.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
+import { auditFiles } from "./lib/token-audit.mjs";
 import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
@@ -109,6 +111,18 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(join(o.logs, rel, "stdout.jsonl"), r.stdout);
   writeFileSync(join(o.logs, rel, "stderr.txt"), r.stderr);
   writeFileSync(join(o.logs, rel, "prompt.md"), text);
+  const transcripts = rt.transcripts(r.stdout).map((f, i) => {
+    const to = join(o.logs, rel, i === 0 ? "transcript.jsonl" : `transcript-${basename(f)}`);
+    copyFileSync(f, to);
+    return to;
+  });
+  let audit = null;
+  try {
+    audit = transcripts.length ? auditFiles(transcripts) : null;
+  } catch (e) {
+    console.error(`${tag}: transcript audit failed: ${e.message}`);
+  }
+  const diff = workspaceDiff(ws.dir, ws.base);
 
   // A grader that throws is recorded, not fatal: the trial's result stays.
   let score;
@@ -119,8 +133,15 @@ async function trial(arm, checkpoint, t) {
     console.error(`${tag}: grader failed: ${e.message}`);
   }
 
+  const out = join(o.results, `${rel}.json`);
+  mkdirSync(join(out, ".."), { recursive: true });
+  writeFileSync(join(o.results, `${rel}.diff`), diff);
+  writeFileSync(join(o.results, `${rel}.grader.txt`), `${JSON.stringify(score, null, 2)}\n`);
+  const logHashes = Object.fromEntries(["stdout.jsonl", "stderr.txt", ...transcripts.map((f) => basename(f))]
+    .map((f) => [f, sha256(readFileSync(join(o.logs, rel, f)))]));
+
   const result = {
-    schema: 1,
+    schema: 2,
     bench: hash,
     runtime: rt.name,
     model: o.model ?? null,
@@ -135,17 +156,53 @@ async function trial(arm, checkpoint, t) {
     timedOut: r.timedOut,
     leakedUserFiles: leaked,
     usage,
-    // Per role (writer, reviewer, each subagent): filled when a runtime's transcript gives the split.
-    tokensByRole: null,
+    // From the transcript (lib/token-audit.mjs) when the runtime leaves one; null otherwise.
+    tokensByRole: audit?.byRole ?? null,
+    tokensByCategory: audit?.byCategory ?? null,
+    transcript: audit ? { output: audit.output, toolCallsBeforeFirstEdit: audit.toolCallsBeforeFirstEdit, tokensAfterFirstFailedFix: audit.tokensAfterFirstFailedFix, cacheAfterWait: audit.cacheAfterWait } : null,
     score,
+    evidence: {
+      diff: { file: `${basename(rel)}.diff`, sha256: sha256(diff) },
+      graderOutput: `${basename(rel)}.grader.txt`,
+      replay: replay(arm, checkpoint),
+      rawLogs: { asset: `bench-logs-${hash}.zip`, path: rel, sha256: logHashes },
+    },
   };
-  const out = join(o.results, `${rel}.json`);
-  mkdirSync(join(out, ".."), { recursive: true });
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
   if (r.code !== 0 || !usage || score.graderError) failures++;
   const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone})` : "";
   console.log(`${tag}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
+}
+
+function sha256(data) {
+  return createHash("sha256").update(data).digest("hex");
+}
+
+/** The workspace against `base`, untracked files included, without touching its index. */
+function workspaceDiff(dir, base) {
+  const env = { ...process.env, GIT_INDEX_FILE: join(dir, ".git", "bench-diff-index") };
+  run("git", ["add", "-A"], { cwd: dir, env });
+  const d = run("git", ["diff", "--cached", "--binary", base], { cwd: dir, env }).stdout;
+  rmSync(env.GIT_INDEX_FILE, { force: true });
+  return d;
+}
+
+/**
+ * The command that runs this trial again, from the repository root at `sha`.
+ * A method arm is pinned to its commit, unless its skills had uncommitted
+ * changes (`-dirty`): then it is the working tree, and the replay is exact
+ * only with the same changes.
+ */
+function replay(arm, checkpoint) {
+  const spec = !arm.method ? "none" : arm.method.label.endsWith("-dirty") ? "onus" : `onus@${arm.method.sha}`;
+  const sha = run("git", ["rev-parse", "HEAD"], { cwd: repo }).stdout.trim() || null;
+  return {
+    sha,
+    command: ["node", "bench/run.mjs", "--runtime", rt.name, "--arms", spec, "--checkpoints", checkpoint, "--trials", "1",
+      ...(o.model ? ["--model", o.model] : []), ...(o["budget-usd"] ? ["--budget-usd", o["budget-usd"]] : []),
+      "--timeout-min", o["timeout-min"], ...(hidden ? ["--hidden", hidden] : [])],
+  };
 }
 
 /**

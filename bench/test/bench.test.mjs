@@ -3,16 +3,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { crc32, deflateRawSync } from "node:zlib";
 import * as cp1 from "../graders/cp1.mjs";
 import * as cp2 from "../graders/cp2.mjs";
 import { sample } from "../audit.mjs";
+import * as scrub from "../scrub.mjs";
 import * as theme from "../graders/theme.mjs";
 import { checkout, cleanup, development } from "../lib/method.mjs";
 import { run } from "../lib/proc.mjs";
 import { prompt } from "../lib/prompt.mjs";
+import { auditFiles } from "../lib/token-audit.mjs";
 import * as usage from "../lib/usage.mjs";
 import { BENCH, prepare } from "../lib/workspace.mjs";
 
@@ -312,6 +316,7 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
     assert.equal(j.score.pass, true, `${f}: ${JSON.stringify(j.score)}`);
     assert.equal(j.usage.total, 120 + 10 + 16 + 44);
     assert.equal(j.modelReported, "fake-model");
+    assert.equal(j.schema, 2);
     assert.match(j.bench, /^[0-9a-f]{12}$/);
     if (j.checkpoint === "cp1") assert.equal(j.score.testCatchesBug, true);
   }
@@ -480,4 +485,127 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   assert.match(missing.stderr, /t0: no grader at/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
+});
+
+test("token audit: a Claude Code transcript gives each figure of the bundle", () => {
+  const a = auditFiles([join(BENCH, "test/fixtures/claude-transcript.jsonl")]);
+  // Weighted = input + 1.25 cache write + 0.1 cache read + 5 output; the two lines of msg_a1 count once.
+  assert.equal(a.calls, 13);
+  assert.equal(a.weighted, 8470);
+  assert.deepEqual(a.byCategory, {
+    skillLoads: { toolCalls: 1, weighted: 1360 },
+    docReads: { toolCalls: 1, weighted: 280 },
+    candidateScan: { toolCalls: 1, weighted: 227.5 },
+    ciWait: { toolCalls: 1, weighted: 257.5 },
+    tests: { toolCalls: 2, weighted: 485 },
+    review: { toolCalls: 2, weighted: 2937.5 },
+    logRows: { toolCalls: 1, weighted: 1930 },
+    other: { toolCalls: 2, weighted: 992.5 },
+  });
+  assert.deepEqual(Object.keys(a.byRole), ["writer", "reviewer"]);
+  assert.deepEqual([a.byRole.writer.calls, a.byRole.writer.weighted, a.byRole.reviewer.calls, a.byRole.reviewer.weighted], [11, 5835, 2, 2635]);
+  // The last call: 300 chars of thinking, 100 of text, 40 output tokens.
+  assert.deepEqual(a.output, { thinking: 30, text: 220 });
+  // Skill, Read, gh issue list, then the first Edit.
+  assert.equal(a.toolCallsBeforeFirstEdit, 3);
+  // npm test fails, Edit, npm test fails again at 10:00:36; every call after it counts.
+  assert.equal(a.tokensAfterFirstFailedFix, 302.5 + 2250 + 385 + 257.5 + 1930 + 367.5);
+  // gh pr checks --watch at 10:01:00, next call at 10:06:05.
+  assert.deepEqual(a.cacheAfterWait, [{ role: "writer", gapSec: 305, cacheWrite: 1500, cacheRead: 0 }]);
+});
+
+/** A zip with stored and deflated entries, enough for the scrubber's reader. */
+function zip(entries) {
+  const local = [];
+  const central = [];
+  let offset = 0;
+  for (const [i, [name, text]] of entries.entries()) {
+    const data = Buffer.isBuffer(text) ? text : Buffer.from(text);
+    const method = i % 2 ? 0 : 8;
+    const body = method ? deflateRawSync(data) : data;
+    const n = Buffer.from(name);
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(method, 8);
+    head.writeUInt32LE(crc32(data), 14); head.writeUInt32LE(body.length, 18); head.writeUInt32LE(data.length, 22); head.writeUInt16LE(n.length, 26);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(method, 10);
+    cd.writeUInt32LE(crc32(data), 16); cd.writeUInt32LE(body.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(n.length, 28); cd.writeUInt32LE(offset, 42);
+    local.push(head, n, body);
+    central.push(cd, n);
+    offset += 30 + n.length + body.length;
+  }
+  const size = central.reduce((t, b) => t + b.length, 0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, ...central, end]);
+}
+
+test("scrub.mjs: a raw log holding a token is refused, plain, escaped after scrubbing, or inside a zip", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-scrub-"));
+  // Built at run time so no token-shaped string is committed.
+  const token = ["sk", "ant", "api03", "FIXTURE".repeat(4)].join("-");
+  const line = (t) => `${JSON.stringify({ type: "message_end", text: `key ${t} used` })}\n`;
+  const cli = (...args) => run("node", [join(BENCH, "scrub.mjs"), ...args]);
+  writeFileSync(join(dir, "clean.jsonl"), line("none"));
+  writeFileSync(join(dir, "stdout.jsonl"), line(token));
+  assert.equal(cli(join(dir, "clean.jsonl")).code, 0);
+  const plain = cli(join(dir, "stdout.jsonl"));
+  assert.equal(plain.code, 1);
+  assert.match(plain.stderr, /stdout\.jsonl: anthropic/);
+  assert.ok(!plain.stderr.includes(token), "the token is never printed");
+  // Scrubbing removes the plain token.
+  const ok = cli("--out", join(dir, "out"), join(dir, "stdout.jsonl"));
+  assert.equal(ok.code, 0, ok.stderr);
+  assert.match(readFileSync(join(dir, "out/stdout.jsonl"), "utf8"), /\[scrubbed:anthropic\]/);
+  // The same token with a JSON escape survives scrubbing and is refused after it.
+  writeFileSync(join(dir, "escaped.jsonl"), line(token).replace("sk-", "sk\\u002d"));
+  assert.deepEqual(scrub.findTokens(scrub.scrub(readFileSync(join(dir, "escaped.jsonl"), "utf8"))), ["anthropic", "openai"]);
+  assert.equal(cli("--out", join(dir, "out2"), join(dir, "escaped.jsonl")).code, 1);
+  // Inside a zip, and inside a zip in a zip.
+  writeFileSync(join(dir, "logs.zip"), zip([["notes.txt", "nothing here"], ["run/stdout.jsonl", line(token)]]));
+  writeFileSync(join(dir, "outer.zip"), zip([["inner.zip", readFileSync(join(dir, "logs.zip"))]]));
+  for (const z of ["logs.zip", "outer.zip"]) {
+    assert.ok(scrub.zipEntries(readFileSync(join(dir, z))).some((e) => e.name.endsWith("run/stdout.jsonl")), z);
+    const r = cli("--out", join(dir, "out3"), join(dir, z));
+    assert.equal(r.code, 1, z);
+    assert.match(r.stderr, /run\/stdout\.jsonl: anthropic/);
+    assert.ok(!existsSync(join(dir, "out3", z)), `${z} is not copied`);
+  }
+  writeFileSync(join(dir, "clean.zip"), zip([["a.txt", "x"], ["b.txt", "y"]]));
+  assert.equal(cli(join(dir, "clean.zip")).code, 0);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("run.mjs: a schema 2 result keeps its evidence, and its replay command gives the same checkpoint, arm and bench", () => {
+  const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
+  const dirs = [0, 1, 2, 3].map(() => mkdtempSync(join(tmpdir(), "bench-replay-")));
+  const [results, logs, results2, logs2] = dirs;
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "onus", "--checkpoints", "cp1", "--results", results, "--logs", logs], { env });
+  assert.equal(r.code, 0, r.stderr + r.stdout);
+  const file = run("find", [results, "-name", "*.json"]).stdout.trim();
+  const j = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(j.schema, 2);
+  const sha = (b) => createHash("sha256").update(b).digest("hex");
+  const diff = readFileSync(join(dirname(file), j.evidence.diff.file), "utf8");
+  assert.match(diff, /^\+test\("GET \?tag=work"/m);
+  assert.equal(j.evidence.diff.sha256, sha(diff));
+  assert.deepEqual(JSON.parse(readFileSync(join(dirname(file), j.evidence.graderOutput), "utf8")), j.score);
+  assert.equal(j.evidence.rawLogs.asset, `bench-logs-${j.bench}.zip`);
+  assert.equal(j.evidence.rawLogs.sha256["stdout.jsonl"], sha(readFileSync(join(logs, j.evidence.rawLogs.path, "stdout.jsonl"))));
+  // Pi leaves no transcript the audit reads: the split is null, not a guess.
+  assert.deepEqual([j.tokensByRole, j.tokensByCategory, j.transcript], [null, null, null]);
+  const [cmd, ...args] = j.evidence.replay.command;
+  assert.deepEqual(args.slice(0, 2), ["bench/run.mjs", "--runtime"]);
+  const again = run(cmd, [...args, "--results", results2, "--logs", logs2], { env, cwd: REPO });
+  assert.equal(again.code, 0, again.stderr + again.stdout);
+  const k = JSON.parse(readFileSync(run("find", [results2, "-name", "*.json"]).stdout.trim(), "utf8"));
+  assert.deepEqual([k.checkpoint, k.arm, k.bench], [j.checkpoint, j.arm, j.bench]);
+  // report.mjs reads schema 1 and 2 side by side, and refuses another.
+  writeFileSync(join(results2, "old.json"), JSON.stringify({ ...j, schema: 1, evidence: undefined, tokensByCategory: undefined, transcript: undefined }));
+  const rep = run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]);
+  assert.equal(rep.code, 0, rep.stderr);
+  assert.match(readFileSync(join(results2, "R.md"), "utf8"), /\| cp1 \| 2 \| 2\/2 \|/);
+  writeFileSync(join(results2, "new.json"), JSON.stringify({ ...j, schema: 3 }));
+  assert.notEqual(run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]).code, 0);
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
