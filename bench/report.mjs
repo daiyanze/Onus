@@ -130,7 +130,8 @@ function tokenRatio(pairs, all = pairs, seed = 1) {
   const worse = all.some((p) => perTrial(p.arm, (s) => s.passed) < perTrial(p.none, (s) => s.passed) || perTrial(p.arm, (s) => s.falseDone) > perTrial(p.none, (s) => s.falseDone));
   const lo = quantile(boots, 0.05);
   const hi = quantile(boots, 0.95);
-  const mark = worse ? "over floor (quality differs)" : estimate <= TARGET ? "target met" : hi <= FLOOR ? "floor met" : "over floor";
+  // Quality worse: only the ratio and `quality differs`, no target/floor verdict; it does not count toward the budget (project-bench.md, "Same quality").
+  const mark = worse ? "quality differs" : estimate <= TARGET ? "target met" : hi <= FLOOR ? "floor met" : "over floor";
   return { estimate, lo, hi, perAttempt, mark };
 }
 
@@ -164,7 +165,7 @@ const armSections = [...groupBy(results.filter((r) => r.arm !== "none"), cellKey
   return [
     `- **${runtime}, ${model}, ${arm}** (bench ${bench})`,
     `  - ${ratioLine(cell, rs)}`,
-    `  - fixed context: ${bytes.length ? `about ${fmt(Math.max(...bytes) / 4)} tokens (${fmt(Math.max(...bytes))} bytes ÷ 4), counted once` : "not recorded"}`,
+    `  - fixed context: ${bytes.length ? `about ${fmt(Math.max(...bytes) / 4)} tokens (${fmt(Math.max(...bytes))} bytes ÷ 4), counted once; an estimate, not a tokenizer count` : "not recorded"}`,
     `  - tokens by role: ${split(rs, "tokensByRole")}; by step: ${split(rs, "tokensByStep")}`,
   ].join("\n");
 });
@@ -215,8 +216,9 @@ ${armSections.length ? `
 ## Method arms
 
 Token gate (roadmap 31): target met when the ratio is at most ${TARGET}, floor
-met when the upper bound of its 0.90 interval is at most ${FLOOR}, both only
-with quality not worse than \`none\`.
+met when the upper bound of its 0.90 interval is at most ${FLOOR}. When the arm's
+quality is worse than \`none\` the line gives only the ratio and \`quality differs\`,
+with no target or floor verdict, and the ratio does not count toward the budget.
 
 ${armSections.join("\n")}
 ` : ""}${compositeLines.length ? `

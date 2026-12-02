@@ -24,6 +24,7 @@ test("report.mjs: counts with Wilson intervals, cost per correct delivery, no ba
   assert.match(table, /\| none \| t0 \| .* \| 11,250 \(raw 21,600\) \| \$0\.150 \| 1,406 weighted tokens, \$0\.019 \|/);
   assert.match(table, /trap T1 noticed 3\/3, handled 2\/3/);
   assert.match(table, /token ratio to `none` \(t0\): tokens per correct delivery 0\.92, 0\.90 interval 0\.\d\d-1\.\d\d, n 3 and 3 trials; per attempt 1\.04; target met/);
+  assert.match(table, /fixed context: about 10,000 tokens \(40,000 bytes ÷ 4\), counted once; an estimate, not a tokenizer count/);
   assert.match(table, /tokens by role: not reported; by step: not reported/);
   const composite = table.indexOf("## Composite");
   assert.ok(composite > table.indexOf("## Method arms") && table.indexOf("\n## ", composite + 1) === -1, "the composite is last");
@@ -31,7 +32,7 @@ test("report.mjs: counts with Wilson intervals, cost per correct delivery, no ba
   assert.equal(table.match(/[0-9]+%/g), null);
 });
 
-test("report.mjs: the token gate marks target met, floor met, over floor and quality differs", () => {
+test("report.mjs: the token gate marks target met, floor met, over floor, or only quality differs", () => {
   const mark = (scale, onusPasses = 3) => {
     const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
     cpSync(FIXTURES, dir, { recursive: true });
@@ -54,7 +55,9 @@ test("report.mjs: the token gate marks target met, floor met, over floor and qua
   assert.match(mark(1.05), /per correct delivery 1\.05, 0\.90 interval 1\.05-1\.05, .*; target met$/);
   assert.match(mark(1.15), /per correct delivery 1\.15, 0\.90 interval 1\.15-1\.15, .*; floor met$/);
   assert.match(mark(1.25), /per correct delivery 1\.25, .*; over floor$/);
-  assert.match(mark(1, 2), /; over floor \(quality differs\)$/);
+  assert.match(mark(1, 2), /; quality differs$/);
+  // Quality worse: no target/floor verdict, even when the ratio is within target.
+  assert.doesNotMatch(mark(1, 2), /target met|floor met|over floor/);
 });
 
 test("report.mjs: a theme where `none` has no correct delivery is left out of the ratio, not counted as 0", () => {
@@ -92,7 +95,7 @@ test("report.mjs: a theme where `none` has no correct delivery is left out of th
     const a1 = JSON.parse(readFileSync(af, "utf8"));
     writeFileSync(af, JSON.stringify({ ...a1, score: { ...a1.score, falseDone: 1 } }));
   }
-  assert.match(line(), /^token ratio to `none` \(t0\): tokens per correct delivery 1\.00, .*; over floor \(quality differs\); 1 of 2 themes left out \(t1\)/);
+  assert.match(line(), /^token ratio to `none` \(t0\): tokens per correct delivery 1\.00, .*; quality differs; 1 of 2 themes left out \(t1\)/);
   rmSync(dir, { recursive: true, force: true });
 });
 

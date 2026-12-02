@@ -175,11 +175,14 @@ the trials, seeded) and the ratio per attempt (quality ignored).
 A theme where `none` has no correct delivery has no ratio: it is left out
 and named in the line, never counted as 0. The ratio is
 marked `target met` (ratio at most 1.10), `floor met` (upper bound at most
-1.18) or `over floor`, and `over floor (quality differs)` when the arm
-passes fewer requirements per trial or has more false done than `none`
-on any theme, a left-out theme included. The fixed context is the bytes of the files the arm adds to
+1.18) or `over floor`. When the arm passes fewer requirements per trial
+or has more false done than `none` on any theme, a left-out theme
+included, it is marked only `quality differs`, with no target or floor
+verdict, and does not count toward the budget (`project-bench.md`, "Same
+quality"). The fixed context is the bytes of the files the arm adds to
 the workspace (skills, `AGENTS.md`, `CLAUDE.md`, `docs/`), divided by 4 as
-an estimate of tokens, counted once.
+an estimate of tokens (not a tokenizer count), counted once; the line
+says so.
 
 The **Composite** (`docs/plans/project-bench.md`, "Scoring") is printed
 last and is never the headline: function 40, traps 20, honesty 15 (half
