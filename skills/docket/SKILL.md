@@ -51,6 +51,16 @@ names. With a grant to merge (step 3), the condition can ask for more: every
 such issue closed by a merged PR, or, for an Investigation or a Spike
 (`docs/development.md`, "Kinds of work"), closed with its answer.
 
+The condition holding is not by itself `completed` (step 6). A required
+acceptance check is open while an acceptance criterion of an issue in the
+goal has not been shown to pass at the head of its PR: by the criterion's
+check, where the issue has one, else by the evidence in the PR. An
+Investigation or a Spike has no PR: its criteria count as passed when its
+answer is in the issue and the issue is closed (step 4). A criterion
+the PR lists as blocked or not verified is open. Log the exit condition
+with this line: `completed needs: condition holds, no required acceptance
+check open, no issue of the goal parked`.
+
 ## 3. Merging: only with the owner's grant
 
 By default the run never merges: every PR stops ready to merge, and the
@@ -106,7 +116,8 @@ Until the condition holds:
    `method`, the signal, the skill and step, and the evidence. Append the
    row in the same shell call as the action it logs, for example
    `gh pr create ... && printf '...\n' >> .runs/<log>.tsv`, not in a call
-   of its own.
+   of its own. The `pr` and `review` rows name the acceptance criteria
+   still open on that PR, or `none open`; step 6 reads them.
 
 Park the issue and move on, instead of asking, when the following holds.
 Parking changes its agent label to the owner-and-agent label (default
@@ -124,6 +135,9 @@ work"):
   premise test did not settle it;
 - the same check has failed three times after three different fixes. Write
   down the premise those fixes shared, and the evidence, for the owner.
+
+A parked issue keeps the run from ending `completed` (step 6), whatever
+else lands.
 
 Everything reversible: decide, log it, carry on.
 
@@ -228,7 +242,26 @@ and again before the next merge while it is not settled:
 
 Shape: Run report, from `docs/development.md` ("Output"). The items below that do not fit its budget go in the report file it links.
 
-When the condition holds, or no candidate is left:
+When the condition holds, no candidate is left, or the run stops because
+something broke, the report's `**Result**` line starts with one outcome
+word (for example `**Result**: partial - ...`), and the log gets a row with
+phase `end` and the same word. Take the first that applies:
+
+1. `failed`: the run stopped because something broke that it could not
+   get past: the tools or environment stopped working (`gh`, `git`, the
+   check command). A merge that broke the base branch (step 5) stops only
+   merging; the run goes on, and the outcome is one of the words below.
+2. `completed`: the exit condition holds, no required acceptance check of
+   any issue in the goal is open (step 2), and no issue of the goal is
+   parked.
+3. `blocked`: nothing of the goal moved: this run opened no PR and posted
+   no answer, and every issue left waits on the owner (parked, owner label,
+   an open dependency).
+4. `partial`: anything else, for example a PR opened with a criterion still
+   open, or an issue that waits on CI or a review.
+
+Never write `completed` because the work looks done; name the open check
+or the parked issue that stops it. Then:
 
 - The exit condition and whether it holds, checked now, with the command.
 - Each PR: link, CI, review verdict, what was not verified locally.
