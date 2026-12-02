@@ -15,7 +15,7 @@ history. "No known bug" is not the same as "no bug".
 
 ## Arms
 
-- `own`: the runtime with no skill installed, given the prompt.
+- `own`: the runtime given the prompt, with no skill added.
 - `verified-code-review`: that skill from `jish0desarkar/agent-skills` at
   commit `e1a7eee` (`VCR` in `lib.mjs`). Pass `--vcr <checkout>`; the run
   refuses a checkout at another commit. The skill ships a Python script the
@@ -24,6 +24,12 @@ history. "No known bug" is not the same as "no bug".
   `cross-examine@<ref>` for another version. Each version is its own arm
   (`cross-examine@<ref>` in `key.json`, the run file name and the report),
   so `--arms cross-examine,cross-examine@v0.3.0` compares two.
+
+The project's own agent files (`.claude/`, `.agents/`, `AGENTS.md`,
+`CLAUDE.md`, at any depth) are left out of every workspace, so the arm's
+skill is the only difference. vitest-11421 is the one case that tracks
+such files; none of its PR's changes are among them. User-level files
+(for example `~/.claude`) still load; the run warns when it finds them.
 
 ## Run
 
@@ -34,8 +40,8 @@ node bench/review/report.mjs bench/results/review/claude/<model>/<time>
 ```
 
 Each review gets a fresh repository built from two tree snapshots: the PR's
-base on `main` and its head on `pr`. No later commit is in it, so the fix
-is not. The cases' repositories are cloned bare and blobless into
+base on `main` and its head on `pr`, without the project's agent files.
+No later commit is in it, so the fix is not. The cases' repositories are cloned bare and blobless into
 `--mirrors`. Their code is never installed or run by the harness; the
 reviewing agent may run it in its own workspace, as a reviewer would.
 

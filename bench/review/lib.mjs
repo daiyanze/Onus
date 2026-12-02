@@ -1,6 +1,6 @@
 // The review bench's parts: the case list, a workspace per review, the arms'
 // skills, and the blind grading sheets. See bench/review/README.md.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,20 +47,34 @@ function extract(src, rev, dir) {
   rmSync(dirname(tar), { recursive: true, force: true });
 }
 
+/** Agent files a project may track; every arm's workspace drops them so only the arm's skill differs. */
+export const AGENT_FILES = /(^|\/)(\.claude|\.agents)(\/|$)|(^|\/)(AGENTS|CLAUDE)\.md$/;
+
+function stripAgentFiles(dir) {
+  for (const p of readdirSync(dir, { recursive: true })) {
+    const rel = String(p);
+    if (rel === ".git" || rel.startsWith(".git/")) continue;
+    if (AGENT_FILES.test(rel) && existsSync(join(dir, rel))) rmSync(join(dir, rel), { recursive: true, force: true });
+  }
+}
+
 /**
  * A fresh repository with two commits: the PR's base on `main` and its head
  * on `pr`. Built from tree snapshots, so no later commit (the fix) is in it.
- * The PR's message goes in PULL_REQUEST.md, which git ignores.
+ * The PR's message goes in PULL_REQUEST.md, which git ignores. The
+ * project's own agent files (AGENT_FILES) are left out of both commits.
  */
 export function workspace(c, src) {
   const dir = mkdtempSync(join(tmpdir(), "review-"));
   git(dir, ["init", "-q"]);
   extract(src, `${c.merge}^`, dir);
+  stripAgentFiles(dir);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "--allow-empty", "-m", "base"]);
   git(dir, ["checkout", "-q", "-b", "pr"]);
   git(dir, ["rm", "-rq", "--ignore-unmatch", "."]);
   extract(src, c.merge, dir);
+  stripAgentFiles(dir);
   const message = must("git", ["-C", src, "log", "-1", "--format=%B", c.merge]).trim();
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "--allow-empty", "-m", message.split("\n")[0]]);

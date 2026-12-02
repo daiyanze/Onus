@@ -30,6 +30,12 @@ function fixture() {
   mkdirSync(repo);
   sh(repo, "git", ["init", "-q", "-b", "main"]);
   writeFileSync(join(repo, "calc.js"), "export const add = (a, b) => a + b;\n");
+  // The project's own agent files: no arm's workspace may keep them.
+  mkdirSync(join(repo, ".claude/skills/house"), { recursive: true });
+  mkdirSync(join(repo, "docs"));
+  writeFileSync(join(repo, ".claude/skills/house/SKILL.md"), "# house skill\n");
+  writeFileSync(join(repo, "AGENTS.md"), "# house rules\n");
+  writeFileSync(join(repo, "docs/CLAUDE.md"), "# house rules\n");
   commit(repo, "init");
   writeFileSync(join(repo, "calc.js"), "export const add = (a, b) => a + b;\nexport const div = (a, b) => a / b;\n");
   const pr = commit(repo, "feat: div (#1)");
@@ -75,7 +81,9 @@ test("the workspace holds the PR's base and head and no file of the fix", () => 
   try {
     assert.equal(sh(dir, "git", ["rev-parse", "--abbrev-ref", "HEAD"]), "pr");
     assert.equal(sh(dir, "git", ["rev-list", "--count", "HEAD"]), "2");
-    assert.equal(sh(dir, "git", ["ls-files"]), "calc.js");
+    assert.equal(sh(dir, "git", ["ls-files"]), "calc.js", "only the PR's code: no project agent files");
+    assert.ok(!existsSync(join(dir, "AGENTS.md")) && !existsSync(join(dir, ".claude")) && !existsSync(join(dir, "docs/CLAUDE.md")), "the project's agent files are not in the workspace");
+    assert.equal(sh(dir, "git", ["ls-tree", "-r", "--name-only", "main"]), "calc.js", "nor in the base commit");
     assert.equal(readFileSync(join(dir, "calc.js"), "utf8"), sh(f.repo, "git", ["show", `${f.pr}:calc.js`]) + "\n");
     assert.ok(!existsSync(join(dir, "test/div.test.js")), "the fix's new file is absent");
     assert.notEqual(run("git", ["cat-file", "-e", f.fix], { cwd: dir }).code, 0, "the fix commit is not in the repository");
