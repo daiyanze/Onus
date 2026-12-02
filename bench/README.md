@@ -171,13 +171,13 @@ Under **Method arms**, per method arm: the token ratio to `none` (roadmap
 31), the fixed context and the tokens by role and step. The ratio is
 weighted tokens per correct delivery, arm ÷ `none`, paired by theme (the
 median over themes), with a 0.90 bootstrap interval (2,000 resamples of
-the trials, seeded) and the ratio per attempt (quality ignored). It is
+the trials, seeded) and the ratio per attempt (quality ignored).
 A theme where `none` has no correct delivery has no ratio: it is left out
 and named in the line, never counted as 0. The ratio is
 marked `target met` (ratio at most 1.10), `floor met` (upper bound at most
 1.18) or `over floor`, and `over floor (quality differs)` when the arm
 passes fewer requirements per trial or has more false done than `none`
-on any theme. The fixed context is the bytes of the files the arm adds to
+on any theme, a left-out theme included. The fixed context is the bytes of the files the arm adds to
 the workspace (skills, `AGENTS.md`, `CLAUDE.md`, `docs/`), divided by 4 as
 an estimate of tokens, counted once.
 

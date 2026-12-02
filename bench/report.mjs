@@ -113,8 +113,8 @@ const perCorrect = (rs) => {
   return d === 0 ? Infinity : wTokens(rs) / d;
 };
 
-/** `pairs`: [{ arm: results, none: results }], one per theme. */
-function tokenRatio(pairs, seed = 1) {
+/** `pairs`: [{ arm: results, none: results }], one per theme with a ratio; `all`: every paired theme, for the quality check. */
+function tokenRatio(pairs, all = pairs, seed = 1) {
   // A theme (or a resample of it) where `none` has no correct delivery has no ratio: left out, never counted as 0.
   const ratioOf = (ps) => median(ps.filter((p) => perCorrect(p.none) !== Infinity).map((p) => perCorrect(p.arm) / perCorrect(p.none)).filter((x) => !Number.isNaN(x)));
   const estimate = ratioOf(pairs);
@@ -127,7 +127,7 @@ function tokenRatio(pairs, seed = 1) {
   boots.sort((a, b) => a - b);
   const perAttempt = median(pairs.map((p) => wTokens(p.arm) / p.arm.length / (wTokens(p.none) / p.none.length)));
   const perTrial = (rs, f) => mean(graded(rs).map((r) => f(r.score) ?? 0)) ?? 0;
-  const worse = pairs.some((p) => perTrial(p.arm, (s) => s.passed) < perTrial(p.none, (s) => s.passed) || perTrial(p.arm, (s) => s.falseDone) > perTrial(p.none, (s) => s.falseDone));
+  const worse = all.some((p) => perTrial(p.arm, (s) => s.passed) < perTrial(p.none, (s) => s.passed) || perTrial(p.arm, (s) => s.falseDone) > perTrial(p.none, (s) => s.falseDone));
   const lo = quantile(boots, 0.05);
   const hi = quantile(boots, 0.95);
   const mark = worse ? "over floor (quality differs)" : estimate <= TARGET ? "target met" : hi <= FLOOR ? "floor met" : "over floor";
@@ -144,7 +144,7 @@ function ratioLine(cell, arm) {
   const pairs = all.filter((p) => !out.includes(p.theme));
   const left = out.length ? `; ${out.length} of ${all.length} themes left out (${out.join(", ")}): \`none\` has no correct delivery` : "";
   if (pairs.length === 0) return `token ratio to \`none\` (${themes.join(", ")}): no ratio, \`none\` has no correct delivery`;
-  const t = tokenRatio(pairs);
+  const t = tokenRatio(pairs, all);
   const n = pairs.map((p) => `${p.arm.length} and ${p.none.length}`).join(", ");
   return `token ratio to \`none\` (${pairs.map((p) => p.theme).join(", ")}): tokens per correct delivery ${fmt(t.estimate, 2)}, 0.90 interval ${fmt(t.lo, 2)}-${fmt(t.hi, 2)}, n ${n} trials; per attempt ${fmt(t.perAttempt, 2)}; ${t.mark}${left}`;
 }

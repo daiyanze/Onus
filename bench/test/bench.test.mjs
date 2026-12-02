@@ -554,9 +554,23 @@ test("report.mjs: a theme where `none` has no correct delivery is left out of th
     writeFileSync(join(base, "none/t1", `t${t}.json`), JSON.stringify({ ...none, checkpoint: "t1", score: { ...allPass, pass: false, requirements: failed, passed: 0, falseDone: 3 } }));
     writeFileSync(join(base, "onus-0.4.0+abc1234/t1", `t${t}.json`), JSON.stringify({ ...onus, checkpoint: "t1", usage: none.usage, score: { ...onus.score, traps: [] } }));
   }
-  const line = report(dir).match(/token ratio to `none` .*$/m)[0];
+  const line = () => report(dir).match(/token ratio to `none` .*$/m)[0];
+  assert.match(line(), /^token ratio to `none` \(t0\): tokens per correct delivery 1\.25, 0\.90 interval 1\.25-1\.25, .*; over floor; 1 of 2 themes left out \(t1\): `none` has no correct delivery$/);
+  // Quality still counts on a left-out theme: t0 within target, but on t1 `none` claims nothing done and the arm has a false done.
+  for (const t of [1, 2, 3]) {
+    const t0 = join(base, "onus-0.4.0+abc1234/t0", `t${t}.json`);
+    const o = JSON.parse(readFileSync(t0, "utf8"));
+    const none = JSON.parse(readFileSync(join(base, "none/t0", `t${t}.json`), "utf8"));
+    writeFileSync(t0, JSON.stringify({ ...o, usage: none.usage }));
+    const nf = join(base, "none/t1", `t${t}.json`);
+    const n1 = JSON.parse(readFileSync(nf, "utf8"));
+    writeFileSync(nf, JSON.stringify({ ...n1, score: { ...n1.score, falseDone: 0 } }));
+    const af = join(base, "onus-0.4.0+abc1234/t1", `t${t}.json`);
+    const a1 = JSON.parse(readFileSync(af, "utf8"));
+    writeFileSync(af, JSON.stringify({ ...a1, score: { ...a1.score, falseDone: 1 } }));
+  }
+  assert.match(line(), /^token ratio to `none` \(t0\): tokens per correct delivery 1\.00, .*; over floor \(quality differs\); 1 of 2 themes left out \(t1\)/);
   rmSync(dir, { recursive: true, force: true });
-  assert.match(line, /^token ratio to `none` \(t0\): tokens per correct delivery 1\.25, 0\.90 interval 1\.25-1\.25, .*; over floor; 1 of 2 themes left out \(t1\): `none` has no correct delivery$/);
 });
 
 test("weights: with no model, Claude and Codex fall back to their provider; Pi is marked unweighted", () => {
