@@ -106,6 +106,31 @@ test("the sheet's counts come from the grader's part only, never from the review
   assert.deepEqual(readSheet(fill(s, ["missed"], 2, 1)), { graded: true, known: 1, caught: 0, partial: 0, falsePositives: 2, noise: 1 });
 });
 
+test("run.mjs refuses bad options and missing arm prerequisites before any review runs", () => {
+  const f = fixture();
+  const out = join(f.root, "out");
+  const env = { ...process.env, PATH: `${join(REVIEW, "../test/fake-bin")}:${process.env.PATH}` };
+  const start = (...extra) => run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "all", "--out", out, ...extra], { env });
+  try {
+    for (const [args, says] of [
+      [["--runs", "abc"], /--runs must be/],
+      [["--runs", "0"], /--runs must be/],
+      [["--timeout-min", "abc"], /--timeout-min must be/],
+      [[], /verified-code-review: pass --vcr/],
+      [["--arms", "own,verified-code-review", "--vcr", f.repo], /pins e1a7eee/],
+      [["--arms", "own,cross-examine@no-such-ref"], /cross-examine@no-such-ref/],
+    ]) {
+      const r = start(...args);
+      assert.equal(r.code, 2, `${args.join(" ")}: ${r.stderr}${r.stdout}`);
+      assert.match(r.stderr, says);
+      assert.doesNotMatch(r.stdout, /pi own/, `${args.join(" ")}: no review ran`);
+      assert.ok(!existsSync(out), `${args.join(" ")}: nothing written`);
+    }
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test("verified-code-review runs only from a checkout at the pinned commit", () => {
   const dir = mkdtempSync(join(tmpdir(), "review-arm-"));
   try {

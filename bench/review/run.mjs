@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { runAsync } from "../lib/proc.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "../lib/runtimes.mjs";
-import { ARMS, installArm, loadCases, prompt, REVIEW, sheet, source, workspace } from "./lib.mjs";
+import { ARMS, checkArm, installArm, loadCases, prompt, REVIEW, sheet, source, workspace } from "./lib.mjs";
 
 const USAGE = `usage: node bench/review/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
 
@@ -51,6 +51,26 @@ const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
   if (!ARMS.includes(name) || (ref && name !== "cross-examine")) throw new Error(`unknown arm ${a}`);
   return { name, ref };
 });
+/** A whole number (or any positive number with `frac`) above 0, else exit 2 before anything runs. */
+const positive = (flag, frac) => {
+  const v = o[flag];
+  if (!(frac ? /^\d+(\.\d+)?$/ : /^\d+$/).test(v) || Number(v) <= 0) {
+    console.error(`--${flag} must be a ${frac ? "" : "whole "}number above 0, not ${JSON.stringify(v)}`);
+    process.exit(2);
+  }
+  return Number(v);
+};
+const runs = positive("runs");
+const timeoutMs = positive("timeout-min", true) * 60_000;
+const armOpts = (arm) => ({ repo: join(REVIEW, "../.."), ref: arm.ref, vcr: o.vcr && resolve(o.vcr) });
+for (const arm of arms) {
+  try {
+    checkArm(arm.name, armOpts(arm));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
+}
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const out = resolve(o.out ?? join(REVIEW, "../results/review", rt.name, (o.model ?? "default").replace(/[^\w.@-]+/g, "_"), stamp));
 const keyFile = join(out, "key.json");
@@ -62,13 +82,13 @@ const key = existsSync(keyFile) ? JSON.parse(readFileSync(keyFile, "utf8")) : {}
 let failures = 0;
 for (const c of cases) {
   const src = source(c, o.mirrors);
-  for (let r = 1; r <= Number(o.runs); r++) for (const arm of arms) await review(c, src, arm, r);
+  for (let r = 1; r <= runs; r++) for (const arm of arms) await review(c, src, arm, r);
 }
 process.exit(failures ? 1 : 0);
 
 async function review(c, src, arm, r) {
   const dir = workspace(c, src);
-  const skill = installArm(arm.name, dir, { repo: join(REVIEW, "../.."), ref: arm.ref, vcr: o.vcr && resolve(o.vcr) });
+  const skill = installArm(arm.name, dir, armOpts(arm));
   const text = prompt(skill);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir });
   const tag = `${rt.name} ${arm.name} ${c.id} #${r}`;
@@ -80,7 +100,7 @@ async function review(c, src, arm, r) {
     return;
   }
   const started = Date.now();
-  const res = await runAsync(cmd, args, { cwd: dir, env: env(dir), timeoutMs: Number(o["timeout-min"]) * 60_000 });
+  const res = await runAsync(cmd, args, { cwd: dir, env: env(dir), timeoutMs });
   const usage = rt.parse(res.stdout);
   const reviewText = existsSync(join(dir, "REVIEW.md")) ? readFileSync(join(dir, "REVIEW.md"), "utf8") : "";
   const id = randomBytes(4).toString("hex");

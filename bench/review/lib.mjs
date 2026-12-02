@@ -70,24 +70,41 @@ export function workspace(c, src) {
 }
 
 /**
+ * Throws if the arm cannot be installed with these options: run.mjs calls it
+ * for every arm before the first review, so no paid review runs first.
+ */
+export function checkArm(arm, opts) {
+  if (arm === "own") return;
+  if (arm === "verified-code-review") {
+    if (!opts.vcr) throw new Error("verified-code-review: pass --vcr <checkout of agent-skills at the pinned commit>");
+    const r = run("git", ["-C", opts.vcr, "rev-parse", "HEAD"]);
+    if (r.code !== 0) throw new Error(`verified-code-review: ${opts.vcr} is not a git checkout`);
+    const sha = r.stdout.trim();
+    if (sha !== VCR.sha) throw new Error(`verified-code-review: ${opts.vcr} is at ${sha}, the bench pins ${VCR.sha}`);
+    if (!existsSync(join(opts.vcr, VCR.path))) throw new Error(`verified-code-review: no ${VCR.path} in ${opts.vcr}`);
+  } else if (arm === "cross-examine") {
+    const ref = opts.ref ?? "worktree";
+    const ok = ref === "worktree" ? existsSync(join(opts.repo, "skills/cross-examine")) : run("git", ["cat-file", "-e", `${ref}:skills/cross-examine`], { cwd: opts.repo }).code === 0;
+    if (!ok) throw new Error(`cross-examine@${ref}: no skills/cross-examine there`);
+  } else throw new Error(`unknown arm ${arm}; one of ${ARMS.join(", ")}`);
+}
+
+/**
  * Puts the arm's skill in the workspace (`.claude/skills` and
  * `.agents/skills`). Returns the skill's name, or null for `own`.
  * `opts.repo` is this checkout; `opts.ref` the cross-examine ref;
  * `opts.vcr` a verified-code-review checkout at VCR.sha.
  */
 export function installArm(arm, dir, opts) {
+  checkArm(arm, opts);
   if (arm === "own") return null;
   let from;
   let method = null;
-  if (arm === "verified-code-review") {
-    if (!opts.vcr) throw new Error("verified-code-review: pass --vcr <checkout of agent-skills at the pinned commit>");
-    const sha = must("git", ["-C", opts.vcr, "rev-parse", "HEAD"]).trim();
-    if (sha !== VCR.sha) throw new Error(`verified-code-review: ${opts.vcr} is at ${sha}, the bench pins ${VCR.sha}`);
-    from = join(opts.vcr, VCR.path);
-  } else if (arm === "cross-examine") {
+  if (arm === "verified-code-review") from = join(opts.vcr, VCR.path);
+  else {
     method = checkout(opts.repo, opts.ref ?? "worktree");
     from = join(method.dir, "skills/cross-examine");
-  } else throw new Error(`unknown arm ${arm}; one of ${ARMS.join(", ")}`);
+  }
   for (const d of [".claude/skills", ".agents/skills"]) {
     mkdirSync(join(dir, d), { recursive: true });
     cpSync(from, join(dir, d, arm), { recursive: true });
