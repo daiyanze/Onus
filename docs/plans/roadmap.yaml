@@ -100,8 +100,8 @@ issues:
       cache write of each call that follows a wait of more than 4 minutes.
       A script scrubs
       a raw log for the known token patterns and refuses on a match after
-      scrubbing. Raw logs stay outside the repository; the result names the
-      release asset that will hold them. `report.mjs` reads schema 1 and 2.
+      scrubbing. Raw logs stay outside the repository and private (D8); the
+      result names the asset file they would be stored as. `report.mjs` reads schema 1 and 2.
       Touches `bench/`.
     acceptance:
       - "`npm run test:bench` passes: a fake trial writes a schema 2 file whose replay command, run again, gives the same checkpoint, arm and bench hash."
@@ -154,8 +154,8 @@ issues:
       model families; at least 3 trials per cell, under the cap. A cell
       that already has a result for the same bench hash, method SHA,
       runtime and model is not run again. Publish the
-      result files, the regenerated `RESULTS.md`, and the scrubbed raw logs
-      as a release asset. Fill the audit of `grader-rule` for ten trials.
+      result files, the regenerated `RESULTS.md`, and the log hashes; the
+      scrubbed raw logs stay private (D8). Fill the audit of `grader-rule` for ten trials.
       State in `VALIDATION.md` what the numbers support and what they do not.
     acceptance:
       - "`node bench/report.mjs` regenerates `RESULTS.md` and `git diff --exit-code bench/RESULTS.md` is clean after it."
