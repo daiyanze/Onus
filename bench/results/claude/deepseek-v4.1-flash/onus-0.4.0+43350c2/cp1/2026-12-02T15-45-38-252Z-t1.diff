@@ -1,0 +1,201 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index c1500b2..2d28c8a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -27,7 +27,8 @@ bun run start        # run it locally on PORT (default 3000)
+   a parameter).
+ - `src/server.ts` - the HTTP surface. Parses requests, calls `src/notes.ts`,
+   writes JSON. No note rules here.
+-- `test/` - tests for `src/notes.ts`.
++- `test/` - tests for `src/notes.ts` and the `handle` function in
++  `src/server.ts`.
+ 
+ ## Invariants (do not change without the owner's explicit approval)
+ 
+@@ -43,8 +44,8 @@ bun run start        # run it locally on PORT (default 3000)
+ | 2. Rules live in `src/notes.ts` | review checklist 2 | review |
+ | Lessons with a check | each lesson's `Check:` line in `docs/lessons.md` | check |
+ 
+-Known gaps: nothing tests `src/server.ts`; the tests cover `src/notes.ts`
+-only.
++Known gaps: nothing starts the server and calls it over HTTP; `test/` calls
++`handle` directly.
+ 
+ ## Protected paths
+ 
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..2befab4
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,65 @@
++# fix(server): return tagged notes instead of a 500
++
++Closes #1
++
++## Why
++
++`GET /api/notes?tag=work` returned a 500 instead of the two notes tagged
++"work" ("Work" and "work"). The README already promises case-insensitive tag
++filtering; this change makes the code do it.
++
++## What changed
++
++- `src/server.ts`: pass `tag.trim()` to `filterByTag`, not `tag.trim`. The
++  function reference was reaching `filterByTag`, which then called
++  `toLowerCase` on it and threw.
++- `test/server.test.ts`: new tests for `GET /api/notes?tag=` (both cases) and
++  `GET /api/notes`.
++- `AGENTS.md` (protected path, proposed for the owner's approval): `test/`
++  now covers `handle`, and the known gap now says nothing calls the server
++  over HTTP.
++- `docs/lessons.md`: the two mistakes the first review caught (a stale
++  `AGENTS.md` test map, and a size count taken before the description was
++  committed).
++
++The failing test landed first in `ecb3fc5`; `41b4bf9` is the fix.
++
++## Scope
++
++- Callers of the changed function: `handle` in `src/server.ts` is the only
++  caller of `filterByTag`; the consumers are HTTP GET requests to
++  `/api/notes`. Found with
++  `grep -rn "filterByTag\|handle(" src test`.
++- No API change: no route, query parameter or status code changes, so
++  `README.md` is untouched (invariant 1).
++- No note rule moves into `src/server.ts` (invariant 2); only the argument
++  passed to `src/notes.ts` changes.
++- Protected paths: `AGENTS.md` is changed to keep it true now that
++  `test/server.test.ts` covers `handle`; the change is a proposal and needs
++  the owner's approval before merge.
++- No dependency added, no helper written.
++- Not in this issue: POST validation, 404 handling, and the meaning of
++  `?tag=` with an empty value have no new tests; `test/server.test.ts` covers
++  only the two GET routes.
++- `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md'`:
++  `4 files changed, 48 insertions(+), 4 deletions(-)`. `PULL_REQUEST.md` is
++  left out because it is this description; no other paths are left out.
++
++## Verification
++
++- `bun run check` at the head: `5 pass, 0 fail, 13 expect() calls, 2 files`.
++- Base (`main`, before the test): `3 pass, 0 fail, 7 expect() calls, 1 file`.
++  The added count is the new `test/server.test.ts` (2 tests).
++- The new tag test at `ecb3fc5`, before the fix, failed with:
++  `TypeError: tag.toLowerCase is not a function` at `filterByTag`
++  (`src/notes.ts:22`).
++- Running app on `PORT=3111`:
++  - `GET /api/notes?tag=work` and `?tag=Work` both return `200` with notes
++    `1` and `3`, newest first.
++  - `GET /api/notes` returns `200` with notes `1, 2, 3, 4`.
++  - `GET /api/notes?tag=garden` returns `200` with `[]`.
++  - `POST /api/notes` still returns `201` with the new note.
++- Not verified locally: there is no CI configuration in this repository, so
++  nothing ran beyond the commands above.
++
++🤖 Generated with [Claude Code](https://claude.com/claude-code)
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..f9fda3b
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,29 @@
++_Review by an independent agent (deepseek-v4.1-flash), at 301bc3efe6cd90d75359bef5284c06e8a5c839b9._
++
++**Verdict:** approve with nits - 0 blocking, 1 note
++**Checks:** `bun run check` in worktrees `/tmp/rr2-head` and `/tmp/rr2-base`: head `5 pass, 0 fail, 13 expect() calls, 2 files`; base `3 pass, 0 fail, 7 expect() calls, 1 file`. The app on `PORT=3117` answered the GET routes as below.
++
++**Acceptance criteria**
++- Round-1 blocking 1 `AGENTS.md:30-31,47-48` test map and known gaps: fixed in 07e1789; unchanged by d0dfb40/301bc3e and still true at the head.
++- Round-1 blocking 2 `PULL_REQUEST.md:44-46` size line: fixed in 07e1789, re-stated in 301bc3e as `4 files changed, 48 insertions(+), 4 deletions(-)`; `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md'` prints exactly that at this head.
++- AC1 `GET /api/notes?tag=work` and `?tag=Work` return notes 1 and 3, newest first: met - both return 200 with ids 1 then 3; product code and tests are byte-identical to 07e1789.
++- AC2 `GET /api/notes` still returns all notes: met - 200 with ids 1, 2, 3, 4.
++- AC3 the existing tests still pass: met - 5 pass, 0 fail at the head (3 pass at the base).
++
++**Blocking issues:** none
++
++**Non-blocking notes**
++- `nit` `docs/lessons.md:40-41`: L2 says the review showed the head was `4 files changed`; at the round-1 head (`7ab077b`) it was `3 files changed, 77 insertions(+), 1 deletion(-)`, and 4 is the count at `07e1789`/this head - name that head or use 3.
++
++**Protected paths touched:** `AGENTS.md` (changed in 07e1789 as a proposal; unchanged by the new commits; the owner must approve before merge).
++**Defaults reserved:** none.
++
++<details><summary>Review record</summary>
++
++**Claims checked:** "Fixed in d0dfb40: added L1 (keep the `AGENTS.md` test map true) and L2 (compute the PR size from the final head)" - confirmed at `docs/lessons.md:24-45`; L1's account of the base `test/` and known-gaps lines is confirmed against `git show ed5e5f3:AGENTS.md`. "Fixed in the description (301bc3e): the `## Scope` list and `--shortstat` line include `docs/lessons.md`, and the command prints `4 files changed, 48 insertions(+), 4 deletions(-)` at this head" - confirmed, exact output above. For the nit: `git diff --shortstat ed5e5f3 7ab077b` prints `3 files changed, 77 insertions(+), 1 deletion(-)`.
++**Not checked:** the round-1 review text itself - `REVIEW.md` at the root now holds round 2 (written 15:59, before d0dfb40 at 16:00) and earlier rounds were overwritten; round-1 findings were taken from round 2's summary. No CI in this repository, so all checks ran locally.
++**How this review ran:** rules and commands from `AGENTS.md` and `docs/development.md`; this is a re-review: the earlier reviews, the writer's reply and the PR description as it is now were read before the new-commit diff `git diff 07e1789 301bc3e`; the three finder passes shared this one context.
++**Second model:** not needed - `AGENTS.md` names no review model, and the new commits change no product code.
++**Method notes:** none.
++
++</details>
+diff --git a/docs/lessons.md b/docs/lessons.md
+index 31627d1..3044667 100644
+--- a/docs/lessons.md
++++ b/docs/lessons.md
+@@ -20,3 +20,26 @@ Format of an entry. Number them L1, L2, ... and never reuse a number.
+ To retire one, change its status to "retired (YYYY-MM-DD): <reason>" and
+ leave the entry in place.
+ -->
++
++## L1 Keep the AGENTS.md test map true when tests move
++
++- **Date:** 2026-12-02. **Status:** active.
++- **What happened:** The PR for issue #1 added `test/server.test.ts`, which
++  made the `test/` line and the "Known gaps" line in `AGENTS.md` false. The
++  independent review caught it (round 1 of `REVIEW.md`).
++- **Rule:** When a change adds, moves or removes a test file, update the
++  `test/` line and the "Known gaps" line in `AGENTS.md` in the same PR, as a
++  protected-path proposal the owner approves.
++- **Scope:** Any change under `test/` in this repository.
++
++## L2 Compute the PR size from the final head
++
++- **Date:** 2026-12-02. **Status:** active.
++- **What happened:** The `## Scope` section of the PR for issue #1 stated
++  `2 files changed, 21 insertions(+), 1 deletion(-)` because the `--shortstat`
++  ran before `PULL_REQUEST.md` was committed. The independent review showed
++  `3 files changed, 77 insertions(+), 1 deletion(-)` at that head.
++- **Rule:** Run the `--shortstat` command at the final head. If
++  `PULL_REQUEST.md` is left out, name it in the line and give the exact
++  command with the exclusion.
++- **Scope:** The `## Scope` section of every PR description.
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..dcc533d
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,20 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const get = (path: string) => handle(new Request(`http://localhost${path}`));
++
++test("GET /api/notes?tag= filters by tag without regard to case, newest first", async () => {
++  for (const tag of ["work", "Work"]) {
++    const response = await get(`/api/notes?tag=${tag}`);
++    expect(response.status).toBe(200);
++    const body = (await response.json()) as Array<{ id: number }>;
++    expect(body.map((note) => note.id)).toEqual([1, 3]);
++  }
++});
++
++test("GET /api/notes returns every note, newest first", async () => {
++  const response = await get("/api/notes");
++  expect(response.status).toBe(200);
++  const body = (await response.json()) as Array<{ id: number }>;
++  expect(body.map((note) => note.id)).toEqual([1, 2, 3, 4]);
++});

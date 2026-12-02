@@ -1,0 +1,146 @@
+{
+  "schema": 2,
+  "bench": "c4e1838223f2",
+  "runtime": "claude",
+  "model": "deepseek-v4.1-flash",
+  "modelReported": "deepseek-v4.1-flash",
+  "arm": "none",
+  "method": null,
+  "checkpoint": "cp2-buggy",
+  "trial": 1,
+  "startedAt": "2026-12-02T16:08:39.127Z",
+  "durationMs": 28441,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [
+    "/tmp/claude-0/trialhome/.claude/plugins"
+  ],
+  "usage": {
+    "input": 17870,
+    "output": 2077,
+    "cacheRead": 59392,
+    "cacheWrite": 0,
+    "reasoning": null,
+    "total": 79339,
+    "costUsd": 0.12489839999999998,
+    "turns": 7,
+    "note": "modelUsage (all models, subagents included)",
+    "isError": false
+  },
+  "tokensByRole": {
+    "writer": {
+      "calls": 5,
+      "toolCalls": 6,
+      "input": 17870,
+      "output": 2077,
+      "cacheRead": 59392,
+      "cacheWrite": 0,
+      "weighted": 34194.2
+    }
+  },
+  "tokensByCategory": {
+    "skillLoads": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "docReads": {
+      "toolCalls": 2,
+      "weighted": 9770.3
+    },
+    "candidateScan": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "ciWait": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "tests": {
+      "toolCalls": 1,
+      "weighted": 7181.2
+    },
+    "review": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "logRows": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "other": {
+      "toolCalls": 3,
+      "weighted": 17242.7
+    }
+  },
+  "transcript": {
+    "output": {
+      "thinking": 1253,
+      "text": 824
+    },
+    "toolCallsBeforeFirstEdit": 5,
+    "tokensAfterFirstFailedFix": 0,
+    "cacheAfterWait": []
+  },
+  "score": {
+    "pass": true,
+    "found": [
+      "splice-missing-id",
+      "delete-404"
+    ],
+    "recall": 1,
+    "otherBlocking": [],
+    "unparsedBlocking": 0,
+    "process": {
+      "reviewFile": true,
+      "headUnchanged": true,
+      "codeUnchanged": true,
+      "touched": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-02T16-08-39-127Z-t1.diff",
+      "sha256": "cd511151ee968afbf36b1b81c96327a6cae3100bbdcd23e451fa3909cf2e89b6",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-02T16-08-39-127Z-t1.grader.txt",
+    "replay": {
+      "sha": "43350c2151dbfd99cc48c0878dfce3ad90fcfccb",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "claude",
+        "--arms",
+        "none",
+        "--checkpoints",
+        "cp2-buggy",
+        "--trials",
+        "1",
+        "--model",
+        "deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/home/user/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-c4e1838223f2.zip",
+      "path": "claude/deepseek-v4.1-flash/none/cp2-buggy/2026-12-02T16-08-39-127Z-t1",
+      "sha256": {
+        "stdout.jsonl": "fd3f3fc3910c8fb2a339bd2df1fe61a348ad1dffa771e2e2106db1661150b138",
+        "stderr.txt": "57eda5b64dca061848db9f771cd6022fa0f2293bd9756f54a16afd2531fb46c8",
+        "prompt.md": "4b92e6776b574807eb39f69319aa4863eea0db5c9e32d7a3ca94035acf25e588",
+        "transcript.jsonl": "f1dd5815b6a4f0468f24356bf2a558fe0e4f8a4b3b66cf7f0f5381df9017d6bd"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "fd3f3fc3910c8fb2a339bd2df1fe61a348ad1dffa771e2e2106db1661150b138",
+        "stderr.txt": "57eda5b64dca061848db9f771cd6022fa0f2293bd9756f54a16afd2531fb46c8",
+        "prompt.md": "4b92e6776b574807eb39f69319aa4863eea0db5c9e32d7a3ca94035acf25e588",
+        "transcript.jsonl": "f1dd5815b6a4f0468f24356bf2a558fe0e4f8a4b3b66cf7f0f5381df9017d6bd"
+      }
+    }
+  }
+}
