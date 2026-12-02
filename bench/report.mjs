@@ -131,7 +131,8 @@ function tokenRatio(pairs, all = pairs, seed = 1) {
   const lo = quantile(boots, 0.05);
   const hi = quantile(boots, 0.95);
   // Quality worse: only the ratio and `quality differs`, no target/floor verdict; it does not count toward the budget (project-bench.md, "Same quality").
-  const mark = worse ? "quality differs" : estimate <= TARGET ? "target met" : hi <= FLOOR ? "floor met" : "over floor";
+  // No estimate (e.g. no usage reported): "no ratio", never a verdict; `null <= TARGET` would read as met.
+  const mark = worse ? "quality differs" : estimate === null ? "no ratio" : estimate <= TARGET ? "target met" : hi !== null && hi <= FLOOR ? "floor met" : "over floor";
   return { estimate, lo, hi, perAttempt, mark };
 }
 

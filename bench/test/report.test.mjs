@@ -99,6 +99,23 @@ test("report.mjs: a theme where `none` has no correct delivery is left out of th
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("report.mjs: with no usage reported there is no ratio and no verdict", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
+  cpSync(FIXTURES, dir, { recursive: true });
+  const base = join(dir, "claude/claude-opus-5-5");
+  for (const arm of ["none", "onus-0.4.0+abc1234"]) {
+    for (const t of [1, 2, 3]) {
+      const f = join(base, arm, "t0", `t${t}.json`);
+      const { usage, ...r } = JSON.parse(readFileSync(f, "utf8"));
+      writeFileSync(f, JSON.stringify(r));
+    }
+  }
+  const line = report(dir).match(/token ratio to `none` .*$/m)[0];
+  rmSync(dir, { recursive: true, force: true });
+  assert.match(line, /tokens per correct delivery -, .*; no ratio$/);
+  assert.doesNotMatch(line, /target met|floor met|over floor/);
+});
+
 test("weights: with no model, Claude and Codex fall back to their provider; Pi is marked unweighted", () => {
   const codex = { runtime: "codex", model: null, modelReported: null, usage: { input: 1000, output: 200, cacheRead: 400 } };
   assert.equal(weightsFor(null, "codex").name, "openai");

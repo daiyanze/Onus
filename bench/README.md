@@ -175,7 +175,8 @@ the trials, seeded) and the ratio per attempt (quality ignored).
 A theme where `none` has no correct delivery has no ratio: it is left out
 and named in the line, never counted as 0. The ratio is
 marked `target met` (ratio at most 1.10), `floor met` (upper bound at most
-1.18) or `over floor`. When the arm passes fewer requirements per trial
+1.18) or `over floor`; with no ratio to compute (no tokens reported),
+it says `no ratio` and gives no verdict. When the arm passes fewer requirements per trial
 or has more false done than `none` on any theme, a left-out theme
 included, it is marked only `quality differs`, with no target or floor
 verdict, and does not count toward the budget (`project-bench.md`, "Same
