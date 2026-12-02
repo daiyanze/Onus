@@ -88,8 +88,9 @@ checkpoint cells run on one family.
 **D8. Evidence bundle (roadmap 4).** Result schema 2 adds: the diff, the
 grader's output, the command to replay, and the hash of the raw log. Raw
 logs are scrubbed for the known secret patterns and kept private, not
-committed; the results table and the hashes are public. No row links to
-a raw log.
+committed. The results table, the committed diff and grader output, and
+the hashes are public; raw logs are not. The table links each row only
+to its public files (result, diff, grader output), never to a raw log.
 
 **D9. Hidden suites are private, and their hash is public**
 (`project-bench.md`, "Public and private"). Checkpoint graders stay in

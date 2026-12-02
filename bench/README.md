@@ -209,21 +209,22 @@ still read by `report.mjs`.
   previous call of its session. `node bench/lib/token-audit.mjs <file>...`
   runs it on any transcript.
 - **Raw logs** stay under `--logs`, never in the repository, and are
-  private: scrubbed logs are not attached to a public release either;
-  only the results table and the hashes are public (D8 in
+  private: scrubbed logs are not attached to a public release either.
+  The results table, the committed diff and grader output, and the
+  hashes are public; raw logs are not (D8 in
   `docs/plans/roadmap-build.md`, decided 2026-12-02). The result
   names the asset file the scrubbed logs would be stored as (`asset`);
   nothing uploads them, and any store stays private per D8. It also
   gives the SHA-256 of each file
   as written (`sha256`), and the SHA-256 of the copy that
   `node bench/scrub.mjs --out <dir> <trial log dir>` writes for it
-  (`scrubbedSha256`, by file name). A published copy whose hash differs
-  is not the trial's log. Before they go anywhere, `node bench/scrub.mjs <dir>` refuses
+  (`scrubbedSha256`, by file name). A stored copy whose hash differs
+  is not the trial's log. Before a copy is stored, `node bench/scrub.mjs <dir>` refuses
   if any file holds a known token pattern, and
   `node bench/scrub.mjs --out <dir> <logs>` writes scrubbed copies and
   refuses if a token is still found in one (it also reads JSON `\u`
   escapes and `%XX`). A zip is not rewritten: a token in any entry, or in
-  a zip inside it, refuses it. On a refusal, publish nothing.
+  a zip inside it, refuses it. On a refusal, store no copy.
 
 ## Limits
 
