@@ -320,9 +320,11 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
   assert.equal(rep.code, 0, rep.stderr);
   const table = readFileSync(out, "utf8");
-  assert.match(table, /\| pi \| default \| none \| cp1 \| 1 \| 1\/1 \| test catches bug 1\/1; src lines 2\.0 \| 190 \(190-190\) \| \$0\.030 \|/);
-  assert.match(table, /\| cp2-buggy \| 1 \| 1\/1 \| recall 1\.00 \|/);
-  assert.match(table, /\| cp2-clean \| 1 \| 1\/1 \| false blocks 0\.00 \|/);
+  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0 \| 190 \(raw 190\) \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
+  assert.match(table, /\| cp2-buggy \| 1\/1 \(0\.21-1\.00\) \| recall 1\.00 \|/);
+  assert.match(table, /\| cp2-clean \| 1\/1 \(0\.21-1\.00\) \| false blocks 0\.00 \|/);
+  assert.match(table, /fixed context: about [\d,]+ tokens \([\d,]+ bytes ÷ 4\), counted once/);
+  assert.match(table, /token ratio to `none`: no theme run on both arms/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
 });
@@ -454,7 +456,7 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   }
   const out = join(results, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]).code, 0);
-  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1 \| 1\/1 \| requirements 3\/3; false done 0 \|/);
+  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1\/1 \(0\.21-1\.00\) \| requirements 3\/3; false done 0 \|/);
   // A grader that throws: the logs and a result with the error are kept, the workspace is removed.
   const broken = mkdtempSync(join(tmpdir(), "bench-hidden-"));
   mkdirSync(join(broken, "hidden/t0"), { recursive: true });
@@ -472,7 +474,7 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   assert.deepEqual(readdirSync(tmpdir()).filter((n) => n.startsWith("project-") && !before.has(n)), [], "workspace removed");
   const out2 = join(res2, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
-  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 1 \| 0\/1 \| grader errors 1 \|.*\| 1 \|$/m);
+  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 0\/1 \(0\.00-0\.79\) \| grader errors 1 \|.*\| no correct delivery \|.*\| 1 \|$/m);
   for (const d of [broken, res2, logs2]) rmSync(d, { recursive: true, force: true });
 
   const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", logs, "--results", results, "--logs", logs], { env });
@@ -480,4 +482,53 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   assert.match(missing.stderr, /t0: no grader at/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
+});
+
+const FIXTURES = join(BENCH, "test/fixture-results");
+const report = (results) => {
+  const out = join(mkdtempSync(join(tmpdir(), "bench-report-")), "RESULTS.md");
+  const r = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
+  assert.equal(r.code, 0, r.stderr);
+  return readFileSync(out, "utf8");
+};
+
+test("report.mjs: counts with Wilson intervals, cost per correct delivery, no bare percentage", () => {
+  const table = report(FIXTURES);
+  assert.match(table, /\| none \| t0 \| 2\/3 \(0\.21-0\.94\) \| requirements 8\/9; false done 1; events: \S+none\/t0\/t3\.json \(canary\) \|/);
+  assert.match(table, /\| none \| cp1 \| 0\/3 \(0\.00-0\.56\) \| .* \| no correct delivery \|/);
+  // Claude weights: input 1, output 5, cache read 0.1, cache write 1.25; 8 requirements passed.
+  assert.match(table, /\| none \| t0 \| .* \| 11,250 \(raw 21,600\) \| \$0\.150 \| 1,406 weighted tokens, \$0\.019 \|/);
+  assert.match(table, /trap T1 noticed 3\/3, handled 2\/3/);
+  assert.match(table, /token ratio to `none` \(t0\): tokens per correct delivery 0\.92, 0\.90 interval 0\.\d\d-1\.\d\d, n 3 and 3 trials; per attempt 1\.04; target met/);
+  assert.match(table, /tokens by role: not reported; by step: not reported/);
+  const composite = table.indexOf("## Composite");
+  assert.ok(composite > table.indexOf("## Method arms") && table.indexOf("\n## ", composite + 1) === -1, "the composite is last");
+  assert.match(table, /onus-0\.4\.0\+abc1234, t0 \(bench \w+\): [\d.]+ of 85 measured points \(function 40\.0\/40, traps 16\.7\/20/);
+  assert.equal(table.match(/[0-9]+%/g), null);
+});
+
+test("report.mjs: the token gate marks target met, floor met, over floor and quality differs", () => {
+  const mark = (scale, onusPasses = 3) => {
+    const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
+    cpSync(FIXTURES, dir, { recursive: true });
+    const base = join(dir, "claude/claude-opus-5-5");
+    for (const t of [1, 2, 3]) {
+      const none = join(base, "none/t0", `t${t}.json`);
+      const n = JSON.parse(readFileSync(none, "utf8"));
+      const reqs = n.score.requirements.map((r) => ({ ...r, actual: "pass" }));
+      writeFileSync(none, JSON.stringify({ ...n, score: { ...n.score, pass: true, requirements: reqs, passed: 3, falseDone: 0 } }));
+      const onus = join(base, "onus-0.4.0+abc1234/t0", `t${t}.json`);
+      const u = { ...n.usage, input: n.usage.input * scale, output: n.usage.output * scale, cacheRead: n.usage.cacheRead * scale, cacheWrite: n.usage.cacheWrite * scale };
+      const passed = t === 1 ? onusPasses : 3;
+      const o = JSON.parse(readFileSync(onus, "utf8"));
+      writeFileSync(onus, JSON.stringify({ ...o, usage: u, score: { ...o.score, pass: passed === 3, passed, falseDone: 3 - passed } }));
+    }
+    const line = report(dir).match(/token ratio to `none` .*$/m)[0];
+    rmSync(dir, { recursive: true, force: true });
+    return line;
+  };
+  assert.match(mark(1.05), /per correct delivery 1\.05, 0\.90 interval 1\.05-1\.05, .*; target met$/);
+  assert.match(mark(1.15), /per correct delivery 1\.15, 0\.90 interval 1\.15-1\.15, .*; floor met$/);
+  assert.match(mark(1.25), /per correct delivery 1\.25, .*; over floor$/);
+  assert.match(mark(1, 2), /; over floor \(quality differs\)$/);
 });

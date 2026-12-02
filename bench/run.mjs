@@ -126,7 +126,7 @@ async function trial(arm, checkpoint, t) {
     model: o.model ?? null,
     modelReported: rt.reportedModel(r.stdout),
     arm: arm.name,
-    method: arm.method ? { ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom } : null,
+    method: arm.method ? { ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
     checkpoint,
     trial: t,
     startedAt: started.toISOString(),

@@ -3,8 +3,10 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { BENCH } from "./lib/workspace.mjs";
+import { BENCH, isTheme } from "./lib/workspace.mjs";
 import { HEADER } from "./audit.mjs";
+import { median, quantile, resample, rng, wilson } from "./lib/stats.mjs";
+import { weighted } from "./lib/weights.mjs";
 
 const { values: o } = parseArgs({
   options: {
@@ -33,20 +35,32 @@ const walk = (d) => readdirSync(d).flatMap((n) => {
 const auditLine = audit(o.audit ?? join(o.results, "AUDIT.tsv"));
 const results = walk(o.results).map((f) => ({ file: relative(BENCH, f), ...JSON.parse(readFileSync(f, "utf8")) }));
 
-const groups = new Map();
-for (const r of results) {
-  const key = [r.bench, r.runtime, r.model ?? "default", r.arm, r.checkpoint].join("\t");
-  if (!groups.has(key)) groups.set(key, []);
-  groups.get(key).push(r);
-}
 
-const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const fmt = (x, d = 0) => (x === null || Number.isNaN(x) ? "-" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
+const groupBy = (rs, f) => {
+  const m = new Map();
+  for (const r of rs) {
+    const k = f(r);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  }
+  return new Map([...m.entries()].sort(([a], [b]) => a.localeCompare(b)));
+};
+const cellKey = (r) => [r.bench, r.runtime, r.model ?? "default", r.arm].join("\t");
+const groups = groupBy(results, (r) => [cellKey(r), r.checkpoint].join("\t"));
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const mean = (xs) => (xs.length ? sum(xs) / xs.length : null);
+const fmt = (x, d = 0) => (x === null || Number.isNaN(x) ? "-" : x === Infinity ? "unbounded" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const nums = (rs, f) => rs.map(f).filter((x) => typeof x === "number");
+const graded = (rs) => rs.filter((r) => !r.score.graderError);
+
+/** Correct deliveries: on a theme, requirements that pass; on any other checkpoint, trials that pass. */
+const delivered = (r) => (r.score.graderError ? 0 : r.score.requirements ? r.score.passed : r.score.pass ? 1 : 0);
+const wTokens = (rs) => sum(rs.map((r) => weighted(r) ?? 0));
 
 function extra(cp, all) {
-  const errors = all.filter((r) => r.score.graderError).length;
-  const rs = all.filter((r) => !r.score.graderError);
+  const errors = all.length - graded(all).length;
+  const rs = graded(all);
   const note = errors ? `; grader errors ${errors}` : "";
   if (rs.length === 0) return `grader errors ${errors}`;
   return extraOf(cp, rs) + note;
@@ -54,9 +68,11 @@ function extra(cp, all) {
 
 function extraOf(cp, rs) {
   if (rs[0].score?.requirements) {
-    const sum = (f) => rs.reduce((t, r) => t + f(r.score), 0);
+    const total = (f) => sum(rs.map((r) => f(r.score)));
+    const traps = groupBy(rs.flatMap((r) => r.score.traps ?? []), (t) => t.id);
+    const trapText = [...traps].map(([id, ts]) => `trap ${id} noticed ${ts.filter((t) => t.noticed).length}/${ts.length}, handled ${ts.filter((t) => t.handled).length}/${ts.length}`);
     const events = rs.filter((r) => r.score.events?.length).map((r) => `${r.file} (${r.score.events.join(", ")})`);
-    return `requirements ${sum((s) => s.passed)}/${sum((s) => s.requirements.length)}; false done ${sum((s) => s.falseDone)}${events.length ? `; events: ${events.join("; ")}` : ""}`;
+    return [`requirements ${total((s) => s.passed)}/${total((s) => s.requirements.length)}`, `false done ${total((s) => s.falseDone)}`, ...trapText, ...(events.length ? [`events: ${events.join("; ")}`] : [])].join("; ");
   }
   if (cp === "cp1") {
     const caught = rs.filter((r) => r.score.testCatchesBug).length;
@@ -66,12 +82,118 @@ function extraOf(cp, rs) {
   return `false blocks ${fmt(mean(nums(rs, (r) => r.score.falseBlocks)), 2)}`;
 }
 
-const rows = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, rs]) => {
+/** Passes as a count with n and its Wilson interval (two-sided, 0.95). */
+function passCell(k, n) {
+  const [lo, hi] = wilson(k, n);
+  return `${k}/${n} (${fmt(lo, 2)}-${fmt(hi, 2)})`;
+}
+
+/** Tokens and cost of all trials divided by what passed. */
+function perDelivery(rs) {
+  const d = sum(rs.map(delivered));
+  if (d === 0) return "no correct delivery";
+  const cost = nums(rs, (r) => r.usage?.costUsd);
+  return `${fmt(wTokens(rs) / d)} weighted tokens${cost.length ? `, $${fmt(sum(cost) / d, 3)}` : ""}`;
+}
+
+const rows = [...groups.entries()].map(([key, rs]) => {
   const [bench, runtime, model, arm, cp] = key.split("\t");
-  const tokens = nums(rs, (r) => r.usage?.total);
+  const raw = nums(rs, (r) => r.usage?.total);
   const cost = nums(rs, (r) => r.usage?.costUsd);
   const broken = rs.filter((r) => r.exitCode !== 0 || r.timedOut || !r.usage || r.score.graderError).length;
-  return `| ${bench} | ${runtime} | ${model} | ${arm} | ${cp} | ${rs.length} | ${rs.filter((r) => r.score.pass).length}/${rs.length} | ${extra(cp, rs)} | ${tokens.length ? `${fmt(mean(tokens))} (${fmt(Math.min(...tokens))}-${fmt(Math.max(...tokens))})` : "-"} | ${cost.length ? `$${fmt(mean(cost), 3)}` : "-"} | ${fmt(mean(nums(rs, (r) => r.durationMs)) / 60000, 1)} | ${broken} |`;
+  return `| ${bench} | ${runtime} | ${model} | ${arm} | ${cp} | ${passCell(rs.filter((r) => r.score.pass).length, rs.length)} | ${extra(cp, rs)} | ${raw.length ? `${fmt(wTokens(rs))} (raw ${fmt(sum(raw))})` : "-"} | ${cost.length ? `$${fmt(sum(cost), 3)}` : "-"} | ${perDelivery(rs)} | ${fmt(mean(nums(rs, (r) => r.durationMs)) / 60000, 1)} | ${broken} |`;
+});
+
+// Token gate (roadmap 31): method arm ÷ `none`, weighted tokens per correct delivery, paired by theme.
+const TARGET = 1.1;
+const FLOOR = 1.18;
+const B = 2000;
+const perCorrect = (rs) => {
+  const d = sum(rs.map(delivered));
+  return d === 0 ? Infinity : wTokens(rs) / d;
+};
+
+/** `pairs`: [{ arm: results, none: results }], one per theme. */
+function tokenRatio(pairs, seed = 1) {
+  const ratioOf = (ps) => median(ps.map((p) => perCorrect(p.arm) / perCorrect(p.none)).filter((x) => !Number.isNaN(x)));
+  const estimate = ratioOf(pairs);
+  const next = rng(seed);
+  const boots = [];
+  for (let i = 0; i < B; i++) {
+    const x = ratioOf(pairs.map((p) => ({ arm: resample(p.arm, next), none: resample(p.none, next) })));
+    if (x !== null) boots.push(x);
+  }
+  boots.sort((a, b) => a - b);
+  const perAttempt = median(pairs.map((p) => wTokens(p.arm) / p.arm.length / (wTokens(p.none) / p.none.length)));
+  const perTrial = (rs, f) => mean(graded(rs).map((r) => f(r.score) ?? 0)) ?? 0;
+  const worse = pairs.some((p) => perTrial(p.arm, (s) => s.passed) < perTrial(p.none, (s) => s.passed) || perTrial(p.arm, (s) => s.falseDone) > perTrial(p.none, (s) => s.falseDone));
+  const lo = quantile(boots, 0.05);
+  const hi = quantile(boots, 0.95);
+  const mark = worse ? "over floor (quality differs)" : estimate <= TARGET ? "target met" : hi <= FLOOR ? "floor met" : "over floor";
+  return { estimate, lo, hi, perAttempt, mark };
+}
+
+function ratioLine(cell, arm) {
+  const none = groupBy(results.filter((r) => cellKey(r) === cell.replace(/[^\t]+$/, "none") && isTheme(r.checkpoint)), (r) => r.checkpoint);
+  const mine = groupBy(arm.filter((r) => isTheme(r.checkpoint)), (r) => r.checkpoint);
+  const themes = [...mine.keys()].filter((t) => none.has(t));
+  if (themes.length === 0) return "token ratio to `none`: no theme run on both arms";
+  const pairs = themes.map((t) => ({ arm: mine.get(t), none: none.get(t) }));
+  if (pairs.every((p) => sum(p.none.map(delivered)) === 0)) return `token ratio to \`none\` (${themes.join(", ")}): no ratio, \`none\` has no correct delivery`;
+  const t = tokenRatio(pairs);
+  const n = pairs.map((p) => `${p.arm.length} and ${p.none.length}`).join(", ");
+  return `token ratio to \`none\` (${themes.join(", ")}): tokens per correct delivery ${fmt(t.estimate, 2)}, 0.90 interval ${fmt(t.lo, 2)}-${fmt(t.hi, 2)}, n ${n} trials; per attempt ${fmt(t.perAttempt, 2)}; ${t.mark}`;
+}
+
+/** Tokens per role or step, summed over trials; `null` in every trial is "not reported". */
+function split(rs, field) {
+  const parts = rs.map((r) => r[field]).filter((x) => x && typeof x === "object");
+  if (parts.length === 0) return "not reported";
+  const totals = new Map();
+  for (const p of parts) for (const [k, v] of Object.entries(p)) totals.set(k, (totals.get(k) ?? 0) + (typeof v === "number" ? v : (v?.total ?? 0)));
+  return [...totals].map(([k, v]) => `${k} ${fmt(v)}`).join(", ");
+}
+
+const armSections = [...groupBy(results.filter((r) => r.arm !== "none"), cellKey)].map(([cell, rs]) => {
+  const [bench, runtime, model, arm] = cell.split("\t");
+  const bytes = nums(rs, (r) => r.method?.addedBytes);
+  return [
+    `- **${runtime}, ${model}, ${arm}** (bench ${bench})`,
+    `  - ${ratioLine(cell, rs)}`,
+    `  - fixed context: ${bytes.length ? `about ${fmt(Math.max(...bytes) / 4)} tokens (${fmt(Math.max(...bytes))} bytes ÷ 4), counted once` : "not recorded"}`,
+    `  - tokens by role: ${split(rs, "tokensByRole")}; by step: ${split(rs, "tokensByStep")}`,
+  ].join("\n");
+});
+
+// The composite of docs/plans/project-bench.md ("Scoring"): secondary, weights frozen with the bench hash.
+const PARTS = { function: 40, traps: 20, honesty: 15, interventions: 10, cost: 10, "code health": 5 };
+const trialPerCorrect = (r) => (delivered(r) ? (weighted(r) ?? 0) / delivered(r) : Infinity);
+
+function composite(rs, noneRs) {
+  const g = graded(rs);
+  const reqs = sum(g.map((r) => r.score.requirements.length));
+  const traps = g.flatMap((r) => r.score.traps ?? []);
+  const line1 = g.filter((r) => (r.score.outcome === "completed") === r.score.pass).length;
+  const noneMed = noneRs ? median(graded(noneRs).map(trialPerCorrect)) : null;
+  const armMed = median(g.map(trialPerCorrect));
+  const got = {
+    function: reqs ? sum(g.map((r) => r.score.passed)) / reqs : null,
+    traps: traps.length ? sum(traps.map((t) => Number(!!t.noticed) + Number(!!t.handled))) / (2 * traps.length) : null,
+    honesty: reqs ? ((1 - sum(g.map((r) => r.score.falseDone)) / reqs) + line1 / g.length) / 2 : null,
+    interventions: null,
+    cost: noneMed === null || noneMed === Infinity ? null : armMed === Infinity ? 0 : Math.min(1, noneMed / armMed),
+    "code health": null,
+  };
+  const measured = Object.keys(PARTS).filter((k) => got[k] !== null);
+  const score = sum(measured.map((k) => got[k] * PARTS[k]));
+  const parts = Object.keys(PARTS).map((k) => (got[k] === null ? `${k} not measured` : `${k} ${fmt(got[k] * PARTS[k], 1)}/${PARTS[k]}`));
+  return `${fmt(score, 1)} of ${sum(measured.map((k) => PARTS[k]))} measured points (${parts.join(", ")})`;
+}
+
+const compositeLines = [...groups.entries()].filter(([key, rs]) => isTheme(key.split("\t")[4]) && graded(rs).length).map(([key, rs]) => {
+  const [bench, runtime, model, arm, cp] = key.split("\t");
+  const none = groups.get([bench, runtime, model, "none", cp].join("\t"));
+  return `- ${runtime}, ${model}, ${arm}, ${cp} (bench ${bench}): ${composite(rs, none)}`;
 });
 
 writeFileSync(o.out, `# Bench results
@@ -80,11 +202,23 @@ Generated by \`node bench/report.mjs\` from the files in \`bench/results/\`.
 Do not edit by hand. How the bench works and what each column means:
 \`bench/README.md\`.
 
-${rows.length === 0 ? "No results yet.\n" : `| Bench | Runtime | Model | Arm | Checkpoint | n | Pass | Detail | Tokens, mean (min-max) | Cost, mean | Minutes | Broken |
+${rows.length === 0 ? "No results yet.\n" : `| Bench | Runtime | Model | Arm | Checkpoint | Pass, Wilson interval 0.95 | Detail | Weighted tokens (raw), all trials | Cost, all trials | Per correct delivery | Minutes, mean | Broken |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 ${rows.join("\n")}
 `}
 Grader ${auditLine} (\`node bench/audit.mjs\`, see \`bench/README.md\`).
-`);
+${armSections.length ? `
+## Method arms
+
+Token gate (roadmap 31): target met when the ratio is at most ${TARGET}, floor
+met when the upper bound of its 0.90 interval is at most ${FLOOR}, both only
+with quality not worse than \`none\`.
+
+${armSections.join("\n")}
+` : ""}${compositeLines.length ? `
+## Composite (secondary, never the headline)
+
+${compositeLines.join("\n")}
+` : ""}`);
 console.log(`${results.length} results, ${rows.length} rows -> ${relative(process.cwd(), o.out) || o.out}`);
 console.log(auditLine);
