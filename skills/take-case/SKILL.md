@@ -91,7 +91,8 @@ review, or the next pickup) reads CI in its first call.
 Start no review agent when the owner runs reviews in another session (they
 said so here, or `AGENTS.md` says so), and never a second review of a head
 that already has one: a PR comment starting `_Review by an independent`
-that names the head SHA. An
+that names the head SHA, except the two cases in the `cross-examine`
+skill, step 1 (Gate). An
 Investigation or a Spike (`docs/development.md`, "Kinds of work") has no PR:
 it ends with its answer in the issue and the issue closed. Never
 merge; the owner does. The one exception is a `docket` run that the owner

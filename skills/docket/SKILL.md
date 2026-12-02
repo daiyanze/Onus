@@ -205,11 +205,14 @@ gh pr merge <n> --match-head-commit <head SHA> --merge   # or --squash, --rebase
 
 Log a row with phase `merge`, the PR and the merge commit.
 
-Do not wait for CI on the base branch at the merge commit: start the next
-candidate and read it once (`gh run list --commit <merge SHA>`) when you
-next come back, before anything builds on the merge or anything else
-merges:
+Do not wait for CI on the base branch at the merge commit. Go on with
+candidates that do not depend on the merged issue; no candidate that
+depends on it starts, and nothing else merges, until that CI has passed.
+Read it once (`gh run list --commit <merge SHA>`) when you next come back,
+and again before the next merge while it is not settled:
 
+- **Still running, or no run listed yet.** Not a result: read it again
+  before the next merge or the next pickup. An empty list is not "no CI".
 - **It passes.** If the issue is still open, close it with a comment that
   names the PR and the merge commit; GitHub closes an issue from
   `Closes #n` only when the PR merges into the default branch. Only now do
@@ -217,7 +220,8 @@ merges:
 - **It fails.** Stop merging for the rest of the run. Tell the owner now,
   with the failing check, and leave every other PR ready to merge. Do not
   revert by pushing to the base branch; a revert is a PR like any other.
-- **No CI runs on the base branch.** Then a merge cannot be checked
+- **No CI runs on the base branch** (no workflow runs on a push to it,
+  from the workflow files). Then a merge cannot be checked
   afterwards: stop merging after this one, and say so in the report.
 
 ## 6. Report
