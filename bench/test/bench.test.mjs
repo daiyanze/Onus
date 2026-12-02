@@ -624,7 +624,10 @@ test("run.mjs: the committed diff leaves out .env and scrubs a token in a change
   const j = JSON.parse(readFileSync(file, "utf8"));
   const diff = readFileSync(join(dirname(file), j.evidence.diff.file), "utf8");
   assert.ok(!diff.includes(token), "no token in the diff");
-  assert.doesNotMatch(diff, /a\/\.env|b\/\.env/);
+  // The fake runtime leaves these untracked after its commit.
+  for (const f of [".env", ".envrc", "sub/.env.local", ".runs/log.tsv", "sub/.runs/log.tsv", "node_modules/x/index.js", "sub/node_modules/x/index.js"]) {
+    assert.ok(!diff.includes(`b/${f}`), `${f} is left out`);
+  }
   assert.match(diff, /b\/NOTES\.md[\s\S]*\[scrubbed:anthropic\]/);
   assert.match(diff, /b\/test\/server\.test\.ts/);
   assert.deepEqual([j.evidence.diff.scrubbed, j.evidence.diff.refused], [true, null]);

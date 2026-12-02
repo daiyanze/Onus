@@ -182,7 +182,7 @@ function sha256(data) {
 
 /** Untracked paths an agent may leave that never go into the committed diff. */
 function diffExclude() {
-  return [".env", ".env.*", "**/.env", "**/.env.*", ".runs", "**/.runs", "node_modules", "**/node_modules"].map((p) => `:(exclude,glob)${p}`);
+  return [".env*", "**/.env*", ".runs", "**/.runs/**", "node_modules", "**/node_modules/**"].map((p) => `:(exclude,glob)${p}`);
 }
 
 /**

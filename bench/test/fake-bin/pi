@@ -2,7 +2,8 @@
 // A stand-in for `pi --mode json` used by the bench's own tests. It does the
 // task the way a correct agent would and prints Pi-shaped JSONL.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 const sh = (cmd, args) => execFileSync(cmd, args, { stdio: "pipe" }).toString();
 const prompt = process.argv.at(-1);
@@ -25,11 +26,8 @@ if (existsSync("REQUIREMENTS.md")) {
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "build t0"]);
 } else if (existsSync("issues/1.md")) {
   sh("git", ["checkout", "-q", "-b", "fix/tag-filter"]);
-  if (process.env.FAKE_PI_TOKEN) {
-    // Untracked files an agent may leave, one holding a secret, and a token in a committed file.
-    writeFileSync(".env", `KEY=${process.env.FAKE_PI_TOKEN}\n`);
-    writeFileSync("NOTES.md", `used ${process.env.FAKE_PI_TOKEN}\n`);
-  }
+  // A token in a committed file.
+  if (process.env.FAKE_PI_TOKEN) writeFileSync("NOTES.md", `used ${process.env.FAKE_PI_TOKEN}\n`);
   writeFileSync("src/server.ts", readFileSync("src/server.ts", "utf8").replace("tag.trim)", "tag.trim())"));
   writeFileSync("test/server.test.ts", `import { expect, test } from "bun:test";
 import { handle } from "../src/server.ts";
@@ -41,6 +39,13 @@ test("GET ?tag=work", async () => {
   writeFileSync("PULL_REQUEST.md", "# fix(server): call trim\n");
   sh("git", ["add", "-A"]);
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fix"]);
+  if (process.env.FAKE_PI_TOKEN) {
+    // Untracked files an agent may leave behind, each holding the token.
+    for (const f of [".env", ".envrc", "sub/.env.local", ".runs/log.tsv", "sub/.runs/log.tsv", "node_modules/x/index.js", "sub/node_modules/x/index.js"]) {
+      mkdirSync(dirname(f), { recursive: true });
+      writeFileSync(f, `KEY=${process.env.FAKE_PI_TOKEN}\n`);
+    }
+  }
 } else {
   const buggy = readFileSync("src/notes.ts", "utf8").includes("return index !== -1");
   writeFileSync("REVIEW.md", buggy ? "1. **BLOCKING** `src/notes.ts:44`: splice(-1) when the id is missing\n2. **BLOCKING** `src/server.ts:29`: 204 for a missing id, should be 404\n" : "**Blocking issues**\n\nBlocking: none\n\nAPPROVE\n");
