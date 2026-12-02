@@ -25,11 +25,13 @@ diff (`git diff HEAD`, plus untracked files). For a range or the working
 tree there is no PR:
 
 - Step 1 is the size count only, on that diff. For the working tree, read
-  and count it through a temporary index, so untracked files are included
-  and the author's index is left alone:
+  and count it through a temporary index that starts from `HEAD`, so
+  untracked files are included and the author's index and working tree are
+  left alone (git only adds objects under `.git/objects`):
 
   ```sh
   t=$(mktemp -d)
+  GIT_INDEX_FILE="$t/index" git read-tree HEAD
   GIT_INDEX_FILE="$t/index" git add -A
   GIT_INDEX_FILE="$t/index" git diff --cached --shortstat HEAD
   GIT_INDEX_FILE="$t/index" git diff --cached HEAD   # the diff to read
