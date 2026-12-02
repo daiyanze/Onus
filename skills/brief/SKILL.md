@@ -248,8 +248,10 @@ reasoning. For each criterion of each issue it writes one check under
 `acceptance/<id>/`, where `<id>` is the issue's id in the plan:
 
 - **One runnable file per criterion**, named `<n>-<short>.<ext>` in the
-  criterion's order: a shell script, or a test in the project's test runner.
-  Its first comment quotes the criterion. It exits 0 when the criterion is
+  criterion's order: a shell script, or a test in the project's test runner,
+  named so that the runner's default search does not find it
+  (`1-defaults.check.ts`, not `1-defaults.test.ts`). Its first comment
+  quotes the criterion. It exits 0 when the criterion is
   met and not 0 otherwise.
 - **On the real surface**: a command, a request to the running app, a
   stored value, what the screen shows through the project's verify skill.
@@ -267,8 +269,10 @@ reasoning. For each criterion of each issue it writes one check under
   criterion from the plan.
 
 Then fill each issue's `Checks:` line with the commands, and `<k> judged`
-for the rest. Keep `acceptance/` out of the project's check command: the
-checks fail until their issue lands. The folder is a protected path
+for the rest. Keep `acceptance/` out of the project's check command and its
+default test run: the checks fail until their issue lands. Run one check by
+its path. If the runner still collects them, exclude `acceptance/` in its
+config; when that config is a protected path, propose the change to the owner. The folder is a protected path
 (`AGENTS.md`): the agent that builds an issue never edits its checks. A wrong
 check is fixed in its own PR that changes nothing else.
 
