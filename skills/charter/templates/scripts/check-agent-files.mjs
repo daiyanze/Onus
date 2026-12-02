@@ -27,7 +27,9 @@
  *   is not a mapping, or repeats a plain top-level key; its name differs from
  *   its folder, is not lowercase words joined by "-", is over 64 characters,
  *   or is `run`, `review` or `code-review`, which Claude Code ships; its
- *   description is missing, empty, not text, or over 1024 characters.
+ *   description is missing, empty, not text, or over 1024 characters;
+ * - docs/development.md has no `onus-method-version` line, or an older one,
+ *   while .claude/skills/charter/templates/docs/development.md has one.
  *
  * It does not see:
  * - whether the lines of text after the import in CLAUDE.md are a note or a
@@ -43,7 +45,9 @@
  * - frontmatter that Bun's parser accepts and the `yaml` package refuses,
  *   when it runs on Bun without `yaml` (a repeated plain top-level key
  *   excepted). `yaml` is the parser Pi uses and is preferred when installed;
- *   on Node it is required (`npm i -D yaml`).
+ *   on Node it is required (`npm i -D yaml`);
+ * - an outdated docs/development.md when the charter skill is not in
+ *   .claude/skills (a plugin install), or when that copy has no version line.
  */
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -225,6 +229,34 @@ export function wiringProblems(root) {
   return problems;
 }
 
+const METHOD_VERSION = /^<!-- onus-method-version: (\d+) -->$/m;
+
+/** The method version line's number in a file, or undefined. */
+function methodVersion(file) {
+  if (!existsSync(file)) return undefined;
+  const found = METHOD_VERSION.exec(readFileSync(file, "utf8").replace(/\r\n/g, "\n"));
+  return found ? Number(found[1]) : undefined;
+}
+
+/**
+ * Is docs/development.md at `root` as new as the method the installed skills
+ * expect? The skills read it with no fallback to the charter's template, so
+ * an older copy leaves them pointing at sections it does not have.
+ */
+export function methodProblems(root) {
+  const copy = join(root, "docs", "development.md");
+  const template = join(root, ".claude", "skills", "charter", "templates", "docs", "development.md");
+  const expected = methodVersion(template);
+  if (expected === undefined || !existsSync(copy)) return [];
+  const have = methodVersion(copy);
+  if (have !== undefined && have >= expected) return [];
+  const what = have === undefined ? "has no onus-method-version line" : `has method version ${have}`;
+  return [
+    `docs/development.md ${what}, the charter skill's is ${expected}: ` +
+      "update it from the charter skill's templates/docs/development.md",
+  ];
+}
+
 const USAGE = "usage: check-agent-files.mjs [--root <dir>] | [--skills <dir>]";
 
 /** `--root <dir>` or `--skills <dir>`, one at most. Anything else is an error. */
@@ -248,7 +280,7 @@ export async function main(args) {
     const root = resolve(chosen.root);
     if (!isFolder(root)) throw new Error(`not a folder: ${chosen.root}`);
     const skills = join(root, ".claude", "skills");
-    problems = wiringProblems(root);
+    problems = wiringProblems(root).concat(methodProblems(root));
     if (isFolder(skills)) {
       // wiringProblems already named broken links, with the folder they are in.
       const named = problems.some((p) => p.endsWith(": broken link"));

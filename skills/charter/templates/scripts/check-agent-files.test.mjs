@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadYaml, options, skillProblems, wiringProblems } from "./check-agent-files.mjs";
+import { loadYaml, methodProblems, options, skillProblems, wiringProblems } from "./check-agent-files.mjs";
 
 const parse = await loadYaml();
 const ok = "description: Does a thing.";
@@ -234,6 +234,43 @@ test("as a program: 0 and a line when sound, 1 and the problems when not", () =>
 
   const only = run(script, ["--skills", join(noText, ".claude", "skills")]);
   assert.equal(only.status, 1);
+});
+
+test("the method: docs/development.md is not older than the charter skill's", () => {
+  const root = mkdtempSync(join(tmpdir(), "method-"));
+  const templateDir = join(root, ".claude", "skills", "charter", "templates", "docs");
+  mkdirSync(templateDir, { recursive: true });
+  mkdirSync(join(root, "docs"));
+  const line = (n) => `# How changes are made\n<!-- onus-method-version: ${n} -->\n`;
+  const copy = (text) => writeFileSync(join(root, "docs", "development.md"), text);
+
+  // No version line in the template: nothing to compare against.
+  writeFileSync(join(templateDir, "development.md"), "# How changes are made\n");
+  copy("# How changes are made\n");
+  assert.deepEqual(methodProblems(root), []);
+
+  writeFileSync(join(templateDir, "development.md"), line(2));
+  copy(line(1));
+  assert.match(methodProblems(root).join(), /has method version 1, the charter skill's is 2/);
+  copy("# How changes are made\n");
+  assert.match(methodProblems(root).join(), /has no onus-method-version line/);
+  copy(line(2).replace(/\n/g, "\r\n"));
+  assert.deepEqual(methodProblems(root), []);
+  copy(line(3));
+  assert.deepEqual(methodProblems(root), []);
+
+  // As a program, the older copy fails a project that is otherwise sound.
+  const good = sound();
+  skill(join(good, ".claude", "skills"), "charter", `---\nname: charter\n${ok}\n---\n`);
+  const template = join(good, ".claude", "skills", "charter", "templates", "docs");
+  mkdirSync(template, { recursive: true });
+  writeFileSync(join(template, "development.md"), line(2));
+  mkdirSync(join(good, "docs"), { recursive: true });
+  writeFileSync(join(good, "docs", "development.md"), line(1));
+  const result = run(script, ["--root", good]);
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /docs\/development\.md has method version 1/);
+  assert.equal(result.stderr.trim().split("\n").length, 1, result.stderr);
 });
 
 test("as a program: reached through a link it still checks", { skip: process.platform === "win32" }, () => {
