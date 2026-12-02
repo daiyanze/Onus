@@ -1,6 +1,6 @@
 // The review bench's parts: the case list, a workspace per review, the arms'
 // skills, and the blind grading sheets. See bench/review/README.md.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,11 +50,15 @@ function extract(src, rev, dir) {
 /** Agent files a project may track; every arm's workspace drops them so only the arm's skill differs. */
 export const AGENT_FILES = /(^|\/)(\.claude|\.agents)(\/|$)|(^|\/)(AGENTS|CLAUDE)\.md$/;
 
-function stripAgentFiles(dir) {
-  for (const p of readdirSync(dir, { recursive: true })) {
-    const rel = String(p);
-    if (rel === ".git" || rel.startsWith(".git/")) continue;
-    if (AGENT_FILES.test(rel) && existsSync(join(dir, rel))) rmSync(join(dir, rel), { recursive: true, force: true });
+/**
+ * Removes the agent files `rev` tracks from its extracted tree in `dir`.
+ * The paths come from git, never from walking the disk, so a tracked link
+ * (`up -> ..`, an absolute path) is not followed; rmSync removes a link
+ * itself, not its target, so a linked agent file leaves nothing behind.
+ */
+function stripAgentFiles(src, rev, dir) {
+  for (const rel of must("git", ["-C", src, "ls-tree", "-r", "-t", "--name-only", "-z", rev]).split("\0")) {
+    if (rel && AGENT_FILES.test(rel)) rmSync(join(dir, rel), { recursive: true, force: true });
   }
 }
 
@@ -68,13 +72,13 @@ export function workspace(c, src) {
   const dir = mkdtempSync(join(tmpdir(), "review-"));
   git(dir, ["init", "-q"]);
   extract(src, `${c.merge}^`, dir);
-  stripAgentFiles(dir);
+  stripAgentFiles(src, `${c.merge}^`, dir);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "--allow-empty", "-m", "base"]);
   git(dir, ["checkout", "-q", "-b", "pr"]);
   git(dir, ["rm", "-rq", "--ignore-unmatch", "."]);
   extract(src, c.merge, dir);
-  stripAgentFiles(dir);
+  stripAgentFiles(src, c.merge, dir);
   const message = must("git", ["-C", src, "log", "-1", "--format=%B", c.merge]).trim();
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "--allow-empty", "-m", message.split("\n")[0]]);

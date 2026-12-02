@@ -2,7 +2,7 @@
 // fix), the blind sheet, and one run with the fake runtime on two fixture cases.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -92,6 +92,39 @@ test("the workspace holds the PR's base and head and no file of the fix", () => 
     assert.equal(sh(dir, "git", ["status", "--porcelain"]), "", "PULL_REQUEST.md is ignored");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("the agent-file strip follows no link: nothing outside the workspace is touched", () => {
+  const f = fixture();
+  const outside = join(f.root, "outside");
+  mkdirSync(join(outside, ".claude"), { recursive: true });
+  for (const p of ["AGENTS.md", "CLAUDE.md", ".claude/x"]) writeFileSync(join(outside, p), "keep\n");
+  // A PR that adds an escaping directory link, a linked agent file and a `.agents/` skill.
+  mkdirSync(join(f.repo, ".agents/skills/house"), { recursive: true });
+  writeFileSync(join(f.repo, ".agents/skills/house/SKILL.md"), "# house\n");
+  symlinkSync("..", join(f.repo, "up"));
+  symlinkSync(outside, join(f.repo, "abs"));
+  symlinkSync("AGENTS.md", join(f.repo, "CLAUDE.md"));
+  rmSync(join(f.repo, ".claude"), { recursive: true });
+  symlinkSync(".agents", join(f.repo, ".claude"));
+  writeFileSync(join(f.repo, "calc.js"), "export const add = (a, b) => a + b + 0;\n");
+  const merge = commit(f.repo, "links (#4)");
+  // The stock tar recreates links as they are; prefer it over any wrapper on PATH.
+  const path = process.env.PATH;
+  if (existsSync("/usr/bin/tar")) process.env.PATH = `/usr/bin:${path}`;
+  let dir;
+  try {
+    dir = workspace({ id: "fx-links", repo: f.repo, merge }, f.repo);
+    for (const p of ["AGENTS.md", "CLAUDE.md", ".claude/x"]) assert.equal(readFileSync(join(outside, p), "utf8"), "keep\n", `outside/${p} untouched`);
+    assert.ok(existsSync(join(f.root, "project/AGENTS.md")), "the source checkout keeps its AGENTS.md");
+    assert.deepEqual(sh(dir, "git", ["ls-files"]).split("\n").sort(), ["README.md", "abs", "calc.js", "test/div.test.js", "up"]);
+    for (const p of ["CLAUDE.md", ".claude", ".agents", "AGENTS.md"]) assert.throws(() => lstatSync(join(dir, p)), `${p} is gone, link and all`);
+    assert.equal(installArm("cross-examine", dir, { repo: join(REVIEW, "../..") }), "cross-examine");
+  } finally {
+    process.env.PATH = path;
+    if (dir) rmSync(dir, { recursive: true, force: true });
     rmSync(f.root, { recursive: true, force: true });
   }
 });
