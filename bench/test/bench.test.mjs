@@ -609,7 +609,8 @@ test("run.mjs: a schema 2 result keeps its evidence, and its replay command give
   writeFileSync(join(results2, "old.json"), JSON.stringify({ ...j, schema: 1, evidence: undefined, tokensByCategory: undefined, transcript: undefined }));
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]);
   assert.equal(rep.code, 0, rep.stderr);
-  assert.match(readFileSync(join(results2, "R.md"), "utf8"), /\| cp1 \| 2 \| 2\/2 \|/);
+  // Both files are read and both pass; the row's layout is report.mjs's own (#102 changes it).
+  assert.match(readFileSync(join(results2, "R.md"), "utf8"), /\| cp1 \| (?:2 \| )?2\/2[ |]/);
   writeFileSync(join(results2, "new.json"), JSON.stringify({ ...j, schema: 3 }));
   assert.notEqual(run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]).code, 0);
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
