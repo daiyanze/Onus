@@ -107,7 +107,12 @@ this section otherwise.>
    and wait for CI before calling the work done. If the change is something
    a user can see or do, also drive it on the real app with the project's
    verify skill and cite what it recorded. A unit test shows a branch works;
-   it does not show the app does the thing.
+   it does not show the app does the thing. If the issue has checks (the
+   commands on its `Checks:` line, under `acceptance/<id>/`), run every one
+   at the head and report each command and its exit code. The work is done
+   only when all of them exit 0; a `judged` criterion is answered by the
+   reviewer. Never edit a check to make it pass: a wrong check is fixed in
+   its own PR that changes nothing else.
 5. **PR.** Title: `type(scope): subject`. The description has these
    headings, empty ones dropped: `## Why` (the goal, first), `## What
    changed`, `## Scope` (what the change reaches, from step 1, with the

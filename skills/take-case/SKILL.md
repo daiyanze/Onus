@@ -78,7 +78,8 @@ then start. The owner can redirect you at any point.
 ## 3. Do it
 
 Follow `docs/development.md` from step 1 (Explore) to step 7 (Learn): branch
-from the base branch, implement, run the check command, push, open a PR with
+from the base branch, implement, run the check command and the issue's
+checks under `acceptance/` (step 4 there; never edit them), push, open a PR with
 `Closes #n`, wait for CI, then start a separate agent with no context from
 this session and have it follow the `cross-examine` skill on the PR.
 
@@ -126,7 +127,10 @@ review). Take the first that applies:
 3. `completed`: the PR is open (or the answer is in the issue), CI did not
    fail, and no required acceptance check is open: every acceptance
    criterion of the issue is shown to pass at the PR's head, by its check
-   where the issue has one, else by the evidence in the PR.
+   where the issue has one, else by the evidence in the PR. Where the issue
+   has checks under `acceptance/<id>/`, that means every command on its
+   `Checks:` line exits 0 at the head, unedited by the PR (`judged.md` is
+   the reviewer's); one that fails, or that the PR changes, is open.
 4. `partial`: anything else, for example a criterion the PR lists as
    blocked or not verified.
 

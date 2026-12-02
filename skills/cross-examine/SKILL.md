@@ -135,7 +135,23 @@ context. Each pass returns candidate issues with file, line and reason.
   test that asserts only that a mock was called, never a result or a state;
   expected data, a snapshot or a fixture changed without the PR saying why;
   a bug fix whose failing test did not land first (`docs/development.md`,
-  "Bug fix", step 4); and the counts from step 3.
+  "Bug fix", step 4); and the counts from step 3. Where `AGENTS.md` lists
+  `acceptance/` as a protected path (one folder per issue, the checks
+  `brief` wrote before the work), this pass also sorts the PR by its file
+  list against the base branch:
+  - It adds new `acceptance/<id>/` folders with the plan entries that define
+    those ids (and the decision record), and changes no file under
+    `acceptance/` that the base has: `brief`'s plan PR. Review each check
+    against its criterion in the plan: it quotes it, and it fails without
+    the behaviour.
+  - It changes a file under `acceptance/` that the base has, and anything
+    else: a weakened test, whatever the edit does.
+  - It changes only files under `acceptance/` that the base has: a fix of a
+    wrong check. Review it as a first round against the criterion as the
+    issue states it, or as the plan on the base branch states it, never
+    against the quote in this PR: a changed quote is itself the change to
+    review. Ask whether the check fails without the behaviour and passes
+    only with it.
 
 ### General questions
 
@@ -206,7 +222,10 @@ needed".
   3. **Cannot be undone:** a change to stored data or a migration with no
      way back, which the PR does not name as such.
   4. **Test weakening:** a weakened test (step 4), or a behaviour the PR
-     claims that no test or run shows.
+     claims that no test or run shows. An existing check under
+     `acceptance/` changed together with anything else (step 4) is always
+     blocking: one line per changed check file, and the change you expect is
+     to revert the check edit; a wrong check is fixed in its own PR.
   5. **Scope:** an acceptance criterion is not met; the change alters what
      users or callers get in a way the issue did not ask for, or does
      what the issue's "Not in this issue" section rules out; or the PR
