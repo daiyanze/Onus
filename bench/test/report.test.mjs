@@ -99,21 +99,30 @@ test("report.mjs: a theme where `none` has no correct delivery is left out of th
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("report.mjs: with no usage reported there is no ratio and no verdict", () => {
-  const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
-  cpSync(FIXTURES, dir, { recursive: true });
-  const base = join(dir, "claude/claude-opus-5-5");
-  for (const arm of ["none", "onus-0.4.0+abc1234"]) {
-    for (const t of [1, 2, 3]) {
-      const f = join(base, arm, "t0", `t${t}.json`);
-      const { usage, ...r } = JSON.parse(readFileSync(f, "utf8"));
-      writeFileSync(f, JSON.stringify(r));
+test("report.mjs: a trial without usage leaves its theme out of the ratio; tokens are unknown, never 0", () => {
+  const line = (arms) => {
+    const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
+    cpSync(FIXTURES, dir, { recursive: true });
+    const base = join(dir, "claude/claude-opus-5-5");
+    for (const arm of arms) {
+      for (const t of [1, 2, 3]) {
+        const f = join(base, arm, "t0", `t${t}.json`);
+        const { usage, ...r } = JSON.parse(readFileSync(f, "utf8"));
+        if (!(arms.length === 1 && t === 1 && arm === "none")) writeFileSync(f, JSON.stringify(r));
+      }
     }
+    const out = report(dir);
+    rmSync(dir, { recursive: true, force: true });
+    return [out.match(/token ratio to `none` .*$/m)[0], out];
+  };
+  for (const arms of [["onus-0.4.0+abc1234"], ["none"], ["none", "onus-0.4.0+abc1234"]]) {
+    const [l] = line(arms);
+    assert.match(l, /^token ratio to `none` \(t0\): no ratio; a trial reports no usage \(t0\)$/, arms.join(","));
+    assert.doesNotMatch(l, /target met|floor met|over floor/);
   }
-  const line = report(dir).match(/token ratio to `none` .*$/m)[0];
-  rmSync(dir, { recursive: true, force: true });
-  assert.match(line, /tokens per correct delivery -, .*; no ratio$/);
-  assert.doesNotMatch(line, /target met|floor met|over floor/);
+  // Method arm without usage: its cost cell says unknown, not 0. `none` with one trial reporting usage: partial.
+  assert.match(line(["onus-0.4.0+abc1234"])[1], /\| onus-0\.4\.0\+abc1234 \| t0 \| .* \| tokens unknown: no trial reports usage \|/);
+  assert.match(line(["none"])[1], /\| none \| t0 \| .* weighted tokens, \$[\d.]+; partial: 2 of 3 trials report no usage \|/);
 });
 
 test("weights: with no model, Claude and Codex fall back to their provider; Pi is marked unweighted", () => {

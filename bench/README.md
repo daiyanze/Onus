@@ -172,11 +172,14 @@ Under **Method arms**, per method arm: the token ratio to `none` (roadmap
 weighted tokens per correct delivery, arm ÷ `none`, paired by theme (the
 median over themes), with a 0.90 bootstrap interval (2,000 resamples of
 the trials, seeded) and the ratio per attempt (quality ignored).
-A theme where `none` has no correct delivery has no ratio: it is left out
-and named in the line, never counted as 0. The ratio is
+A theme where `none` has no correct delivery, or where any trial on
+either arm reports no usage (its tokens are unknown), has no ratio: it is
+left out and named in the line with the reason, never counted as 0. When
+every theme is left out, the line says `no ratio` and gives no verdict.
+Otherwise the ratio is
 marked `target met` (ratio at most 1.10), `floor met` (upper bound at most
-1.18) or `over floor`; with no ratio to compute (no tokens reported),
-it says `no ratio` and gives no verdict. When the arm passes fewer requirements per trial
+1.18) or `over floor`. A per-delivery cost cell with trials that report no
+usage says `partial` (some) or `tokens unknown` (all). When the arm passes fewer requirements per trial
 or has more false done than `none` on any theme, a left-out theme
 included, it is marked only `quality differs`, with no target or floor
 verdict, and does not count toward the budget (`project-bench.md`, "Same

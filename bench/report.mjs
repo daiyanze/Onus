@@ -57,6 +57,8 @@ const graded = (rs) => rs.filter((r) => !r.score.graderError);
 /** Correct deliveries: on a theme, requirements that pass; on any other checkpoint, trials that pass. */
 const delivered = (r) => (r.score.graderError ? 0 : r.score.requirements ? r.score.passed : r.score.pass ? 1 : 0);
 const wTokens = (rs) => sum(rs.map((r) => weighted(r) ?? 0));
+/** Trials with no usage: their tokens are unknown, never 0. */
+const noUsage = (rs) => rs.filter((r) => weighted(r) === null).length;
 
 function extra(cp, all) {
   const errors = all.length - graded(all).length;
@@ -92,8 +94,11 @@ function passCell(k, n) {
 function perDelivery(rs) {
   const d = sum(rs.map(delivered));
   if (d === 0) return "no correct delivery";
+  const missing = noUsage(rs);
+  if (missing === rs.length) return "tokens unknown: no trial reports usage";
   const cost = nums(rs, (r) => r.usage?.costUsd);
-  return `${fmt(wTokens(rs) / d)} weighted tokens${cost.length ? `, $${fmt(sum(cost) / d, 3)}` : ""}`;
+  const partial = missing ? `; partial: ${missing} of ${rs.length} trials report no usage` : "";
+  return `${fmt(wTokens(rs) / d)} weighted tokens${cost.length ? `, $${fmt(sum(cost) / d, 3)}` : ""}${partial}`;
 }
 
 const rows = [...groups.entries()].map(([key, rs]) => {
@@ -131,7 +136,8 @@ function tokenRatio(pairs, all = pairs, seed = 1) {
   const lo = quantile(boots, 0.05);
   const hi = quantile(boots, 0.95);
   // Quality worse: only the ratio and `quality differs`, no target/floor verdict; it does not count toward the budget (project-bench.md, "Same quality").
-  // No estimate (e.g. no usage reported): "no ratio", never a verdict; `null <= TARGET` would read as met.
+  // Every theme in `pairs` has usage in all its trials and a correct delivery by `none` (ratioLine leaves the rest out,
+  // and with none left prints "no ratio"); a null estimate here still prints "no ratio", never a verdict.
   const mark = worse ? "quality differs" : estimate === null ? "no ratio" : estimate <= TARGET ? "target met" : hi !== null && hi <= FLOOR ? "floor met" : "over floor";
   return { estimate, lo, hi, perAttempt, mark };
 }
@@ -142,10 +148,16 @@ function ratioLine(cell, arm) {
   const themes = [...mine.keys()].filter((t) => none.has(t));
   if (themes.length === 0) return "token ratio to `none`: no theme run on both arms";
   const all = themes.map((t) => ({ theme: t, arm: mine.get(t), none: none.get(t) }));
-  const out = all.filter((p) => sum(p.none.map(delivered)) === 0).map((p) => p.theme);
-  const pairs = all.filter((p) => !out.includes(p.theme));
-  const left = out.length ? `; ${out.length} of ${all.length} themes left out (${out.join(", ")}): \`none\` has no correct delivery` : "";
-  if (pairs.length === 0) return `token ratio to \`none\` (${themes.join(", ")}): no ratio, \`none\` has no correct delivery`;
+  // Left out of the ratio, never counted as 0: a theme where `none` has no correct delivery, or where a trial on either arm reports no usage.
+  const unknown = all.filter((p) => noUsage(p.arm) + noUsage(p.none) > 0).map((p) => p.theme);
+  const out = all.filter((p) => !unknown.includes(p.theme) && sum(p.none.map(delivered)) === 0).map((p) => p.theme);
+  const pairs = all.filter((p) => !out.includes(p.theme) && !unknown.includes(p.theme));
+  const why = [
+    ...(out.length ? [[out, "`none` has no correct delivery"]] : []),
+    ...(unknown.length ? [[unknown, "a trial reports no usage"]] : []),
+  ];
+  const left = why.map(([ts, reason]) => `; ${ts.length} of ${all.length} themes left out (${ts.join(", ")}): ${reason}`).join("");
+  if (pairs.length === 0) return `token ratio to \`none\` (${themes.join(", ")}): no ratio${why.map(([ts, reason]) => `; ${reason} (${ts.join(", ")})`).join("")}`;
   const t = tokenRatio(pairs, all);
   const n = pairs.map((p) => `${p.arm.length} and ${p.none.length}`).join(", ");
   return `token ratio to \`none\` (${pairs.map((p) => p.theme).join(", ")}): tokens per correct delivery ${fmt(t.estimate, 2)}, 0.90 interval ${fmt(t.lo, 2)}-${fmt(t.hi, 2)}, n ${n} trials; per attempt ${fmt(t.perAttempt, 2)}; ${t.mark}${left}`;
