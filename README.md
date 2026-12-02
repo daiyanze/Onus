@@ -158,7 +158,7 @@ paths, strike any proposed invariant you do not want. Then merge.
 /take-case #42                    that issue
 /docket finish milestone 2        issue after issue, until the exit condition holds
 /cross-examine 57                 an independent review of pull request 57
-/cross-examine main..HEAD        the same for a commit range, to a file (no Onus needed)
+/cross-examine main..HEAD         the same for a commit range, to a file (no Onus needed)
 /brief per-source rate limits     design it, then split it into issues
 ```
 
