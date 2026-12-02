@@ -152,7 +152,11 @@ model; do not compare runtimes with each other.
 
 `bench/results/<runtime>/<model>/<arm>/<checkpoint>/<start time>-t<n>.json`,
 with the trial's workspace diff (`.diff`) and the grader's raw output
-(`.grader.txt`) beside it.
+(`.grader.txt`) beside it. The diff takes in untracked files but leaves out
+ignored files, `.env*`, `.runs/` and `node_modules/`, and it is scrubbed
+like a raw log before it is written (`scrub.mjs`); if a token is still
+found, the file holds only a refusal line and `evidence.diff.refused`
+names the patterns.
 
 ```json
 {

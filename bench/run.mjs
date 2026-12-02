@@ -13,6 +13,7 @@ import { run, runAsync } from "./lib/proc.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
+import { findTokens, scrub } from "./scrub.mjs";
 import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
@@ -135,7 +136,7 @@ async function trial(arm, checkpoint, t) {
 
   const out = join(o.results, `${rel}.json`);
   mkdirSync(join(out, ".."), { recursive: true });
-  writeFileSync(join(o.results, `${rel}.diff`), diff);
+  writeFileSync(join(o.results, `${rel}.diff`), diff.text);
   writeFileSync(join(o.results, `${rel}.grader.txt`), `${JSON.stringify(score, null, 2)}\n`);
   const logHashes = Object.fromEntries(["stdout.jsonl", "stderr.txt", ...transcripts.map((f) => basename(f))]
     .map((f) => [f, sha256(readFileSync(join(o.logs, rel, f)))]));
@@ -162,7 +163,7 @@ async function trial(arm, checkpoint, t) {
     transcript: audit ? { output: audit.output, toolCallsBeforeFirstEdit: audit.toolCallsBeforeFirstEdit, tokensAfterFirstFailedFix: audit.tokensAfterFirstFailedFix, cacheAfterWait: audit.cacheAfterWait } : null,
     score,
     evidence: {
-      diff: { file: `${basename(rel)}.diff`, sha256: sha256(diff) },
+      diff: { file: `${basename(rel)}.diff`, sha256: sha256(diff.text), scrubbed: diff.scrubbed, refused: diff.refused },
       graderOutput: `${basename(rel)}.grader.txt`,
       replay: replay(arm, checkpoint),
       rawLogs: { asset: `bench-logs-${hash}.zip`, path: rel, sha256: logHashes },
@@ -179,13 +180,26 @@ function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
 }
 
-/** The workspace against `base`, untracked files included, without touching its index. */
+/** Untracked paths an agent may leave that never go into the committed diff. */
+function diffExclude() {
+  return [".env", ".env.*", "**/.env", "**/.env.*", ".runs", "**/.runs", "node_modules", "**/node_modules"].map((p) => `:(exclude,glob)${p}`);
+}
+
+/**
+ * The workspace against `base`, untracked files included (minus
+ * `diffExclude()` and ignored files), without touching its index. The diff
+ * is committed with the result, so it is scrubbed like a raw log
+ * (`scrub.mjs`); if a token is still found after scrubbing, no diff is kept.
+ */
 function workspaceDiff(dir, base) {
   const env = { ...process.env, GIT_INDEX_FILE: join(dir, ".git", "bench-diff-index") };
-  run("git", ["add", "-A"], { cwd: dir, env });
-  const d = run("git", ["diff", "--cached", "--binary", base], { cwd: dir, env }).stdout;
+  run("git", ["add", "-A", "--", ".", ...diffExclude()], { cwd: dir, env });
+  const raw = run("git", ["diff", "--cached", "--binary", base, "--", ".", ...diffExclude()], { cwd: dir, env }).stdout;
   rmSync(env.GIT_INDEX_FILE, { force: true });
-  return d;
+  const text = scrub(raw);
+  const refused = findTokens(text);
+  if (refused.length) return { text: `refused: a token is still in this diff after scrubbing (${refused.join(", ")})\n`, scrubbed: true, refused };
+  return { text, scrubbed: text !== raw, refused: null };
 }
 
 /**

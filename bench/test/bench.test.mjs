@@ -609,3 +609,24 @@ test("run.mjs: a schema 2 result keeps its evidence, and its replay command give
   assert.notEqual(run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]).code, 0);
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
+
+test("run.mjs: the committed diff leaves out .env and scrubs a token in a changed file", () => {
+  const results = mkdtempSync(join(tmpdir(), "bench-diff-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-diff-logs-"));
+  // Built at run time so no token-shaped string is committed.
+  const token = ["sk", "ant", "api03", "FIXTURE".repeat(4)].join("-");
+  const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}`, FAKE_PI_TOKEN: token };
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "cp1", "--results", results, "--logs", logs], { env });
+  assert.equal(r.code, 0, r.stderr + r.stdout);
+  const file = run("find", [results, "-name", "*.json"]).stdout.trim();
+  const j = JSON.parse(readFileSync(file, "utf8"));
+  const diff = readFileSync(join(dirname(file), j.evidence.diff.file), "utf8");
+  assert.ok(!diff.includes(token), "no token in the diff");
+  assert.doesNotMatch(diff, /a\/\.env|b\/\.env/);
+  assert.match(diff, /b\/NOTES\.md[\s\S]*\[scrubbed:anthropic\]/);
+  assert.match(diff, /b\/test\/server\.test\.ts/);
+  assert.deepEqual([j.evidence.diff.scrubbed, j.evidence.diff.refused], [true, null]);
+  assert.equal(run("node", [join(BENCH, "scrub.mjs"), join(dirname(file), j.evidence.diff.file)]).code, 0);
+  rmSync(results, { recursive: true, force: true });
+  rmSync(logs, { recursive: true, force: true });
+});

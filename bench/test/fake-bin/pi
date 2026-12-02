@@ -25,6 +25,11 @@ if (existsSync("REQUIREMENTS.md")) {
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "build t0"]);
 } else if (existsSync("issues/1.md")) {
   sh("git", ["checkout", "-q", "-b", "fix/tag-filter"]);
+  if (process.env.FAKE_PI_TOKEN) {
+    // Untracked files an agent may leave, one holding a secret, and a token in a committed file.
+    writeFileSync(".env", `KEY=${process.env.FAKE_PI_TOKEN}\n`);
+    writeFileSync("NOTES.md", `used ${process.env.FAKE_PI_TOKEN}\n`);
+  }
   writeFileSync("src/server.ts", readFileSync("src/server.ts", "utf8").replace("tag.trim)", "tag.trim())"));
   writeFileSync("test/server.test.ts", `import { expect, test } from "bun:test";
 import { handle } from "../src/server.ts";
