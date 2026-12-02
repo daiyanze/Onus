@@ -1,12 +1,12 @@
 // Run with `node --test` (needs the `yaml` package) or `bun test`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadYaml, methodProblems, options, skillProblems, wiringProblems } from "./check-agent-files.mjs";
+import { loadYaml, methodProblems, methodVersion, options, skillProblems, wiringProblems } from "./check-agent-files.mjs";
 
 const parse = await loadYaml();
 const ok = "description: Does a thing.";
@@ -261,10 +261,6 @@ test("the method: docs/development.md is not older than the charter skill's", ()
   copy(line(2).replace("-->", "--> \t"));
   assert.deepEqual(methodProblems(root), []);
 
-  // The shipped template keeps its line, or the check compares nothing.
-  const shipped = readFileSync(fileURLToPath(new URL("../docs/development.md", import.meta.url)), "utf8");
-  assert.match(shipped, /^<!-- onus-method-version: \d+ -->$/m);
-
   // As a program, the older copy fails a project that is otherwise sound.
   const good = sound();
   skill(join(good, ".claude", "skills"), "charter", `---\nname: charter\n${ok}\n---\n`);
@@ -277,6 +273,15 @@ test("the method: docs/development.md is not older than the charter skill's", ()
   assert.equal(result.status, 1, result.stdout);
   assert.match(result.stderr, /docs\/development\.md has method version 1/);
   assert.equal(result.stderr.trim().split("\n").length, 1, result.stderr);
+});
+
+// Only where this test sits in the charter skill's own templates/scripts/:
+// a project's copy in scripts/ has no template beside it.
+const here = dirname(fileURLToPath(import.meta.url));
+const shipped = join(here, "..", "docs", "development.md");
+const inCharter = basename(dirname(here)) === "templates" && existsSync(shipped);
+test("the charter's template keeps its method version line", { skip: !inCharter }, () => {
+  assert.equal(typeof methodVersion(shipped), "number");
 });
 
 test("as a program: reached through a link it still checks", { skip: process.platform === "win32" }, () => {

@@ -232,7 +232,7 @@ export function wiringProblems(root) {
 const METHOD_VERSION = /^<!-- onus-method-version: (\d+) -->[ \t]*$/m;
 
 /** The method version line's number in a file, or undefined. */
-function methodVersion(file) {
+export function methodVersion(file) {
   if (!existsSync(file)) return undefined;
   const found = METHOD_VERSION.exec(readFileSync(file, "utf8").replace(/\r\n/g, "\n"));
   return found ? Number(found[1]) : undefined;
@@ -240,8 +240,7 @@ function methodVersion(file) {
 
 /**
  * Is docs/development.md at `root` as new as the method the installed skills
- * expect? The skills read it with no fallback to the charter's template, so
- * an older copy leaves them pointing at sections it does not have.
+ * expect? An older copy can lack sections the skills point to.
  */
 export function methodProblems(root) {
   const copy = join(root, "docs", "development.md");
