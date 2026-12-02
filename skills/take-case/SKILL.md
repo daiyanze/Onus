@@ -80,7 +80,18 @@ then start. The owner can redirect you at any point.
 Follow `docs/development.md` from step 1 (Explore) to step 7 (Learn): branch
 from the base branch, implement, run the check command, push, open a PR with
 `Closes #n`, wait for CI, then start a separate agent with no context from
-this session and have it follow the `cross-examine` skill on the PR. An
+this session and have it follow the `cross-examine` skill on the PR.
+
+Wait for CI with one blocking call, never a loop of checks:
+`timeout 240 gh pr checks <n> --watch --fail-fast`. The 4-minute timeout
+stays under the prompt cache's lifetime. If it is reached, report
+`CI pending` with the PR link and end the session; the next session (the
+review, or the next pickup) reads CI in its first call.
+
+Start no review agent when the owner runs reviews in another session (they
+said so here, or `AGENTS.md` says so), and never a second review of a head
+that already has one: a PR comment starting `_Review by an independent`
+that names the head SHA. An
 Investigation or a Spike (`docs/development.md`, "Kinds of work") has no PR:
 it ends with its answer in the issue and the issue closed. Never
 merge; the owner does. The one exception is a `docket` run that the owner
@@ -101,8 +112,7 @@ decided it.
 ## 4. Report
 
 Shape: Change, or Blocked for a parked issue, or Answer for an Investigation
-or a Spike, from `docs/development.md` ("Output") (an older copy without it:
-the `charter` skill's own `templates/docs/development.md`). It holds: the PR
+or a Spike, from `docs/development.md` ("Output"). It holds: the PR
 link, what was not verified locally, the review verdict, and what needs the
 owner. For an Investigation or a Spike: the link to the answer in the issue,
 and whether the issue is closed.
@@ -110,9 +120,7 @@ and whether the issue is closed.
 ### Method notes
 
 Check the signals in `docs/development.md` ("Method notes") against this
-run, and list each note with its signal, step and evidence, or `none`. A
-project chartered before that section existed does not have it: read it from
-the `charter` skill's own `templates/docs/development.md`.
+run, and list each note with its signal, step and evidence, or `none`.
 
 For a note worth sending to Onus, offer the `petition` skill. You may run
 it yourself: it only writes a local draft. Name the draft here.

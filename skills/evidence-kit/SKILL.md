@@ -82,16 +82,12 @@ checked instead.
 
 Open a PR with the skill, the harness, the CI step and a line in `AGENTS.md`
 ("How to work here") naming the skill. Follow `docs/development.md` for the
-PR and the independent review, and report with its Change shape ("Output")
-(an older copy without it: the `charter` skill's own
-`templates/docs/development.md`).
+PR and the independent review, and report with its Change shape ("Output").
 
 ### Method notes
 
 Check the signals in `docs/development.md` ("Method notes") against this
-run, and list each note with its signal, step and evidence, or `none`. A
-project chartered before that section existed does not have it: read it from
-the `charter` skill's own `templates/docs/development.md`.
+run, and list each note with its signal, step and evidence, or `none`.
 
 For a note worth sending to Onus, offer the `petition` skill. You may run
 it yourself: it only writes a local draft. Name the draft here.

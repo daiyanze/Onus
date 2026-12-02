@@ -66,7 +66,8 @@ the comment.
 Check out the head in a separate worktree and run the install and check
 commands. Record the result, with the test counts the runner prints
 (passed, failed, skipped, and todo or its equivalent). Take the same counts
-at the base commit, from a run there or from CI's run of the base commit.
+at the base commit, from CI's run of the base commit when it exists
+(`gh run list --commit <base SHA>`), else from a run there.
 Fewer tests run, more skipped, or none collected at the head is a candidate
 for the test-evidence pass unless the PR explains it: a green run of fewer
 tests is not the same green. If a check cannot run where you are, say
@@ -261,17 +262,17 @@ Link code with permalinks on the full head SHA
 (`https://github.com/<owner>/<repo>/blob/<sha>/<path>#L10-L14`). Do not
 restate the diff.
 
-Post it from a file, then read it back:
+Post it from a file and read it back in the same call: the API answers
+with the comment as stored, so print its ID and body.
 
 ```sh
-gh pr comment <n> --body-file review.md
-# or: gh api repos/<owner>/<repo>/issues/<n>/comments -F body=@review.md
+gh api repos/<owner>/<repo>/issues/<n>/comments -F body=@review.md --jq '.id, .body'
 ```
 
-With `gh api`, `-F` reads the file; `-f` would post the file's name as the
-comment. Fetch the comment you posted and compare the whole body with your
-file, not only the header line: your file must come back unchanged at the
-start of the body (a footer the posting tool appends is expected). A posting
+`-F` reads the file; `-f` would post the file's name as the comment. Compare
+the whole printed body with your file, not only the header line; do not
+fetch the comment again. Your file must come back unchanged at the start of
+the body (a footer the posting tool appends is expected). A posting
 path has been seen to drop a `!` that came right before `[`. If it came back
 altered, reword the affected text and edit that comment; do not post a
 second one. A review that was not posted did not happen.
@@ -326,9 +327,7 @@ A re-review is a smaller run of the same steps:
 ### Method notes
 
 They go in the comment's `**Method notes:**` line (step 7), after checking
-the signals in `docs/development.md` ("Method notes"); a project chartered
-before that section existed does not have it: read it from the `charter`
-skill's own `templates/docs/development.md`. Your answer to the agent that
+the signals in `docs/development.md` ("Method notes"). Your answer to the agent that
 started you still ends with the verdict and the comment ID (step 7).
 
 For a note worth sending to Onus, offer the `petition` skill to the agent

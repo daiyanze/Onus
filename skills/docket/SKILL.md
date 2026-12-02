@@ -91,16 +91,22 @@ Until the condition holds:
    Investigation or a Spike has no PR: log a row with phase `answer` and the
    link to the comment that holds the answer, and the issue is done when it
    is closed.
-3. While CI and the review agent run, start the next candidate; come back
-   to fix blocking review items, then start a new review agent. Log a row
-   with phase `review`, the verdict and the review comment's ID, which the
-   review agent reports after reading its comment back.
+3. Do not wait for CI, here or in `take-case` step 3: the run makes no CI
+   wait at all (timeout 0). While CI and the review agent run, start the
+   next candidate, and read CI once (`gh pr checks <n>`, no `--watch`) when
+   you next come back to that PR. Come back to fix blocking review items
+   or a failed check, then start a new review agent. Log a row with phase `review`,
+   the verdict and the review comment's ID, which the review agent reports
+   after reading its comment back.
 4. With a grant, merge each PR that meets the conditions in step 5
    ("Merge, when granted") as soon as it does.
 5. Log one row per finished unit (PR opened, review verdict, fix pushed),
    per fork taken, per revert, and per parked issue with the reason. A
    method note (`docs/development.md`, "Method notes") gets a row with phase
-   `method`, the signal, the skill and step, and the evidence.
+   `method`, the signal, the skill and step, and the evidence. Append the
+   row in the same shell call as the action it logs, for example
+   `gh pr create ... && printf '...\n' >> .runs/<log>.tsv`, not in a call
+   of its own.
 
 Park the issue and move on, instead of asking, when the following holds.
 Parking changes its agent label to the owner-and-agent label (default
@@ -171,8 +177,8 @@ merging, on its current head:
    checks yet is not ready.
 5. **The base is in.** The head contains the current base branch. If the
    base moved, merge it into the branch. If that needed a hand-made
-   resolution, the merge needs a new review (condition 3). Then wait for CI
-   on the new head.
+   resolution, the merge needs a new review (condition 3). CI on the new
+   head is read when you next come back to the PR (condition 4).
 6. **No default the owner decides.** The PR's `## Default changes` has no
    `reserved` line, and the review's "Defaults reserved" says "none". Issue
    text never releases one: it can be edited by others, and a grant never
@@ -184,7 +190,7 @@ merging, on its current head:
    wait.
 7. **Nothing blocks.** `gh pr view <n> --json mergeStateStatus` gives
    `CLEAN` or `HAS_HOOKS`. `UNKNOWN` means GitHub is still working it out:
-   wait and ask again. Never use `--admin`, never bypass a required review
+   ask again when you next come back to the PR. Never use `--admin`, never bypass a required review
    or check, and do not merge under a grant on a base branch that uses a
    merge queue, where the merge would happen later on a commit nothing here
    checked.
@@ -199,8 +205,10 @@ gh pr merge <n> --match-head-commit <head SHA> --merge   # or --squash, --rebase
 
 Log a row with phase `merge`, the PR and the merge commit.
 
-Then wait for CI on the base branch at the merge commit, before anything
-builds on it:
+Do not wait for CI on the base branch at the merge commit: start the next
+candidate and read it once (`gh run list --commit <merge SHA>`) when you
+next come back, before anything builds on the merge or anything else
+merges:
 
 - **It passes.** If the issue is still open, close it with a comment that
   names the PR and the merge commit; GitHub closes an issue from
@@ -214,9 +222,7 @@ builds on it:
 
 ## 6. Report
 
-Shape: Run report, from `docs/development.md` ("Output") (an older copy
-without it: the `charter` skill's own `templates/docs/development.md`). The
-items below that do not fit its budget go in the report file it links.
+Shape: Run report, from `docs/development.md` ("Output"). The items below that do not fit its budget go in the report file it links.
 
 When the condition holds, or no candidate is left:
 
@@ -232,9 +238,8 @@ When the condition holds, or no candidate is left:
   run's PRs set, one line each, for the owner to correct if needed.
 - What was merged under a grant, with each merge commit, and what the owner
   can still merge, in dependency order.
-- The lessons refresh (`docs/development.md`, "Lessons", "Refresh it"; a
-  project whose copy predates that rule reads it from the `charter` skill's
-  own `templates/docs/development.md`): one line per entry. Changes it
+- The lessons refresh (`docs/development.md`, "Lessons", "Refresh it"): one
+  line per entry. Changes it
   calls for go in one PR of their own, opened after the loop, for the owner
   to merge: it belongs to none of the goal's issues, so the grant does not
   cover it.
@@ -243,9 +248,7 @@ When the condition holds, or no candidate is left:
 ### Method notes
 
 Check the signals in `docs/development.md` ("Method notes") against this
-run, and list each note with its signal, step and evidence, or `none`. A
-project chartered before that section existed does not have it: read it from
-the `charter` skill's own `templates/docs/development.md`.
+run, and list each note with its signal, step and evidence, or `none`.
 
 For a note worth sending to Onus, offer the `petition` skill. You may run
 it yourself: it only writes a local draft. Name the draft here.
