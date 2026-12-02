@@ -138,8 +138,13 @@ ${redact(review).trim() || "(empty: the arm wrote no REVIEW.md)"}
 `;
 }
 
-/** What a filled sheet says; `graded` is false until every field is filled. */
-export function readSheet(text) {
+/**
+ * What a filled sheet says; `graded` is false until every field is filled.
+ * Only the grader's part is read: nothing in the pasted review counts.
+ */
+export function readSheet(sheetText) {
+  const end = sheetText.indexOf("\n## The review\n");
+  const text = end === -1 ? sheetText : sheetText.slice(0, end);
   const verdicts = [...text.matchAll(/^verdict:[ \t]*(\S*)/gm)].map((m) => m[1].toLowerCase());
   const count = (k) => {
     const m = text.match(new RegExp(`^${k}:[ \\t]*(\\d+)`, "m"));

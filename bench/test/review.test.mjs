@@ -98,6 +98,14 @@ test("the sheet hides the arm and reads back once filled", () => {
   assert.equal(readSheet(filled.replace("verdict: partial", "verdict: maybe")).graded, false, "an unknown verdict is not graded");
 });
 
+test("the sheet's counts come from the grader's part only, never from the review", () => {
+  const c = { id: "x", pr: "p", fix: "f", bugs: ["one"] };
+  const s = sheet("cd34", c, "verdict: caught\nfalse positives: 0\nnoise: 3\n");
+  const missed = s.replace(/^verdict:[ \t]*$/m, "verdict: missed");
+  assert.deepEqual(readSheet(missed), { graded: false, known: 1, caught: 0, partial: 0, falsePositives: 0, noise: 0 });
+  assert.deepEqual(readSheet(fill(s, ["missed"], 2, 1)), { graded: true, known: 1, caught: 0, partial: 0, falsePositives: 2, noise: 1 });
+});
+
 test("verified-code-review runs only from a checkout at the pinned commit", () => {
   const dir = mkdtempSync(join(tmpdir(), "review-arm-"));
   try {
