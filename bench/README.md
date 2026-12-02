@@ -176,7 +176,7 @@ names the patterns.
     "diff": { "file": "2026-12-01T10-00-00-000Z-t1.diff", "sha256": "..." },
     "graderOutput": "2026-12-01T10-00-00-000Z-t1.grader.txt",
     "replay": { "sha": "<repository commit>", "command": ["node", "bench/run.mjs", "--runtime", "claude", "--arms", "onus@8d89c12", "--checkpoints", "cp1", "--trials", "1", "--timeout-min", "30"] },
-    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "..." } }
+    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
   }
 }
 ```

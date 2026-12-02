@@ -591,7 +591,9 @@ test("run.mjs: a schema 2 result keeps its evidence, and its replay command give
   assert.equal(j.evidence.diff.sha256, sha(diff));
   assert.deepEqual(JSON.parse(readFileSync(join(dirname(file), j.evidence.graderOutput), "utf8")), j.score);
   assert.equal(j.evidence.rawLogs.asset, `bench-logs-${j.bench}.zip`);
-  assert.equal(j.evidence.rawLogs.sha256["stdout.jsonl"], sha(readFileSync(join(logs, j.evidence.rawLogs.path, "stdout.jsonl"))));
+  const logDir = join(logs, j.evidence.rawLogs.path);
+  assert.deepEqual(Object.keys(j.evidence.rawLogs.sha256).sort(), readdirSync(logDir).sort(), "every log file is hashed");
+  for (const f of readdirSync(logDir)) assert.equal(j.evidence.rawLogs.sha256[f], sha(readFileSync(join(logDir, f))), f);
   // Pi leaves no transcript the audit reads: the split is null, not a guess.
   assert.deepEqual([j.tokensByRole, j.tokensByCategory, j.transcript], [null, null, null]);
   const [cmd, ...args] = j.evidence.replay.command;

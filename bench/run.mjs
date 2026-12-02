@@ -138,7 +138,7 @@ async function trial(arm, checkpoint, t) {
   mkdirSync(join(out, ".."), { recursive: true });
   writeFileSync(join(o.results, `${rel}.diff`), diff.text);
   writeFileSync(join(o.results, `${rel}.grader.txt`), `${JSON.stringify(score, null, 2)}\n`);
-  const logHashes = Object.fromEntries(["stdout.jsonl", "stderr.txt", ...transcripts.map((f) => basename(f))]
+  const logHashes = Object.fromEntries(["stdout.jsonl", "stderr.txt", "prompt.md", ...transcripts.map((f) => basename(f))]
     .map((f) => [f, sha256(readFileSync(join(o.logs, rel, f)))]));
 
   const result = {
