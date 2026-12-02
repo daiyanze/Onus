@@ -24,16 +24,31 @@ A PR number, a commit range (`<base>..<head>`), or the working tree's
 diff (`git diff HEAD`, plus untracked files). For a range or the working
 tree there is no PR:
 
-- Step 1 is the size count only, on that diff (working tree: run
-  `git add -N .` first, so untracked files are counted).
+- Step 1 is the size count only, on that diff. For the working tree, read
+  and count it through a temporary index, so untracked files are included
+  and the author's index is left alone:
+
+  ```sh
+  t=$(mktemp -d)
+  GIT_INDEX_FILE="$t/index" git add -A
+  GIT_INDEX_FILE="$t/index" git diff --cached --shortstat HEAD
+  GIT_INDEX_FILE="$t/index" git diff --cached HEAD   # the diff to read
+  rm -rf "$t"
+  ```
+
 - Step 2.3 reads the commit messages, or what whoever started you said the
   change is for; its stated goal is `AC1`.
-- Step 3 runs at the head commit, or, for the working tree, in a copy of it
-  (a worktree of `git stash create`, or a temporary copy), never in place.
+- Step 3 runs at the head commit, or, for the working tree, in a plain copy
+  of it, never in place. From the top of the repository:
+  `c=$(mktemp -d); tar -cf - --exclude=./.git . | tar -xf - -C "$c"`, then
+  install and run the checks in `$c`. The copy has no git history: a check
+  that needs it goes under **Not checked**.
 - Step 7's header names the head SHA (working tree: `HEAD` SHA "plus
   uncommitted changes"); code is linked as `path:line`. The comment is
   written to a file outside the repository's tracked files, not posted, and
-  not read back; your answer ends with the verdict and that file's path.
+  not read back.
+- Wherever this skill says to end your answer with the comment ID, end it
+  with the verdict and the review file's path instead.
 
 ## 1. Gate
 
@@ -249,8 +264,9 @@ leaves out (question 6), or "none".
 the writer's reply): confirmed, or not.
 **Not checked:** what you could not run or reach, and why.
 **How this review ran:** where the rules and commands came from if the
-repository has no `AGENTS.md` or no `docs/development.md`; whether the passes were separate agents or
-shared one context; whether the diff was read before the description.
+repository has no `AGENTS.md` or no `docs/development.md`; whether the
+passes were separate agents or shared one context; whether the diff was
+read before the description.
 **Second model:** <model>, or "none available", or "not needed".
 **Method notes:** each place where following this skill or the method as
 written led to a problem in this review, with its signal and evidence
@@ -300,8 +316,9 @@ second one. For a PR, a review that was not posted did not happen; without
 a PR, one that was not written to its file did not.
 
 If another agent started you, end your answer to it with the verdict and
-the ID of the comment you read back (without a PR: the review file's path). A `docket` run counts only a review
-whose ID it logged from that answer.
+the ID of the comment you read back (without a PR: the review file's
+path). A `docket` run counts only a review whose ID it logged from that
+answer.
 
 ## 8. After the verdict
 
@@ -352,8 +369,7 @@ They go in the comment's `**Method notes:**` line (step 7), after checking
 the signals in `docs/development.md` ("Method notes"); a project chartered
 before that section existed does not have it: read it from the `charter`
 skill's own `templates/docs/development.md`. Your answer to the agent that
-started you still ends with the verdict and the comment ID, or the file's
-path (step 7).
+started you still ends with the verdict and the comment ID (step 7).
 
 For a note worth sending to Onus, offer the `petition` skill to the agent
 that started you; do not run it yourself.
