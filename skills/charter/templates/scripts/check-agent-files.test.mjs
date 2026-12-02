@@ -1,7 +1,7 @@
 // Run with `node --test` (needs the `yaml` package) or `bun test`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -258,6 +258,12 @@ test("the method: docs/development.md is not older than the charter skill's", ()
   assert.deepEqual(methodProblems(root), []);
   copy(line(3));
   assert.deepEqual(methodProblems(root), []);
+  copy(line(2).replace("-->", "--> \t"));
+  assert.deepEqual(methodProblems(root), []);
+
+  // The shipped template keeps its line, or the check compares nothing.
+  const shipped = readFileSync(fileURLToPath(new URL("../docs/development.md", import.meta.url)), "utf8");
+  assert.match(shipped, /^<!-- onus-method-version: \d+ -->$/m);
 
   // As a program, the older copy fails a project that is otherwise sound.
   const good = sound();

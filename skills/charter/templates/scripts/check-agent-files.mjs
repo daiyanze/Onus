@@ -229,7 +229,7 @@ export function wiringProblems(root) {
   return problems;
 }
 
-const METHOD_VERSION = /^<!-- onus-method-version: (\d+) -->$/m;
+const METHOD_VERSION = /^<!-- onus-method-version: (\d+) -->[ \t]*$/m;
 
 /** The method version line's number in a file, or undefined. */
 function methodVersion(file) {
