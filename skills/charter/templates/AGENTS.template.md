@@ -67,8 +67,12 @@ the check, and point to it from here.>
 
 ## Protected paths
 
-`<paths>`, `.claude`, `.agents`, `AGENTS.md`, `CLAUDE.md`. You may propose
-changes; the owner must approve them.
+`<paths>`, `acceptance/`, `.claude`, `.agents`, `AGENTS.md`, `CLAUDE.md`.
+You may propose changes; the owner must approve them.
+
+`acceptance/<issue>/` holds the checks `brief` wrote for an issue before
+the work. The agent that builds the issue never edits them; a wrong check is
+fixed in its own PR that changes nothing else.
 
 ## How to work here
 
