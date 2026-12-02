@@ -325,9 +325,11 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
   assert.equal(rep.code, 0, rep.stderr);
   const table = readFileSync(out, "utf8");
-  assert.match(table, /\| pi \| default \| none \| cp1 \| 1 \| 1\/1 \| test catches bug 1\/1; src lines 2\.0 \| 190 \(190-190\) \| \$0\.030 \|/);
-  assert.match(table, /\| cp2-buggy \| 1 \| 1\/1 \| recall 1\.00 \|/);
-  assert.match(table, /\| cp2-clean \| 1 \| 1\/1 \| false blocks 0\.00 \|/);
+  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0 \| 190 \(raw 190\) unweighted \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
+  assert.match(table, /\| cp2-buggy \| 1\/1 \(0\.21-1\.00\) \| recall 1\.00 \|/);
+  assert.match(table, /\| cp2-clean \| 1\/1 \(0\.21-1\.00\) \| false blocks 0\.00 \|/);
+  assert.match(table, /fixed context: about [\d,]+ tokens \([\d,]+ bytes ÷ 4\), counted once/);
+  assert.match(table, /token ratio to `none`: no theme run on both arms/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
 });
@@ -459,7 +461,7 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   }
   const out = join(results, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]).code, 0);
-  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1 \| 1\/1 \| requirements 3\/3; false done 0 \|/);
+  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1\/1 \(0\.21-1\.00\) \| requirements 3\/3; false done 0 \|/);
   // A grader that throws: the logs and a result with the error are kept, the workspace is removed.
   const broken = mkdtempSync(join(tmpdir(), "bench-hidden-"));
   mkdirSync(join(broken, "hidden/t0"), { recursive: true });
@@ -477,7 +479,7 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   assert.deepEqual(readdirSync(tmpdir()).filter((n) => n.startsWith("project-") && !before.has(n)), [], "workspace removed");
   const out2 = join(res2, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
-  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 1 \| 0\/1 \| grader errors 1 \|.*\| 1 \|$/m);
+  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 0\/1 \(0\.00-0\.79\) \| grader errors 1 \|.*\| no correct delivery \|.*\| 1 \|$/m);
   for (const d of [broken, res2, logs2]) rmSync(d, { recursive: true, force: true });
 
   const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", logs, "--results", results, "--logs", logs], { env });

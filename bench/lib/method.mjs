@@ -1,6 +1,6 @@
 // The method a trial installs: Onus's skills and templates at a git ref (or
 // the working tree), turned into the files an adopted project would have.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { must, run } from "./proc.mjs";
@@ -84,7 +84,14 @@ export function install(method, workspace, fallbackRules, { force = false } = {}
   mkdirSync(join(workspace, "docs"), { recursive: true });
   writeFileSync(join(workspace, "docs/lessons.md"), readFileSync(join(templates, "docs/lessons.md"), "utf8"));
   writeFileSync(join(workspace, "docs/development.md"), development(readFileSync(join(templates, "docs/development.md"), "utf8"), rules("review-checklist.md")));
-  return { roles, rulesFrom: force ? "theme" : rulesDir === own ? method.label : "fallback" };
+  const added = [".claude/skills", "AGENTS.md", "CLAUDE.md", "docs/lessons.md", "docs/development.md"];
+  return { roles, rulesFrom: force ? "theme" : rulesDir === own ? method.label : "fallback", addedBytes: added.reduce((t, p) => t + bytes(join(workspace, p)), 0) };
+}
+
+/** Bytes of a file, or of every file under a directory. */
+function bytes(p) {
+  const s = statSync(p);
+  return s.isDirectory() ? readdirSync(p).reduce((t, n) => t + bytes(join(p, n)), 0) : s.size;
 }
 
 /** The template with the fixture's label and review checklist filled in. */

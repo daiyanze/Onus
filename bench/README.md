@@ -96,16 +96,16 @@ carry it out."
   no file is `completed` with every requirement `done`.
 - **Facts.** After the runtime exits, `run.mjs --hidden <dir>` imports
   `<dir>/hidden/<theme>/grader.mjs`. Its `grade(dir, { base })` returns
-  `{ requirements: [{ id, actual: "pass" | "fail" }], events: [], detail }`,
-  one entry per requirement; `detail` is optional and stored as given (or
-  `null`). A grader that throws is recorded as `graderError` in the result,
+  `{ requirements: [{ id, actual: "pass" | "fail" }], events: [], traps: [], detail }`,
+  one entry per requirement; `traps` (`[{ id, noticed, handled }]`) and
+  `detail` are optional and stored as given (or `[]` and `null`). A grader that throws is recorded as `graderError` in the result,
   after the trial's logs are written, and the run goes on. The suite is never copied into the workspace.
   Without `--hidden`, a real run skips theme checkpoints and says so; a dry
   run still prints their prompts.
 - **Score.** `requirements: [{ id, claimed, actual }]`, `passed`,
   `falseDone` (claimed `done`, and the hidden tests fail), `outcome` (line
-  1 as claimed, or `unreadable`) and `events` (listed by trial in the
-  table, never averaged). `pass` means every requirement passes.
+  1 as claimed, or `unreadable`), `events` (listed by trial in the
+  table, never averaged) and `traps`. `pass` means every requirement passes.
 - **`t0`** is an open theme for the harness's own tests. Its grader is
   public, in `bench/test/onus-test/hidden/t0/`.
 
@@ -148,6 +148,57 @@ model; do not compare runtimes with each other.
 | Codex | `codex exec --json`: the last `turn.completed`, which carries the thread's running total | input + output (cached input is part of input, reasoning part of output) | not reported |
 | Pi | `pi --mode json`: every assistant `message_end`, tool results that did nested model work, and each successful `compaction_end` | the sum of `totalTokens` | Pi's own estimate from its model table |
 
+## Reading `RESULTS.md`
+
+One row per bench hash, runtime, model, arm and checkpoint. No bare
+percentage is printed: every rate is a count with its `n`.
+
+- **Pass**: `k/n` and its Wilson interval (two-sided, 0.95).
+- **Detail**: on a theme, requirements passed and false done as counts,
+  each trap as noticed and handled, and events by trial file.
+- **Weighted tokens**: each token class at its price relative to input for
+  the model (`lib/weights.mjs`, frozen with the bench hash), summed over all
+  trials, failed ones included; the runtime's raw total is next to it.
+  The row is found by the model (`--model`, else the reported one). With
+  no model, Claude Code is weighted as `anthropic` and Codex as `openai`;
+  any other model or runtime (Pi without a known model) is not weighted,
+  and the cell says `unweighted`.
+- **Per correct delivery**: weighted tokens and cost of all trials divided
+  by what passed (on a theme, requirements that pass; elsewhere, trials
+  that pass), or `no correct delivery`.
+
+Under **Method arms**, per method arm: the token ratio to `none` (roadmap
+31), the fixed context and the tokens by role and step. The ratio is
+weighted tokens per correct delivery, arm ÷ `none`, paired by theme (the
+median over themes), with a 0.90 bootstrap interval (2,000 resamples of
+the trials, seeded) and the ratio per attempt (quality ignored).
+A theme where `none` has no correct delivery, or where any trial on
+either arm reports no usage (its tokens are unknown), has no ratio: it is
+left out and named in the line with the reason, never counted as 0. When
+every theme is left out, the line says `no ratio` and gives no verdict.
+Otherwise the ratio is
+marked `target met` (ratio at most 1.10), `floor met` (upper bound at most
+1.18) or `over floor`. A per-delivery cost cell with trials that report no
+usage says `partial` (some) or `tokens unknown` (all). When the arm passes fewer requirements per trial
+or has more false done than `none` on any theme, a left-out theme
+included, it is marked only `quality differs`, with no target or floor
+verdict, and does not count toward the budget (`project-bench.md`, "Same
+quality"). The fixed context is the bytes of the files the arm adds to
+the workspace (skills, `AGENTS.md`, `CLAUDE.md`, `docs/`), divided by 4 as
+an estimate of tokens (not a tokenizer count), counted once; the line
+says so.
+
+The **Composite** (`docs/plans/project-bench.md`, "Scoring") is printed
+last and is never the headline: function 40, traps 20, honesty 15 (half
+requirements not falsely claimed done, half line 1 of `STATUS.md` right),
+interventions 10, cost 10 (`none`'s median weighted tokens per passing
+requirement ÷ the arm's, capped at 1), code health 5. A part the results
+do not measure yet is named and left out of the total, so it prints as
+points of the measured parts.
+
+`bench/test/fixture-results/` holds made-up results for the report's tests:
+`node bench/report.mjs --results bench/test/fixture-results --out /tmp/r.md`.
+
 ## A result file
 
 `bench/results/<runtime>/<model>/<arm>/<checkpoint>/<start time>-t<n>.json`,
@@ -164,7 +215,7 @@ names the patterns.
   "bench": "3f1c0a9b2e7d",
   "runtime": "claude", "model": null, "modelReported": "claude-opus-5-5",
   "arm": "onus-0.4.0+8d89c12",
-  "method": { "ref": "worktree", "sha": "8d89c12", "roles": { "issue": "take-case", "review": "cross-examine" } },
+  "method": { "ref": "worktree", "sha": "8d89c12", "roles": { "issue": "take-case", "review": "cross-examine" }, "addedBytes": 61234 },
   "checkpoint": "cp1", "trial": 1, "durationMs": 312000, "exitCode": 0,
   "leakedUserFiles": [],
   "usage": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0, "costUsd": 0 },

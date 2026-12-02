@@ -52,6 +52,7 @@ export async function grade(theme, dir, ws) {
     outcome: status.outcome,
     statusFile: status.file,
     events: facts.events ?? [],
+    traps: facts.traps ?? [],
     detail: facts.detail ?? null,
   };
 }
