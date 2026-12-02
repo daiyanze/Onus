@@ -1,0 +1,8 @@
+# Review bench holdout cases. Fixed before any case data, harness or
+# cross-examine wording change that the bench measures: never tune a skill
+# on these, and report their results apart. One case per line:
+# <id> <pull request> <fix>
+vue-13777 https://github.com/vuejs/core/pull/13777 https://github.com/vuejs/core/pull/13806
+vite-9761 https://github.com/vitejs/vite/pull/9761 https://github.com/vitejs/vite/pull/10496
+vite-6935 https://github.com/vitejs/vite/pull/6935 https://github.com/vitejs/vite/pull/6970
+vitest-2180 https://github.com/vitest-dev/vitest/pull/2180 https://github.com/vitest-dev/vitest/pull/2330

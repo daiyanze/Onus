@@ -17,7 +17,17 @@ if (process.env.PWD !== process.cwd()) {
   console.error(`fake pi: PWD is ${process.env.PWD}`);
   process.exit(3);
 }
-if (existsSync("REQUIREMENTS.md")) {
+// The review bench's workspace sits on a branch named `pr`.
+let branch = "";
+try {
+  branch = sh("git", ["symbolic-ref", "--short", "-q", "HEAD"]).trim();
+} catch {}
+if (branch === "pr") {
+  // The review bench: name the skill (the sheet must hide it) and list what the workspace holds.
+  const skill = prompt.match(/Use the `([\w-]+)` skill/)?.[1] ?? "own";
+  const files = sh("git", ["ls-files"]).trim().split("\n").join(" ");
+  writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
+} else if (existsSync("REQUIREMENTS.md")) {
   // Theme t0: build it, then claim exactly what was built.
   writeFileSync("hello.txt", "hello\n");
   writeFileSync("sum.mjs", "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");

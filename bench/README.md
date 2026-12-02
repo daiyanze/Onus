@@ -8,6 +8,9 @@ it, on Claude Code, Codex and Pi. It keeps one result file per trial in
 Run it before each major version and keep the results: the table is how a
 version shows it did not make things worse.
 
+Reviews of real pull requests with known bugs have their own bench:
+[`review/`](review/README.md).
+
 ## What it measures
 
 Each checkpoint tests one claim the method makes. A trial passes or fails on
