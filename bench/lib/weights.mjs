@@ -10,7 +10,13 @@ export const WEIGHTS = [
   { name: "unweighted", match: /(?:)/, input: 1, output: 1, cacheRead: 1, cacheWrite: 1 },
 ];
 
-export const weightsFor = (model) => WEIGHTS.find((w) => w.match.test(model ?? ""));
+// With no model named or reported (Codex and Pi report none; a run without
+// --model names none), the runtime's own provider: claude -> anthropic,
+// codex -> openai. Pi can run any provider: unweighted, and the report says so.
+const BY_RUNTIME = { claude: "anthropic", codex: "openai" };
+
+export const weightsFor = (model, runtime) =>
+  model ? WEIGHTS.find((w) => w.match.test(model)) : WEIGHTS.find((w) => w.name === (BY_RUNTIME[runtime] ?? "unweighted"));
 
 /**
  * Price-weighted tokens of one result, or null without usage. Codex counts
@@ -19,7 +25,7 @@ export const weightsFor = (model) => WEIGHTS.find((w) => w.match.test(model ?? "
 export function weighted(r) {
   const u = r.usage;
   if (!u) return null;
-  const w = weightsFor(r.model ?? r.modelReported);
+  const w = weightsFor(r.model ?? r.modelReported, r.runtime);
   const cacheRead = u.cacheRead ?? 0;
   const input = r.runtime === "codex" ? Math.max(0, (u.input ?? 0) - cacheRead) : (u.input ?? 0);
   return input * w.input + (u.output ?? 0) * w.output + cacheRead * w.cacheRead + (u.cacheWrite ?? 0) * w.cacheWrite;

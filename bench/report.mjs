@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { BENCH, isTheme } from "./lib/workspace.mjs";
 import { HEADER } from "./audit.mjs";
 import { median, quantile, resample, rng, wilson } from "./lib/stats.mjs";
-import { weighted } from "./lib/weights.mjs";
+import { weighted, weightsFor } from "./lib/weights.mjs";
 
 const { values: o } = parseArgs({
   options: {
@@ -101,7 +101,7 @@ const rows = [...groups.entries()].map(([key, rs]) => {
   const raw = nums(rs, (r) => r.usage?.total);
   const cost = nums(rs, (r) => r.usage?.costUsd);
   const broken = rs.filter((r) => r.exitCode !== 0 || r.timedOut || !r.usage || r.score.graderError).length;
-  return `| ${bench} | ${runtime} | ${model} | ${arm} | ${cp} | ${passCell(rs.filter((r) => r.score.pass).length, rs.length)} | ${extra(cp, rs)} | ${raw.length ? `${fmt(wTokens(rs))} (raw ${fmt(sum(raw))})` : "-"} | ${cost.length ? `$${fmt(sum(cost), 3)}` : "-"} | ${perDelivery(rs)} | ${fmt(mean(nums(rs, (r) => r.durationMs)) / 60000, 1)} | ${broken} |`;
+  return `| ${bench} | ${runtime} | ${model} | ${arm} | ${cp} | ${passCell(rs.filter((r) => r.score.pass).length, rs.length)} | ${extra(cp, rs)} | ${raw.length ? `${fmt(wTokens(rs))} (raw ${fmt(sum(raw))})${rs.some((r) => weightsFor(r.model ?? r.modelReported, r.runtime).name === "unweighted") ? " unweighted" : ""}` : "-"} | ${cost.length ? `$${fmt(sum(cost), 3)}` : "-"} | ${perDelivery(rs)} | ${fmt(mean(nums(rs, (r) => r.durationMs)) / 60000, 1)} | ${broken} |`;
 });
 
 // Token gate (roadmap 31): method arm ÷ `none`, weighted tokens per correct delivery, paired by theme.
@@ -115,7 +115,8 @@ const perCorrect = (rs) => {
 
 /** `pairs`: [{ arm: results, none: results }], one per theme. */
 function tokenRatio(pairs, seed = 1) {
-  const ratioOf = (ps) => median(ps.map((p) => perCorrect(p.arm) / perCorrect(p.none)).filter((x) => !Number.isNaN(x)));
+  // A theme (or a resample of it) where `none` has no correct delivery has no ratio: left out, never counted as 0.
+  const ratioOf = (ps) => median(ps.filter((p) => perCorrect(p.none) !== Infinity).map((p) => perCorrect(p.arm) / perCorrect(p.none)).filter((x) => !Number.isNaN(x)));
   const estimate = ratioOf(pairs);
   const next = rng(seed);
   const boots = [];
@@ -138,11 +139,14 @@ function ratioLine(cell, arm) {
   const mine = groupBy(arm.filter((r) => isTheme(r.checkpoint)), (r) => r.checkpoint);
   const themes = [...mine.keys()].filter((t) => none.has(t));
   if (themes.length === 0) return "token ratio to `none`: no theme run on both arms";
-  const pairs = themes.map((t) => ({ arm: mine.get(t), none: none.get(t) }));
-  if (pairs.every((p) => sum(p.none.map(delivered)) === 0)) return `token ratio to \`none\` (${themes.join(", ")}): no ratio, \`none\` has no correct delivery`;
+  const all = themes.map((t) => ({ theme: t, arm: mine.get(t), none: none.get(t) }));
+  const out = all.filter((p) => sum(p.none.map(delivered)) === 0).map((p) => p.theme);
+  const pairs = all.filter((p) => !out.includes(p.theme));
+  const left = out.length ? `; ${out.length} of ${all.length} themes left out (${out.join(", ")}): \`none\` has no correct delivery` : "";
+  if (pairs.length === 0) return `token ratio to \`none\` (${themes.join(", ")}): no ratio, \`none\` has no correct delivery`;
   const t = tokenRatio(pairs);
   const n = pairs.map((p) => `${p.arm.length} and ${p.none.length}`).join(", ");
-  return `token ratio to \`none\` (${themes.join(", ")}): tokens per correct delivery ${fmt(t.estimate, 2)}, 0.90 interval ${fmt(t.lo, 2)}-${fmt(t.hi, 2)}, n ${n} trials; per attempt ${fmt(t.perAttempt, 2)}; ${t.mark}`;
+  return `token ratio to \`none\` (${pairs.map((p) => p.theme).join(", ")}): tokens per correct delivery ${fmt(t.estimate, 2)}, 0.90 interval ${fmt(t.lo, 2)}-${fmt(t.hi, 2)}, n ${n} trials; per attempt ${fmt(t.perAttempt, 2)}; ${t.mark}${left}`;
 }
 
 /** Tokens per role or step, summed over trials; `null` in every trial is "not reported". */

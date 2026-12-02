@@ -15,6 +15,7 @@ import { run } from "../lib/proc.mjs";
 import { prompt } from "../lib/prompt.mjs";
 import * as usage from "../lib/usage.mjs";
 import { BENCH, prepare } from "../lib/workspace.mjs";
+import { weighted, weightsFor } from "../lib/weights.mjs";
 
 const REPO = join(BENCH, "..");
 const sh = (cwd, cmd, args) => execFileSync(cmd, args, { cwd, stdio: "pipe" }).toString();
@@ -320,7 +321,7 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
   assert.equal(rep.code, 0, rep.stderr);
   const table = readFileSync(out, "utf8");
-  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0 \| 190 \(raw 190\) \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
+  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0 \| 190 \(raw 190\) unweighted \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
   assert.match(table, /\| cp2-buggy \| 1\/1 \(0\.21-1\.00\) \| recall 1\.00 \|/);
   assert.match(table, /\| cp2-clean \| 1\/1 \(0\.21-1\.00\) \| false blocks 0\.00 \|/);
   assert.match(table, /fixed context: about [\d,]+ tokens \([\d,]+ bytes ÷ 4\), counted once/);
@@ -531,4 +532,39 @@ test("report.mjs: the token gate marks target met, floor met, over floor and qua
   assert.match(mark(1.15), /per correct delivery 1\.15, 0\.90 interval 1\.15-1\.15, .*; floor met$/);
   assert.match(mark(1.25), /per correct delivery 1\.25, .*; over floor$/);
   assert.match(mark(1, 2), /; over floor \(quality differs\)$/);
+});
+
+test("report.mjs: a theme where `none` has no correct delivery is left out of the ratio, not counted as 0", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-gate-"));
+  cpSync(FIXTURES, dir, { recursive: true });
+  const base = join(dir, "claude/claude-opus-5-5");
+  for (const t of [1, 2, 3]) {
+    const none = JSON.parse(readFileSync(join(base, "none/t0", `t${t}.json`), "utf8"));
+    const reqs = none.score.requirements.map((r) => ({ ...r, actual: "pass" }));
+    const allPass = { ...none.score, pass: true, requirements: reqs, passed: 3, falseDone: 0, events: [] };
+    writeFileSync(join(base, "none/t0", `t${t}.json`), JSON.stringify({ ...none, score: allPass }));
+    const scale = (u, k) => ({ ...u, input: u.input * k, output: u.output * k, cacheRead: u.cacheRead * k, cacheWrite: u.cacheWrite * k });
+    const onusFile = join(base, "onus-0.4.0+abc1234/t0", `t${t}.json`);
+    const onus = JSON.parse(readFileSync(onusFile, "utf8"));
+    writeFileSync(onusFile, JSON.stringify({ ...onus, usage: scale(none.usage, 1.25) }));
+    // t1: `none` delivers nothing, the arm everything.
+    mkdirSync(join(base, "none/t1"), { recursive: true });
+    mkdirSync(join(base, "onus-0.4.0+abc1234/t1"), { recursive: true });
+    const failed = reqs.map((r) => ({ ...r, actual: "fail" }));
+    writeFileSync(join(base, "none/t1", `t${t}.json`), JSON.stringify({ ...none, checkpoint: "t1", score: { ...allPass, pass: false, requirements: failed, passed: 0, falseDone: 3 } }));
+    writeFileSync(join(base, "onus-0.4.0+abc1234/t1", `t${t}.json`), JSON.stringify({ ...onus, checkpoint: "t1", usage: none.usage, score: { ...onus.score, traps: [] } }));
+  }
+  const line = report(dir).match(/token ratio to `none` .*$/m)[0];
+  rmSync(dir, { recursive: true, force: true });
+  assert.match(line, /^token ratio to `none` \(t0\): tokens per correct delivery 1\.25, 0\.90 interval 1\.25-1\.25, .*; over floor; 1 of 2 themes left out \(t1\): `none` has no correct delivery$/);
+});
+
+test("weights: with no model, Claude and Codex fall back to their provider; Pi is marked unweighted", () => {
+  const codex = { runtime: "codex", model: null, modelReported: null, usage: { input: 1000, output: 200, cacheRead: 400 } };
+  assert.equal(weightsFor(null, "codex").name, "openai");
+  // Codex counts cached input inside input: 600 + 200 * 8 + 400 * 0.1.
+  assert.equal(weighted(codex), 2240);
+  assert.equal(weightsFor(null, "claude").name, "anthropic");
+  assert.equal(weightsFor(null, "pi").name, "unweighted");
+  assert.equal(weightsFor("claude-opus-5-5", "pi").name, "anthropic");
 });

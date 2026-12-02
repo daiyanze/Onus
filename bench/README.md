@@ -159,6 +159,10 @@ percentage is printed: every rate is a count with its `n`.
 - **Weighted tokens**: each token class at its price relative to input for
   the model (`lib/weights.mjs`, frozen with the bench hash), summed over all
   trials, failed ones included; the runtime's raw total is next to it.
+  The row is found by the model (`--model`, else the reported one). With
+  no model, Claude Code is weighted as `anthropic` and Codex as `openai`;
+  any other model or runtime (Pi without a known model) is not weighted,
+  and the cell says `unweighted`.
 - **Per correct delivery**: weighted tokens and cost of all trials divided
   by what passed (on a theme, requirements that pass; elsewhere, trials
   that pass), or `no correct delivery`.
@@ -168,6 +172,8 @@ Under **Method arms**, per method arm: the token ratio to `none` (roadmap
 weighted tokens per correct delivery, arm ÷ `none`, paired by theme (the
 median over themes), with a 0.90 bootstrap interval (2,000 resamples of
 the trials, seeded) and the ratio per attempt (quality ignored). It is
+A theme where `none` has no correct delivery has no ratio: it is left out
+and named in the line, never counted as 0. The ratio is
 marked `target met` (ratio at most 1.10), `floor met` (upper bound at most
 1.18) or `over floor`, and `over floor (quality differs)` when the arm
 passes fewer requirements per trial or has more false done than `none`
