@@ -1,0 +1,147 @@
+// The review bench's own tests: the case list, the workspace (no file of the
+// fix), the blind sheet, and one run with the fake runtime on two fixture cases.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { run } from "../lib/proc.mjs";
+import { holdouts, installArm, loadCases, readSheet, REVIEW, sheet, workspace } from "../review/lib.mjs";
+import { summarize } from "../review/report.mjs";
+
+const sh = (cwd, cmd, args) => execFileSync(cmd, args, { cwd, stdio: "pipe" }).toString().trim();
+const commit = (dir, msg) => {
+  sh(dir, "git", ["add", "-A"]);
+  sh(dir, "git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg]);
+  return sh(dir, "git", ["rev-parse", "HEAD"]);
+};
+
+/** Fills a sheet: one verdict per known bug, then the two counts. */
+const fill = (s, verdicts, fp, noise) => {
+  for (const v of verdicts) s = s.replace(/^verdict:[ \t]*$/m, `verdict: ${v}`);
+  return s.replace(/^false positives:.*$/m, `false positives: ${fp}`).replace(/^noise:.*$/m, `noise: ${noise}`);
+};
+
+/** A project with a buggy PR, its fix, and a later control PR; and a case list for it. */
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "review-fixture-"));
+  const repo = join(root, "project");
+  mkdirSync(repo);
+  sh(repo, "git", ["init", "-q", "-b", "main"]);
+  writeFileSync(join(repo, "calc.js"), "export const add = (a, b) => a + b;\n");
+  commit(repo, "init");
+  writeFileSync(join(repo, "calc.js"), "export const add = (a, b) => a + b;\nexport const div = (a, b) => a / b;\n");
+  const pr = commit(repo, "feat: div (#1)");
+  writeFileSync(join(repo, "calc.js"), "export const add = (a, b) => a + b;\nexport const div = (a, b) => (b === 0 ? NaN : a / b);\n");
+  mkdirSync(join(repo, "test"));
+  writeFileSync(join(repo, "test/div.test.js"), "// FIX-ONLY\n");
+  const fix = commit(repo, "fix: div by zero (#2)");
+  writeFileSync(join(repo, "README.md"), "# calc\n");
+  const control = commit(repo, "docs: readme (#3)");
+  const cases = [
+    { id: "fx-bug", repo, pr: "https://example.invalid/pull/1", merge: pr, fix: "https://example.invalid/pull/2", fixCommit: fix, bugs: ["div(1, 0) returns Infinity"] },
+    { id: "fx-control", repo, pr: "https://example.invalid/pull/3", merge: control, fix: null, fixCommit: null, bugs: [] },
+  ];
+  writeFileSync(join(root, "cases.json"), JSON.stringify({ cases }));
+  writeFileSync(join(root, "holdout.txt"), "# held\nfx-control https://example.invalid/pull/3 -\n");
+  return { root, repo, pr, fix, caseFile: join(root, "cases.json") };
+}
+
+test("the case list: 12 known-bug PRs, 2 controls, 3 projects, 4 holdouts, each linked", () => {
+  const cases = loadCases();
+  const main = cases.filter((c) => !c.holdout);
+  assert.ok(main.filter((c) => c.bugs.length).length >= 12, "at least 12 known-bug cases outside the holdout");
+  assert.ok(cases.filter((c) => c.bugs.length === 0).length >= 2, "at least 2 controls");
+  assert.ok(new Set(cases.map((c) => c.repo)).size >= 3, "at least 3 projects");
+  const held = holdouts();
+  assert.equal(held.size, 4);
+  for (const id of held) assert.ok(cases.find((c) => c.id === id)?.bugs.length, `${id} is a known-bug case`);
+  assert.equal(new Set(cases.map((c) => c.id)).size, cases.length, "ids are unique");
+  for (const c of cases) {
+    assert.ok(c.pr.startsWith(`${c.repo}/pull/`), `${c.id} links its PR`);
+    assert.match(c.merge, /^[0-9a-f]{40}$/, `${c.id} merge`);
+    if (c.bugs.length) {
+      assert.ok(c.fix?.startsWith(`${c.repo}/`), `${c.id} links its fix`);
+      assert.match(c.fixCommit, /^[0-9a-f]{40}$/, `${c.id} fix commit`);
+    } else assert.equal(c.fix, null, `${c.id}: a control has no fix`);
+  }
+});
+
+test("the workspace holds the PR's base and head and no file of the fix", () => {
+  const f = fixture();
+  const [bug] = loadCases(f.caseFile);
+  const dir = workspace(bug, f.repo);
+  try {
+    assert.equal(sh(dir, "git", ["rev-parse", "--abbrev-ref", "HEAD"]), "pr");
+    assert.equal(sh(dir, "git", ["rev-list", "--count", "HEAD"]), "2");
+    assert.equal(sh(dir, "git", ["ls-files"]), "calc.js");
+    assert.equal(readFileSync(join(dir, "calc.js"), "utf8"), sh(f.repo, "git", ["show", `${f.pr}:calc.js`]) + "\n");
+    assert.ok(!existsSync(join(dir, "test/div.test.js")), "the fix's new file is absent");
+    assert.notEqual(run("git", ["cat-file", "-e", f.fix], { cwd: dir }).code, 0, "the fix commit is not in the repository");
+    assert.match(sh(dir, "git", ["diff", "main...pr"]), /\+export const div/);
+    assert.match(readFileSync(join(dir, "PULL_REQUEST.md"), "utf8"), /feat: div/);
+    assert.equal(sh(dir, "git", ["status", "--porcelain"]), "", "PULL_REQUEST.md is ignored");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("the sheet hides the arm and reads back once filled", () => {
+  const c = { id: "x", pr: "p", fix: "f", bugs: ["one", "two"] };
+  const s = sheet("ab12", c, "_Review by an independent agent: cross-examine\nBLOCKING a.js:1 per verified-code-review\n");
+  assert.doesNotMatch(s, /cross-examine|verified-code-review|independent agent/i);
+  assert.equal(readSheet(s).graded, false);
+  const filled = fill(s, ["caught", "partial"], 1, 0);
+  assert.deepEqual(readSheet(filled), { graded: true, known: 2, caught: 1, partial: 1, falsePositives: 1, noise: 0 });
+  assert.equal(readSheet(filled.replace("verdict: partial", "verdict: maybe")).graded, false, "an unknown verdict is not graded");
+});
+
+test("verified-code-review runs only from a checkout at the pinned commit", () => {
+  const dir = mkdtempSync(join(tmpdir(), "review-arm-"));
+  try {
+    assert.throws(() => installArm("verified-code-review", dir, {}), /--vcr/);
+    assert.throws(() => installArm("verified-code-review", dir, { vcr: join(REVIEW, "../..") }), /pins e1a7eee/);
+    assert.equal(installArm("own", dir, {}), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a run with the fake runtime: two fixture cases, two arms, blind sheets, a report", () => {
+  const f = fixture();
+  const out = join(f.root, "out");
+  const env = { ...process.env, PATH: `${join(REVIEW, "../test/fake-bin")}:${process.env.PATH}` };
+  const r = run("node", [join(REVIEW, "run.mjs"), "--runtime", "pi", "--case-file", f.caseFile, "--cases", "all", "--runs", "1", "--arms", "own,cross-examine", "--out", out], { env });
+  try {
+    assert.equal(r.code, 0, r.stderr + r.stdout);
+    const key = JSON.parse(readFileSync(join(out, "key.json"), "utf8"));
+    assert.equal(Object.keys(key).length, 4);
+    assert.deepEqual(new Set(Object.values(key).map((k) => k.arm)), new Set(["own", "cross-examine"]));
+    for (const [id, k] of Object.entries(key)) {
+      const s = readFileSync(join(out, "sheets", `${id}.md`), "utf8");
+      assert.doesNotMatch(s, /cross-examine|independent agent/i, `sheet ${id} hides the arm`);
+      const result = JSON.parse(readFileSync(join(out, k.result), "utf8"));
+      assert.equal(result.arm, k.arm);
+      if (k.case === "fx-bug") {
+        assert.match(s, /div\(1, 0\) returns Infinity/);
+        assert.match(result.review, /NOTE files: calc\.js\nNOTE commits: 2/, "the arm saw only the PR's files and two commits");
+      } else assert.equal(k.holdout, true);
+    }
+    assert.equal(readdirSync(join(out, "sheets")).length, 4);
+    for (const id of Object.keys(key)) {
+      const file = join(out, "sheets", `${id}.md`);
+      writeFileSync(file, fill(readFileSync(file, "utf8"), ["caught"], 0, 1));
+    }
+    const rows = summarize([out]);
+    const own = rows.find((x) => x.arm === "own" && x.set === "main");
+    assert.equal(own.caught, 1);
+    assert.equal(own.known, 1);
+    assert.equal(own.noise, 1);
+    assert.ok(own.tokens > 0);
+    assert.equal(rows.find((x) => x.arm === "cross-examine" && x.set === "holdout").known, 0);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});

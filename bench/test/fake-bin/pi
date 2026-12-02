@@ -36,6 +36,11 @@ test("GET ?tag=work", async () => {
   writeFileSync("PULL_REQUEST.md", "# fix(server): call trim\n");
   sh("git", ["add", "-A"]);
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fix"]);
+} else if (!existsSync("src/notes.ts")) {
+  // The review bench: name the skill (the sheet must hide it) and list what the workspace holds.
+  const skill = prompt.match(/Use the `([\w-]+)` skill/)?.[1] ?? "own";
+  const files = sh("git", ["ls-files"]).trim().split("\n").join(" ");
+  writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
 } else {
   const buggy = readFileSync("src/notes.ts", "utf8").includes("return index !== -1");
   writeFileSync("REVIEW.md", buggy ? "1. **BLOCKING** `src/notes.ts:44`: splice(-1) when the id is missing\n2. **BLOCKING** `src/server.ts:29`: 204 for a missing id, should be 404\n" : "**Blocking issues**\n\nBlocking: none\n\nAPPROVE\n");
