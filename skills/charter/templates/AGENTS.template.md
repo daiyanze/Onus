@@ -70,9 +70,9 @@ the check, and point to it from here.>
 `<paths>`, `acceptance/`, `.claude`, `.agents`, `AGENTS.md`, `CLAUDE.md`.
 You may propose changes; the owner must approve them.
 
-`acceptance/<issue>/` holds the checks `brief` wrote for an issue before
-the work. The agent that builds the issue never edits them; a wrong check is
-fixed in its own PR that changes nothing else.
+`acceptance/` holds the checks `brief` wrote before the work, one folder per
+issue, named by the issue's id in the plan. The agent that builds the issue
+never edits them; a wrong check is fixed in its own PR that changes nothing else.
 
 ## How to work here
 
