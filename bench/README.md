@@ -212,7 +212,9 @@ still read by `report.mjs`.
   private: scrubbed logs are not attached to a public release either;
   only the results table and the hashes are public (D8 in
   `docs/plans/roadmap-build.md`, decided 2026-12-02). The result
-  names the release asset that will hold them, the SHA-256 of each file
+  names the asset file the scrubbed logs would be stored as (`asset`);
+  nothing uploads them, and any store stays private per D8. It also
+  gives the SHA-256 of each file
   as written (`sha256`), and the SHA-256 of the copy that
   `node bench/scrub.mjs --out <dir> <trial log dir>` writes for it
   (`scrubbedSha256`, by file name). A published copy whose hash differs
