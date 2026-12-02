@@ -1,10 +1,11 @@
 # Plan: roadmap to a proven, trusted Onus
 
-Status: **draft, revision 9**, 2026-12-02. Direction agreed by the owner
+Status: **draft, revision 10**, 2026-12-03. Direction agreed by the owner
 in chat (2026-11-30); items not yet labelled. Built from two outside
 reviews (35-item list; independent audit at `1a3dd52`, v0.4.0), a check of
 pstack's README, and review rounds in chat (see "Changes"). How it is
-built: `roadmap-build.md`. The issues: `roadmap.yaml`. The test design:
+built: `roadmap-build.md`. The order of work, in small sprints:
+`sprints.md`. The issues: `roadmap.yaml`. The test design:
 `project-bench.md`.
 
 ## Goal
@@ -52,7 +53,11 @@ turns each rule that matters into a check that can fail.
 ## Rules for the whole roadmap
 
 - No new skill until M1 and M2 close. The added items below change
-  existing skills and scripts; none is a new skill.
+  existing skills and scripts; none is a new skill. One exception: the
+  exhibit skill (`sprints.md`, S02).
+- An issue the agent can finish alone has `owner:agent-ok`. The owner's
+  part of an issue comes after the agent's work and blocks no agent
+  issue (`sprints.md`).
 - An issue closed with verification moved out gets the label
   `deferred-verification`. Close rate is not done rate.
 - Every number in README comes from `bench/results/`, with its trial count
@@ -187,8 +192,8 @@ them.
 
 Lessons replay (each lesson with a Check replays its old mistake); a
 second vendor model as reviewer, as a measured experiment (#40); task-type
-routing (when bench shows a loss on one type); `exhibit` progress page and
-accepted outputs (#66, #69–#71, #75); pictures recorded by an acceptance
+routing (when bench shows a loss on one type); accepted outputs of the
+`exhibit` (#75); pictures recorded by an acceptance
 check (#72); the owner's track record (#76, after item 9); parallel workers
 and issue lock (#43–#45); `/arena`-style multiple attempts (when gain
 beats token cost); theme `t3`, a jump game (design only); a Superpowers
@@ -247,6 +252,20 @@ the median ratio with its interval, and add trials until the interval can
 tell 1.10 from 1.18.
 
 ## Changes
+
+### Revision 10 (sprints)
+
+Owner's direction in chat, 2026-12-03: the owner must not be the
+bottleneck. Details in `sprints.md`.
+
+| # | Added or changed | Where |
+| --- | --- | --- |
+| 1 | M1's open work and M2 cut into ten sprints, each ending with an exhibit and optional tests | `sprints.md` |
+| 2 | The owner's part of each issue moved to one owner issue for each sprint; no agent issue waits for it | Rules, `roadmap.yaml` |
+| 3 | Sprint branch: the agent merges into it under a grant, the owner merges one PR for each sprint (new) | `sprint-branch` |
+| 4 | The `exhibit` skill moved from Later to S02; `Try it` section and sprint end (new) | Rules, Later, `sprint-close` |
+| 5 | Item 10 split in three issues | `rule-scripts`, `rule-hooks`, `context-budgets` |
+| 6 | Money cap for bench trials: US$10 for each sprint | `smoke-run` |
 
 ### Revision 9 (fewer calls)
 
