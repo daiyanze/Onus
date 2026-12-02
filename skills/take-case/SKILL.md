@@ -113,8 +113,11 @@ decided it.
 
 ## 4. Report
 
-Line 1 starts with one outcome word for the issue, the same words as the
-`docket` skill, step 6. Take the first that applies:
+Line 1 of the report (the `**Result**` line in the Change shape) starts
+with one outcome word for the issue:
+the four words of the `docket` skill, step 6, judged here for one issue, so
+`completed` asks less than a `docket` run's (no green CI or approving
+review). Take the first that applies:
 
 1. `failed`: something broke that you could not get past (the tools, the
    environment, the check command), and you left nothing for the owner to
@@ -131,8 +134,10 @@ Line 1 starts with one outcome word for the issue, the same words as the
 4. `partial`: anything else, for example a criterion the PR lists as
    blocked or not verified.
 
-Never write `completed` because the work looks done; name the open
-criterion that stops it.
+An Investigation or a Spike has no PR: its criteria count as passed when
+its answer is in the issue and the issue is closed, so it can end
+`completed`. Never write `completed` because the work looks done; name the
+open criterion that stops it.
 
 Shape: Change, or Blocked for a parked issue, or Answer for an Investigation
 or a Spike, from `docs/development.md` ("Output"). It holds: the PR

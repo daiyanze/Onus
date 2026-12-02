@@ -54,7 +54,9 @@ such issue closed by a merged PR, or, for an Investigation or a Spike
 The condition holding is not by itself `completed` (step 6). A required
 acceptance check is open while an acceptance criterion of an issue in the
 goal has not been shown to pass at the head of its PR: by the criterion's
-check, where the issue has one, else by the evidence in the PR. A criterion
+check, where the issue has one, else by the evidence in the PR. An
+Investigation or a Spike has no PR: its criteria count as passed when its
+answer is in the issue and the issue is closed (step 4). A criterion
 the PR lists as blocked or not verified is open. Log the exit condition
 with this line: `completed needs: condition holds, no required acceptance
 check open, no issue of the goal parked`.
@@ -240,20 +242,23 @@ and again before the next merge while it is not settled:
 
 Shape: Run report, from `docs/development.md` ("Output"). The items below that do not fit its budget go in the report file it links.
 
-When the condition holds, or no candidate is left, line 1 of the report
-starts with one outcome word, and the log gets a row with phase `end` and
-the same word. Take the first that applies:
+When the condition holds, no candidate is left, or the run stops because
+something broke, the report's `**Result**` line starts with one outcome
+word (for example `**Result**: partial - ...`), and the log gets a row with
+phase `end` and the same word. Take the first that applies:
 
-1. `failed`: the run could not go on because something broke that it
-   could not get past: a merge broke the base branch (step 5), or the
-   tools or environment stopped working (`gh`, `git`, the check command).
+1. `failed`: the run stopped because something broke that it could not
+   get past: the tools or environment stopped working (`gh`, `git`, the
+   check command). A merge that broke the base branch (step 5) stops only
+   merging; the run goes on, and the outcome is one of the words below.
 2. `completed`: the exit condition holds, no required acceptance check of
    any issue in the goal is open (step 2), and no issue of the goal is
    parked.
-3. `partial`: this run opened a PR or posted an answer for at least one
-   issue of the goal, and the rest is open, parked or waiting.
-4. `blocked`: nothing of the goal moved: every issue left waits on the
-   owner (parked, owner label, an open dependency).
+3. `blocked`: nothing of the goal moved: this run opened no PR and posted
+   no answer, and every issue left waits on the owner (parked, owner label,
+   an open dependency).
+4. `partial`: anything else, for example a PR opened with a criterion still
+   open, or an issue that waits on CI or a review.
 
 Never write `completed` because the work looks done; name the open check
 or the parked issue that stops it. Then:
