@@ -176,7 +176,7 @@ names the patterns.
     "diff": { "file": "2026-12-01T10-00-00-000Z-t1.diff", "sha256": "..." },
     "graderOutput": "2026-12-01T10-00-00-000Z-t1.grader.txt",
     "replay": { "sha": "<repository commit>", "command": ["node", "bench/run.mjs", "--runtime", "claude", "--arms", "onus@8d89c12", "--checkpoints", "cp1", "--trials", "1", "--timeout-min", "30"] },
-    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
+    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." }, "scrubbedSha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
   }
 }
 ```
@@ -208,9 +208,14 @@ still read by `report.mjs`.
   again), and the cache write of every call more than 4 minutes after the
   previous call of its session. `node bench/lib/token-audit.mjs <file>...`
   runs it on any transcript.
-- **Raw logs** stay under `--logs`, never in the repository. The result
-  names the release asset that will hold them and the SHA-256 of each file
-  as written. Before they go anywhere, `node bench/scrub.mjs <dir>` refuses
+- **Raw logs** stay under `--logs`, never in the repository, and are
+  private: nothing uploads them until the owner decides whether scrubbed
+  logs may be public (D8 in `docs/plans/roadmap-build.md`). The result
+  names the release asset that will hold them, the SHA-256 of each file
+  as written (`sha256`), and the SHA-256 of the copy that
+  `node bench/scrub.mjs --out <dir> <trial log dir>` writes for it
+  (`scrubbedSha256`, by file name). A published copy whose hash differs
+  is not the trial's log. Before they go anywhere, `node bench/scrub.mjs <dir>` refuses
   if any file holds a known token pattern, and
   `node bench/scrub.mjs --out <dir> <logs>` writes scrubbed copies and
   refuses if a token is still found in one (it also reads JSON `\u`

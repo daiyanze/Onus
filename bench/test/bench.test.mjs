@@ -594,6 +594,9 @@ test("run.mjs: a schema 2 result keeps its evidence, and its replay command give
   const logDir = join(logs, j.evidence.rawLogs.path);
   assert.deepEqual(Object.keys(j.evidence.rawLogs.sha256).sort(), readdirSync(logDir).sort(), "every log file is hashed");
   for (const f of readdirSync(logDir)) assert.equal(j.evidence.rawLogs.sha256[f], sha(readFileSync(join(logDir, f))), f);
+  // scrub.mjs --out writes, for each file, the bytes whose hash the result names.
+  assert.equal(run("node", [join(BENCH, "scrub.mjs"), "--out", join(logs2, "scrubbed"), logDir]).code, 0);
+  for (const f of readdirSync(logDir)) assert.equal(j.evidence.rawLogs.scrubbedSha256[f], sha(readFileSync(join(logs2, "scrubbed", f))), f);
   // Pi leaves no transcript the audit reads: the split is null, not a guess.
   assert.deepEqual([j.tokensByRole, j.tokensByCategory, j.transcript], [null, null, null]);
   const [cmd, ...args] = j.evidence.replay.command;

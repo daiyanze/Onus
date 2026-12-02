@@ -138,8 +138,10 @@ async function trial(arm, checkpoint, t) {
   mkdirSync(join(out, ".."), { recursive: true });
   writeFileSync(join(o.results, `${rel}.diff`), diff.text);
   writeFileSync(join(o.results, `${rel}.grader.txt`), `${JSON.stringify(score, null, 2)}\n`);
-  const logHashes = Object.fromEntries(["stdout.jsonl", "stderr.txt", "prompt.md", ...transcripts.map((f) => basename(f))]
-    .map((f) => [f, sha256(readFileSync(join(o.logs, rel, f)))]));
+  const logFiles = ["stdout.jsonl", "stderr.txt", "prompt.md", ...transcripts.map((f) => basename(f))];
+  const logHashes = Object.fromEntries(logFiles.map((f) => [f, sha256(readFileSync(join(o.logs, rel, f)))]));
+  // The bytes `scrub.mjs --out` will write for each file: the same scrub, so the same hash.
+  const scrubbedHashes = Object.fromEntries(logFiles.map((f) => [f, sha256(scrub(readFileSync(join(o.logs, rel, f), "utf8")))]));
 
   const result = {
     schema: 2,
@@ -166,7 +168,7 @@ async function trial(arm, checkpoint, t) {
       diff: { file: `${basename(rel)}.diff`, sha256: sha256(diff.text), scrubbed: diff.scrubbed, refused: diff.refused },
       graderOutput: `${basename(rel)}.grader.txt`,
       replay: replay(arm, checkpoint),
-      rawLogs: { asset: `bench-logs-${hash}.zip`, path: rel, sha256: logHashes },
+      rawLogs: { asset: `bench-logs-${hash}.zip`, path: rel, sha256: logHashes, scrubbedSha256: scrubbedHashes },
     },
   };
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
