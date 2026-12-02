@@ -1,4 +1,5 @@
 # How changes are made
+<!-- onus-method-version: 1 -->
 
 The method every coding agent (Claude Code, Pi, Codex, ...) and every human
 follows in this repository. `AGENTS.md` holds the rules; this file holds the
