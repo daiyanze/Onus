@@ -140,6 +140,12 @@ workspaces (a dry run removes them otherwise), `--logs` moves the raw output (de
 inside the repository). Trials run interleaved (trial 1 of every arm, then
 trial 2), so a slow hour does not land on one arm.
 
+**Money cap.** Trials with real models spend at most US$10 for each sprint
+(owner, 2026-12-03; `docs/plans/sprints.md`), through the OpenCode Go
+endpoint. Count cost from tokens at the endpoint's price list, not from a
+runtime's own estimate. When the next trial could pass the cap, stop the
+trials and report what ran, what it cost, and what was left.
+
 ## Tokens
 
 Each runtime reports its own numbers. Compare arms within one runtime and
