@@ -308,8 +308,9 @@ its name.
 
 The bench line of #109 and #111 ("on `t1` the false done count for
 `onus` is lower", n >= 3) cannot be judged by any bench that exists.
-The owner may replace it with "the `full` and `scaffolding` lines of
-`verdict.mjs`".
+It is replaced by "the `full` and `scaffolding` lines of `verdict.mjs`",
+which `decisive-run` posts on both issues (2026-12-03, a default the
+owner can change).
 
 ### Reaching a model with no key in the session
 

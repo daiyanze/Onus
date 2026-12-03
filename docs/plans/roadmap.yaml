@@ -273,7 +273,7 @@ issues:
       will notice.
     acceptance:
       - "`npm run check` passes."
-      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3 on one runtime, same hash: on `t1` the false done count for `onus` is lower, and requirements passed is not lower."
+      - "The bench line moves to `decisive-run` (#170): it comments here with the `full` and `scaffolding` lines of `node bench/verdict.mjs`. No bench that exists can judge \"false done lower on `t1`\" (`decisive-bench.md`, \"Why baseline v1 cannot judge\"). When the other lines pass, this issue closes with `deferred-verification`."
 
   - id: acceptance-checks
     title: brief turns each acceptance criterion into a check, written by another agent
@@ -307,7 +307,7 @@ issues:
       On `t1` the method arm's `brief` writes them from the requirements.
     acceptance:
       - "`npm run check` passes."
-      - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: on `t1` the false done count for `onus` is lower, and requirements passed is not lower."
+      - "The bench line moves to `decisive-run` (#170): it comments here with the `full` and `scaffolding` lines of `node bench/verdict.mjs`. No bench that exists can judge \"false done lower on `t1`\" (`decisive-bench.md`, \"Why baseline v1 cannot judge\"). When the other lines pass, this issue closes with `deferred-verification`."
       - A `cross-examine` run on a prepared PR that edits a check and the code answers request changes with a blocking line on the check.
 
   - id: validation-fix
