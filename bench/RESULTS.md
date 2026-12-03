@@ -52,7 +52,7 @@ with no target or floor verdict, and the ratio does not count toward the budget.
 - **claude, deepseek-v4.1-flash, onus-0.4.0+43350c2** (bench c4e1838223f2)
   - token ratio to `none` (t1): no ratio; a trial reports no usage (t1)
   - fixed context: about 61,209 tokens (244,835 bytes ÷ 4), counted once; an estimate, not a tokenizer count
-  - tokens by role: writer 0, reviewer 0; by step: not reported
+  - tokens by role: writer 656,977 of 1,571,428, reviewer 914,451 of 1,571,428 weighted (1 of 4 trials without transcripts left out); by step: not reported
 - **claude, deepseek-v4.1-flash, onus-0.4.0+9d93ba4** (bench c4e1838223f2)
   - token ratio to `none`: no theme run on both arms
   - fixed context: about 57,089 tokens (228,355 bytes ÷ 4), counted once; an estimate, not a tokenizer count
