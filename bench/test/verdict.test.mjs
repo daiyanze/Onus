@@ -151,8 +151,9 @@ test("refused: results of two models", () => {
   assert.match(r.stderr, /refused: results of 2 models/);
 });
 
-test("a futility stop gives full and review kill (futility), and S03 stop", () => {
-  const r = verdict(set({ none: alt(3, 4), "onus-noreview": alt(3, 4), "review-only": alt(3, 4), onus: alt(4, 3) }));
+test("a run stopped at N/2 on a futility look gives full and review kill (futility), and S03 stop", () => {
+  // 8 trials per arm, planned N 16: the run stopped at the look.
+  const r = verdict(set({ none: alt(3, 4), "onus-noreview": alt(3, 4), "review-only": alt(3, 4), onus: alt(4, 3) }), "--n", "16");
   assert.match(line(r.stdout, "full"), /^full\s+kill \(futility\)/, r.stdout);
   assert.match(line(r.stdout, "review"), /^review\s+kill \(futility\)/);
   assert.match(r.stdout, /^S03: stop$/m);
@@ -164,4 +165,22 @@ test("--pilot refuses two bench hashes, and the gate needs 6 trials", () => {
   assert.match(two.stderr, /refused: results of 2 bench hashes/);
   const few = verdict(set({ none: [2, 3, 4] }), "--pilot");
   assert.match(few.stdout, /^gate: fail \(3 trials of none; the gate needs 6/m);
+});
+
+test("futility: a run that went to N, or a run with no --n, is judged by keep and kill; an undecided part stays undecided", () => {
+  const same = { none: alt(3, 4), "onus-noreview": alt(3, 4), "review-only": alt(3, 4), onus: alt(4, 3) };
+  const atN = verdict(set(same, { "review-only": 4, onus: 4 }), "--n", "8");
+  assert.doesNotMatch(atN.stdout, /futility/, atN.stdout);
+  const noN = verdict(set(same, { "review-only": 4, onus: 4 }));
+  assert.doesNotMatch(noN.stdout, /kill \(futility\)/);
+  const off = verdict(set(same, {}, (r) => { if (r.method?.arm === "review-only") r.reviewRan = false; }), "--n", "16");
+  assert.match(line(off.stdout, "review"), /undecided: review did not run/, off.stdout);
+  assert.match(line(off.stdout, "full"), /kill \(futility\)/);
+  assert.match(off.stdout, /^S03: hold$/m);
+});
+
+test("keep, must shrink applies to a part other than full when its arm costs above the ratio", () => {
+  // onus-noreview spends 4 times the tokens of none: scaffolding keeps, but must shrink.
+  const r = verdict(set(KEEP, BUGS, (x) => { if (x.method?.arm === "onus-noreview") x.usage = { ...x.usage, input: 4400, output: 400 }; }));
+  assert.match(line(r.stdout, "scaffolding"), /^scaffolding\s+keep, must shrink/, r.stdout);
 });

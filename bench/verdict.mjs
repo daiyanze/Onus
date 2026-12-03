@@ -2,7 +2,7 @@
 // Prints the kill-or-keep verdict of the decisive bench from the result files
 // of one bench hash (`docs/plans/decisive-bench.md`). See bench/README.md.
 //
-//   node bench/verdict.mjs [--results <dir>]
+//   node bench/verdict.mjs [--results <dir>] [--n <planned N>]
 //   node bench/verdict.mjs --pilot --results bench/results-pilot
 //   node bench/verdict.mjs --look
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -16,7 +16,7 @@ import { weighted } from "./lib/weights.mjs";
 const { values: o } = parseArgs({
   options: {
     results: { type: "string", default: join(BENCH, "results") },
-    pilot: { type: "boolean" }, look: { type: "boolean" },
+    pilot: { type: "boolean" }, look: { type: "boolean" }, n: { type: "string" },
   },
 });
 // The criteria are fixed: the file in the bench, judged against results of the current bench hash only.
@@ -41,7 +41,10 @@ try {
     console.log(`${l.stop ? "stop: futility" : "continue"} (false done, onus - none ${f2(l.full)}; review effect ${f2(l.review)})`);
     process.exit(0);
   }
-  const v = verdict(results, criteria, weighted, current);
+  // --n: the N fixed from the pilot. With it, a run that stopped at N/2 on a futility look gets the futility verdict.
+  const plannedN = o.n === undefined ? null : Number(o.n);
+  if (plannedN !== null && !(Number.isInteger(plannedN) && plannedN > 0)) throw new Error(`--n ${o.n}: the planned N, a whole number`);
+  const v = verdict(results, criteria, weighted, current, plannedN);
   const n = Object.entries(v.byArm).map(([a, rs]) => `${a} ${rs.length}`).join(", ");
   const arms = Object.keys(v.byArm);
   const timeouts = arms.map((a) => v.byArm[a].filter((r) => r.timedOut).length).join(",");
