@@ -74,6 +74,23 @@ You may propose changes; the owner must approve them.
 issue, named by the issue's id in the plan. The agent that builds the issue
 never edits them; a wrong check is fixed in its own PR that changes nothing else.
 
+## Sprint branches
+
+<Only if the owner chose to work in sprints; delete this section otherwise.>
+A sprint is a milestone named `<sprint milestone names, for example S01,
+S02>`. The PRs of its issues use `sprint/<milestone>` as their base, not
+`<default branch>`.
+
+- `docket` cuts `sprint/<milestone>` when the sprint starts: from
+  `<default branch>`, or from the last sprint branch while that sprint's PR
+  to `<default branch>` is still open.
+- A `docket` grant for a run whose goal names the sprint covers merges into
+  its branch, protected paths included (`docket` step 5).
+- `<default branch>` changes only when the owner merges the sprint's PR.
+  That PR lists every protected file the sprint changed, with one line of
+  reason each.
+- CI runs the check command on pushes to `sprint/**`.
+
 ## How to work here
 
 The working method is `docs/development.md`; read it and `docs/lessons.md`

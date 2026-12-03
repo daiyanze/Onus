@@ -11,7 +11,10 @@ session finds it.
 
 Project facts come from the repository: the agent label and the method from
 `docs/development.md`; the check command, the base branch and the protected
-paths from `AGENTS.md`. Needs GitHub and the `gh` CLI.
+paths from `AGENTS.md`. The base branch is the issue's sprint branch when
+`AGENTS.md` on the default branch has a "Sprint branches" section and
+`origin/sprint/<the issue's milestone>` exists; else the default branch.
+Needs GitHub and the `gh` CLI.
 
 If the request names an issue (`#123`, or a code the project's "Picking
 work" defines), skip to step 3 with it.

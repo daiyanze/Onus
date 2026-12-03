@@ -28,6 +28,13 @@ Otherwise, start a new log `.runs/<YYYY-MM-DD>-<goal-slug>.tsv` with the
 header `ts	phase	decision	why	evidence	result` and a first row holding the
 goal. `.runs/` is git-ignored.
 
+**Sprint branch.** When `AGENTS.md` on the default branch has a "Sprint
+branches" section and the goal is a sprint milestone, the run's base branch
+is `sprint/<milestone>`. If it does not exist, cut it: from the last sprint
+branch while that sprint's PR to the default branch is still open, else
+from the default branch. Push it, and log a row with phase `sprint`, the
+branch and the commit it was cut from.
+
 ## 2. State the exit condition
 
 Write it as a check a command can answer, log it, and tell the owner in one
@@ -155,7 +162,13 @@ merging, on its current head:
 2. **No protected path, and not the gate.** Read `AGENTS.md` from the base
    branch (`git show origin/<base branch>:AGENTS.md`), not from the PR. It
    must have a "Protected paths" section; without one, nothing merges under
-   a grant.
+   a grant. One exception: when the PR's base is `sprint/<milestone>`, the
+   goal names that milestone, and `AGENTS.md` on the default branch (`git
+   show origin/<default branch>:AGENTS.md`) has a "Sprint branches"
+   section, a protected path or `.github/` does not stop the merge. Log
+   each such file in the `merge` row with one line of reason, taken from
+   the PR's `## Scope`. A merge into the default branch never falls under
+   this exception.
    List every file with its old name too, so a rename out of a protected
    path shows:
    `gh api repos/<owner>/<repo>/pulls/<n>/files --paginate --jq '.[] |
@@ -276,6 +289,11 @@ or the parked issue that stops it. Then:
   run's PRs set, one line each, for the owner to correct if needed.
 - What was merged under a grant, with each merge commit, and what the owner
   can still merge, in dependency order.
+- On a sprint branch: every protected file the sprint changed, one line of
+  reason each (from the `merge` rows). Open the sprint's PR,
+  `sprint/<milestone>` into the default branch, if none is open, with the
+  same list and the closed issues; else update its description. The owner
+  merges it; the run never does.
 - The lessons refresh (`docs/development.md`, "Lessons", "Refresh it"): one
   line per entry. Changes it
   calls for go in one PR of their own, opened after the loop, for the owner

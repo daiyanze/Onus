@@ -80,6 +80,8 @@ placeholder behind.
   that builds the issue must not be able to change them.
 - **Base branch.** `<base branch>` is the branch you branched from. If it
   is not the default branch, say so in the PR.
+- **Sprint branches.** Keep the section only when the owner said the
+  project works in sprints; otherwise delete it.
 - **Invariants.** Take them from what the project already states (README,
   decision records, comments that say "never" or "must"). If you propose one
   the project does not state, mark it "(proposed)" so the owner can strike
