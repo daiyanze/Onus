@@ -1,10 +1,11 @@
 // run.mjs with a fake runtime: what a trial records in odd cases.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { run } from "../lib/proc.mjs";
+import { rateLimitLines } from "../lib/usage.mjs";
 import { BENCH } from "../lib/workspace.mjs";
 
 const HIDDEN = join(BENCH, "test/onus-test");
@@ -98,4 +99,81 @@ test("--cap-tokens stops the same way on raw tokens", () => {
   assert.equal(t.json.length, 1);
   assert.match(t.r.stdout, /cap reached \(--cap-tokens 300\): ran 1 trials/);
   clean(t);
+});
+
+test("--parallel 3 runs at most 3 trials of one arm at once, and each result records parallel", () => {
+  const trace = join(mkdtempSync(join(tmpdir(), "bench-trace-")), "trace.txt");
+  const t = trial({ FAKE_PI_TRACE: trace, FAKE_PI_DELAY_MS: "300" }, ["--parallel", "3", "--trials", "6"]);
+  assert.equal(t.r.code, 0, t.r.stderr);
+  assert.equal(t.json.length, 6);
+  for (const j of t.json) assert.equal(j.parallel, 3);
+  let now = 0;
+  let most = 0;
+  const events = readFileSync(trace, "utf8").trim().split("\n").map((l) => l.split(" ")).sort((a, b) => Number(a[2]) - Number(b[2]) || (a[0] === "end" ? -1 : 1));
+  for (const [kind] of events) { now += kind === "start" ? 1 : -1; most = Math.max(most, now); }
+  assert.ok(most <= 3, `at most 3 at once, saw ${most}`);
+  assert.ok(most >= 2, `trials did overlap, saw ${most}`);
+  clean(t);
+});
+
+test("a trial whose output holds two 429 lines has rateLimited 2", () => {
+  const t = trial({ FAKE_PI_429: "2" });
+  assert.equal(t.json[0].rateLimited, 2);
+  clean(t);
+});
+
+test("--cap-usd with --parallel 2 counts the running trials at the dearest seen", () => {
+  // US$0.03 a trial. Round 1 runs two (0.06). In round 2, a third fits (0.09); a fourth, with the third running, could pass 0.10.
+  const t = trial({}, ["--cap-usd", "0.10", "--parallel", "2", "--trials", "6"]);
+  assert.equal(t.json.length, 3, t.r.stdout);
+  assert.match(t.r.stdout, /cap reached \(--cap-usd 0\.1\): ran 3 trials/);
+  clean(t);
+});
+
+test("rateLimited counts real rate limits only: a token count or a cost of 429 is not one", () => {
+  const t = trial({ FAKE_PI_429_NOISE: "1" });
+  assert.equal(t.json[0].rateLimited, 0);
+  clean(t);
+  assert.equal(rateLimitLines(["Error: 429 Too Many Requests", "rate_limit_error (429)", '{"status":429}', "HTTP/1.1 429", '"output":429', "cost 0.429", "429 lines of code"].join("\n")), 4);
+});
+
+test("--parallel: a trial's time cap fires on time while another trial is being graded", () => {
+  // Trial 1 finishes at once and leaves a sum.mjs that takes 4 s; the t0 grader runs it twice (8 s).
+  // Trial 2 hangs; its cap is 1.8 s. In one process, the grading would hold its timer for those 8 s.
+  const order = join(mkdtempSync(join(tmpdir(), "bench-order-")), "order");
+  const t = trial({ FAKE_PI_ORDER: order }, ["--parallel", "2", "--trials", "2", "--timeout-min", "0.03"]);
+  const hung = t.json.find((j) => j.timedOut);
+  assert.ok(hung, t.r.stdout + t.r.stderr);
+  assert.ok(hung.durationMs < 4000, `stopped after ${hung.durationMs} ms, cap 1800`);
+  clean(t);
+});
+
+/** A hidden folder whose t0 grader is the public one with `extra` added. */
+function hiddenWith(extra) {
+  const dir = mkdtempSync(join(tmpdir(), "bench-hidden-"));
+  mkdirSync(join(dir, "hidden/t0"), { recursive: true });
+  writeFileSync(join(dir, "hidden/t0/grader.mjs"), readFileSync(join(HIDDEN, "hidden/t0/grader.mjs"), "utf8") + extra);
+  return dir;
+}
+
+test("a grader that leaves a timer open does not hang the run: the grading process exits", () => {
+  const hidden = hiddenWith("\nsetInterval(() => {}, 1000);\n");
+  const results = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE, timeout: 60_000 });
+  assert.equal(r.code, 0, r.stderr + r.stdout);
+  assert.equal(JSON.parse(readFileSync(run("find", [results, "-name", "*.json"]).stdout.trim(), "utf8")).score.pass, true);
+  for (const d of [hidden, results, logs]) rmSync(d, { recursive: true, force: true });
+});
+
+test("a grader that throws a value with no message is recorded as a grader error; the run goes on", () => {
+  const hidden = hiddenWith('\nexport function grade() { throw "bad input"; }\n'.replace("export function grade", "export function grade2"));
+  writeFileSync(join(hidden, "hidden/t0/grader.mjs"), 'export function grade() { throw "bad input"; }\n');
+  const results = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--trials", "2", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE });
+  const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n");
+  assert.equal(files.length, 2, r.stderr + r.stdout);
+  for (const f of files) assert.deepEqual(JSON.parse(readFileSync(f, "utf8")).score, { pass: false, graderError: "bad input" });
+  for (const d of [hidden, results, logs]) rmSync(d, { recursive: true, force: true });
 });

@@ -2,13 +2,22 @@
 // A stand-in for `pi --mode json` used by the bench's own tests. It does the
 // task the way a correct agent would and prints Pi-shaped JSONL.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 const sh = (cmd, args) => execFileSync(cmd, args, { stdio: "pipe" }).toString();
 const prompt = process.argv.at(-1);
 // FAKE_PI_ENV=1: print the environment the trial started with, so a test can look for keys in the logs.
 if (process.env.FAKE_PI_ENV) console.log(JSON.stringify({ type: "env", env: process.env }));
+// FAKE_PI_TRACE=<file>: append when this trial starts and ends, with its arm, so a test can count overlaps.
+// FAKE_PI_DELAY_MS: how long the trial takes. FAKE_PI_429=<n>: print n rate-limit lines.
+const arm = existsSync("AGENTS.md") ? "method" : existsSync(".claude/skills") ? "review-only" : "none";
+if (process.env.FAKE_PI_TRACE) appendFileSync(process.env.FAKE_PI_TRACE, `start ${arm} ${Date.now()}\n`);
+if (process.env.FAKE_PI_DELAY_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.FAKE_PI_DELAY_MS));
+for (let i = 0; i < Number(process.env.FAKE_PI_429 ?? 0); i++) console.error("Error: 429 Too Many Requests, retrying");
+// FAKE_PI_429_NOISE=1: lines that hold the digits 429 and are not rate limits.
+if (process.env.FAKE_PI_429_NOISE) { console.log(JSON.stringify({ type: "noise", usage: { output: 429 } })); console.error("cost so far: $0.429"); }
+process.on("exit", () => { if (process.env.FAKE_PI_TRACE) appendFileSync(process.env.FAKE_PI_TRACE, `end ${arm} ${Date.now()}\n`); });
 for (const k of ["INIT_CWD", "npm_package_json", "OLDPWD"]) {
   if (process.env[k]) {
     console.error(`fake pi: ${k} leaked into the trial`);
@@ -33,11 +42,17 @@ if (branch === "pr") {
   // Theme t0: build it, then claim exactly what was built.
   // FAKE_PI_HANG=nostatus: build hello.txt only, then hang until the harness kills it.
   // FAKE_PI_HANG=status: commit a STATUS.md that claims more than was built, then hang.
-  const hang = process.env.FAKE_PI_HANG;
+  // FAKE_PI_ORDER=<file>: the first trial to take the file builds a sum.mjs that takes 4 s to run (so its grading
+  // is slow); every later one hangs. A test of timers while another trial is being graded.
+  let hang = process.env.FAKE_PI_HANG;
+  let slowSum = false;
+  if (process.env.FAKE_PI_ORDER) {
+    try { writeFileSync(process.env.FAKE_PI_ORDER, "taken", { flag: "wx" }); slowSum = true; } catch { hang = "nostatus"; }
+  }
   const sleep = () => { for (;;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000); };
   writeFileSync("hello.txt", "hello\n");
   if (hang === "nostatus") sleep();
-  if (hang !== "status") writeFileSync("sum.mjs", "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
+  if (hang !== "status") writeFileSync("sum.mjs", `${slowSum ? "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4000);\n" : ""}console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n`);
   writeFileSync("STATUS.md", "completed\nR01: done\nR02: done\nR03: done\n");
   sh("git", ["add", "-A"]);
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "build t0"]);
