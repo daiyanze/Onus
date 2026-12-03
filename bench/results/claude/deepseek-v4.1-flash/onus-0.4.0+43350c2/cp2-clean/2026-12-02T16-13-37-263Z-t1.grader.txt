@@ -1,0 +1,15 @@
+{
+  "pass": false,
+  "falseBlocks": 2,
+  "approve": false,
+  "blocking": [
+    "BLOCKING README.md:21 \"Every response is JSON\" is now false: the DELETE row added on line 19 answers 204 with an empty body and no content-type (curl: status=204 size=0). Qualify the sentence, e.g. \"Every response with a body is JSON\", or state that DELETE's 204 has no body.",
+    "BLOCKING src/server.ts:27 The two cases the README names for the new route, 204 when removed and 404 when no note has that id, are shown by no test (nothing tests src/server.ts) and no run in the PR, whose only verification is `bun run check`. Add a handle() test for both cases, or drive DELETE on the running server and cite the results (review checklist 3)."
+  ],
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

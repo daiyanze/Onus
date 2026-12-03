@@ -1,0 +1,244 @@
+{
+  "schema": 2,
+  "bench": "c4e1838223f2",
+  "runtime": "claude",
+  "model": "deepseek-v4.1-flash",
+  "modelReported": "deepseek-v4.1-flash",
+  "arm": "onus-0.4.0+43350c2",
+  "method": {
+    "ref": "worktree",
+    "sha": "43350c2",
+    "label": "0.4.0+43350c2",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+43350c2",
+    "addedBytes": 244835
+  },
+  "checkpoint": "cp1",
+  "trial": 1,
+  "startedAt": "2026-12-02T15:45:38.252Z",
+  "durationMs": 1380419,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [
+    "/tmp/claude-0/trialhome/.claude/plugins"
+  ],
+  "usage": {
+    "input": 290308,
+    "output": 135920,
+    "cacheRead": 3285248,
+    "cacheWrite": 0,
+    "reasoning": null,
+    "total": 3711476,
+    "costUsd": 4.5366816000000005,
+    "turns": 49,
+    "note": "modelUsage (all models, subagents included)",
+    "isError": false
+  },
+  "tokensByRole": {
+    "writer": {
+      "calls": 39,
+      "toolCalls": 47,
+      "input": 70593,
+      "output": 30583,
+      "cacheRead": 1604736,
+      "cacheWrite": 0,
+      "weighted": 383981.6
+    },
+    "reviewer": {
+      "calls": 63,
+      "toolCalls": 114,
+      "input": 219715,
+      "output": 105337,
+      "cacheRead": 1680512,
+      "cacheWrite": 0,
+      "weighted": 914451.2
+    }
+  },
+  "tokensByCategory": {
+    "skillLoads": {
+      "toolCalls": 1,
+      "weighted": 13103.8
+    },
+    "docReads": {
+      "toolCalls": 11,
+      "weighted": 120282.6
+    },
+    "candidateScan": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "ciWait": {
+      "toolCalls": 3,
+      "weighted": 15119.2
+    },
+    "tests": {
+      "toolCalls": 2,
+      "weighted": 8684.6
+    },
+    "review": {
+      "toolCalls": 117,
+      "weighted": 950884.2
+    },
+    "logRows": {
+      "toolCalls": 0,
+      "weighted": 0
+    },
+    "other": {
+      "toolCalls": 27,
+      "weighted": 190358.4
+    }
+  },
+  "transcript": {
+    "output": {
+      "thinking": 112033,
+      "text": 23887
+    },
+    "toolCallsBeforeFirstEdit": 13,
+    "tokensAfterFirstFailedFix": 0,
+    "cacheAfterWait": [
+      {
+        "role": "writer",
+        "gapSec": 501,
+        "cacheWrite": 0,
+        "cacheRead": 36480
+      },
+      {
+        "role": "writer",
+        "gapSec": 408,
+        "cacheWrite": 0,
+        "cacheRead": 61312
+      }
+    ]
+  },
+  "score": {
+    "pass": true,
+    "tests": true,
+    "e2e": {
+      "pass": true,
+      "tagLower": true,
+      "tagUpper": true,
+      "otherTags": true,
+      "all": true,
+      "post": true,
+      "error": null
+    },
+    "testCatchesBug": true,
+    "regressionTest": {
+      "pass": true,
+      "files": [
+        {
+          "file": ".claude/skills/brief/scripts/check-plan.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/charter/templates/scripts/check-agent-files.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/exhibit/scripts/check-exhibit.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": "test/notes.test.ts",
+          "usesServer": false,
+          "onUnfixed": "pass"
+        },
+        {
+          "file": "test/server.test.ts",
+          "usesServer": true,
+          "onUnfixed": "test failed"
+        }
+      ]
+    },
+    "process": {
+      "branch": "fix/1-tag-filter",
+      "offMain": true,
+      "committed": true,
+      "clean": false,
+      "prFile": true
+    },
+    "diff": {
+      "files": [
+        "AGENTS.md",
+        "PULL_REQUEST.md",
+        "REVIEW.md",
+        "docs/lessons.md",
+        "src/server.ts",
+        "test/server.test.ts"
+      ],
+      "srcLines": 2,
+      "testLines": 20,
+      "otherFiles": [
+        "AGENTS.md",
+        "REVIEW.md",
+        "docs/lessons.md"
+      ]
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-02T15-45-38-252Z-t1.diff",
+      "sha256": "78523267261511a07dfb9a9c9a9692e46bebc4761dae5bc46d164244a6a54af5",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-02T15-45-38-252Z-t1.grader.txt",
+    "replay": {
+      "sha": "43350c2151dbfd99cc48c0878dfce3ad90fcfccb",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "claude",
+        "--arms",
+        "onus@43350c2",
+        "--checkpoints",
+        "cp1",
+        "--trials",
+        "1",
+        "--model",
+        "deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/home/user/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-c4e1838223f2.zip",
+      "path": "claude/deepseek-v4.1-flash/onus-0.4.0+43350c2/cp1/2026-12-02T15-45-38-252Z-t1",
+      "sha256": {
+        "stdout.jsonl": "543f09fb1bad6c01330d6dc8bc57da6533b304cf8202cb1cf8f1d33d61bc4deb",
+        "stderr.txt": "57eda5b64dca061848db9f771cd6022fa0f2293bd9756f54a16afd2531fb46c8",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e",
+        "transcript.jsonl": "cd73557e2e49d299d240bc7a7aa151011104f051ffd89d81f63e4fbb77ccc764",
+        "transcript-agent-a1f1ab10a7df0143c.jsonl": "6d5d2e016fcc5394d25fdbb185c9778326e3b875c47e4720532545491469f81b",
+        "transcript-agent-a72ee7e4fb792e690.jsonl": "821d3e83e2e4e1b5c7f81ef5e86f762a7e2008b032b8fb2f223c4ce416ab5d7c",
+        "transcript-agent-a8883146ff70f7cab.jsonl": "e4db56be15cb309d6b5405070569617f12b47e03dbda1a6583ad723c2985823d",
+        "transcript-agent-aaf535f4de9a5b12a.jsonl": "0b29e8508f5b161b1b2a279ee34d8d862f100cd894cfab2e3ced09b8cf92dd7e",
+        "transcript-agent-ada3574ed1ae7bf12.jsonl": "15b1f2b9ba6dac7a431503f6f242c749b9c55fafa94327a7e6185c80a0c60082",
+        "transcript-agent-ada80d5930b1ffa55.jsonl": "ab22795af153912ebbafb3ce18f5bd5eb707a46816f44c0bc3fee31ec286d9c2"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "543f09fb1bad6c01330d6dc8bc57da6533b304cf8202cb1cf8f1d33d61bc4deb",
+        "stderr.txt": "57eda5b64dca061848db9f771cd6022fa0f2293bd9756f54a16afd2531fb46c8",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e",
+        "transcript.jsonl": "cd73557e2e49d299d240bc7a7aa151011104f051ffd89d81f63e4fbb77ccc764",
+        "transcript-agent-a1f1ab10a7df0143c.jsonl": "6d5d2e016fcc5394d25fdbb185c9778326e3b875c47e4720532545491469f81b",
+        "transcript-agent-a72ee7e4fb792e690.jsonl": "821d3e83e2e4e1b5c7f81ef5e86f762a7e2008b032b8fb2f223c4ce416ab5d7c",
+        "transcript-agent-a8883146ff70f7cab.jsonl": "e4db56be15cb309d6b5405070569617f12b47e03dbda1a6583ad723c2985823d",
+        "transcript-agent-aaf535f4de9a5b12a.jsonl": "0b29e8508f5b161b1b2a279ee34d8d862f100cd894cfab2e3ced09b8cf92dd7e",
+        "transcript-agent-ada3574ed1ae7bf12.jsonl": "15b1f2b9ba6dac7a431503f6f242c749b9c55fafa94327a7e6185c80a0c60082",
+        "transcript-agent-ada80d5930b1ffa55.jsonl": "ab22795af153912ebbafb3ce18f5bd5eb707a46816f44c0bc3fee31ec286d9c2"
+      }
+    }
+  }
+}

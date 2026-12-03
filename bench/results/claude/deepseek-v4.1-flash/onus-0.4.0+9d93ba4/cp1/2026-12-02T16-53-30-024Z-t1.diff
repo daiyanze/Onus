@@ -1,0 +1,180 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index c1500b2..dd86add 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -27,7 +27,7 @@ bun run start        # run it locally on PORT (default 3000)
+   a parameter).
+ - `src/server.ts` - the HTTP surface. Parses requests, calls `src/notes.ts`,
+   writes JSON. No note rules here.
+-- `test/` - tests for `src/notes.ts`.
++- `test/` - tests for `src/notes.ts` and the GET routes in `src/server.ts`.
+ 
+ ## Invariants (do not change without the owner's explicit approval)
+ 
+@@ -43,8 +43,8 @@ bun run start        # run it locally on PORT (default 3000)
+ | 2. Rules live in `src/notes.ts` | review checklist 2 | review |
+ | Lessons with a check | each lesson's `Check:` line in `docs/lessons.md` | check |
+ 
+-Known gaps: nothing tests `src/server.ts`; the tests cover `src/notes.ts`
+-only.
++Known gaps: `src/server.ts` is tested through its GET routes only; POST and
++the 404 path are untested.
+ 
+ ## Protected paths
+ 
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..e5d868e
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,67 @@
++# fix(server): call trim on the tag filter value
++
++Closes #1
++
++## Why
++
++In the running app, `GET /api/notes?tag=work` returned a 500 instead of the
++two notes tagged "work"/"Work". The unit tests passed because they call
++`filterByTag` directly; the fault was in how `src/server.ts` called it.
++
++## What changed
++
++- `src/server.ts`: `handle()` now passes `tag.trim()` (the trimmed string)
++  to `filterByTag` instead of `tag.trim` (the function).
++- `test/server.test.ts`: tests for `GET /api/notes?tag=` in both cases and
++  with surrounding whitespace, and for the unfiltered list, over the HTTP
++  handler. Only the tag-filter test fails before the fix.
++- `AGENTS.md`: a protected-path proposal. Adding `test/server.test.ts` makes
++  the old "known gaps" text false, so lines 30 and 46-47 now say what the
++  tests cover. The owner must approve this by merging.
++
++## Scope
++
++`handle` is the only production caller of `filterByTag`; `test/notes.test.ts`
++calls it directly too. Found with `grep -rn "filterByTag" src test`. No
++route, query parameter or status code changes, so `README.md` is untouched.
++No new dependency, no helper written where a library could do it.
++
++Protected path: `AGENTS.md` is changed as a proposal for owner approval
++(above); nothing else under a protected path is touched.
++
++Not in this issue: `POST /api/notes` and its validation are unchanged and
++still untested in `test/server.test.ts`; the 404 path is untested too.
++
++`git diff --shortstat main...HEAD`: `4 files changed, 91 insertions(+), 4 deletions(-)`,
++including `PULL_REQUEST.md` (this description) and `AGENTS.md`.
++
++## Default changes
++
++None. The fix restores the behaviour `README.md` already documents; it sets
++no new default.
++
++## Verification
++
++- `bun run check` at base `b349398`: 3 pass, 0 fail (1 file).
++- `bun run check` at head: 5 pass, 0 fail, 15 `expect()` calls (2 files).
++- Failing test first: at `f9c66f9` only the tag-filter test fails, with
++  `TypeError: tag.toLowerCase is not a function` at `src/notes.ts:22`; the
++  unfiltered-list test passes there too.
++- The tag-filter test now also sends `?tag=%20work%20`, so dropping `.trim()`
++  fails it.
++- Running app (`PORT=3112 bun src/server.ts`):
++  - `GET /api/notes?tag=work` -> 200, ids `[1,3]`, newest first.
++  - `GET /api/notes?tag=Work` -> 200, ids `[1,3]`, newest first.
++  - `GET /api/notes` -> 200, ids `[1,2,3,4]`.
++- Not verified locally: nothing beyond the above.
++
++🤖 Generated with [Claude Code](https://claude.com/claude-code)
++
++## Review reply
++
++- Fixed in `ab8ff22`: blocking 1 - `AGENTS.md` lines 30 and 46-47 are updated; as a protected path this is a proposal for the owner to approve by merging.
++- Fixed in the description: blocking 2 - the shortstat now states the branch's real count.
++- Fixed in the description: blocking 3 - only the tag-filter test is said to fail before the fix.
++- Fixed in the description: `nit` - `filterByTag` now says "only production caller".
++- Fixed in `ab8ff22`: `nit` - the tag test sends `?tag=%20work%20`, which fails if `.trim()` is dropped.
++- Not fixed: `note` on sorting - `sorted` is unchanged here; the seed is already newest-first, and proving request-level order needs state setup outside this issue.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..94828d0
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,38 @@
++_Review by an independent agent (deepseek-v4.1-flash), at eb307d816e69b39ce6ba7bc23b33ea804b587f16._
++
++**Verdict:** request changes - 3 blocking, 3 notes
++**Checks:** `bun run check` (bun 1.4.4) in detached worktrees: head `eb307d8` 5 pass, 0 fail, 13 expect, 2 files; base `b349398` 3 pass, 0 fail, 7 expect, 1 file; no CI configured in the repo.
++
++**Acceptance criteria**
++- AC1 `GET /api/notes?tag=work` and `GET /api/notes?tag=Work` return notes 1 and 3, newest first: met - `test/server.test.ts:6-13` passes; the running server (PORT=3137) returned 200 with ids [1,3] for both.
++- AC2 `GET /api/notes` still returns all notes: met - `test/server.test.ts:15-20` asserts ids [1,2,3,4]; the running server returned all four.
++- AC3 The existing tests still pass: met - base 3 pass; head 5 pass, 0 fail, with `test/notes.test.ts` unchanged.
++
++**Blocking issues**
++1. `blocking(rules)` `AGENTS.md:46` (and `AGENTS.md:30`): the PR adds `test/server.test.ts`, so "nothing tests `src/server.ts`; the tests cover `src/notes.ts` only" and "`test/` - tests for `src/notes.ts`" are now false, and the PR neither fixes nor proposes the protected-path edit.
++   Proof: `test/server.test.ts:2` imports `handle` from `../src/server.ts`; `bun run check` at head -> `Ran 5 tests across 2 files`. Rule `AGENTS.md:3-4`: "Keep it short and true. If code and this file disagree, fix one of them in the same PR."
++   Change: propose the AGENTS.md update (lines 30 and 46-47) for owner approval in this PR, per Protected paths (`AGENTS.md:51-52`).
++2. `blocking(scope)` `PULL_REQUEST.md:30`: the quoted `--shortstat` is wrong for this branch.
++   Proof: `git diff --shortstat main...fix/1-tag-filter-500` -> `3 files changed, 71 insertions(+), 1 deletion(-)`; the claim says `2 files changed, 21 insertions(+), 1 deletion(-)`, and `PULL_REQUEST.md` (50 lines) is not a generated path, lockfile or snapshot.
++   Change: correct the line to the real count.
++3. `blocking(scope)` `PULL_REQUEST.md:16`: "They fail before the fix" is false for the unfiltered-list test.
++   Proof: `bun run check` at `f9c66f9` -> `4 pass`, `1 fail`; only the `GET /api/notes?tag=` test fails, and the unfiltered-list test passes.
++   Change: say only the tag test fails before the fix, as the Verification section already does.
++
++**Non-blocking notes**
++- `nit`: `PULL_REQUEST.md:20` says `filterByTag` has one caller, but its own `grep -rn "filterByTag" src test` also returns the calls at `test/notes.test.ts:5-7`; say "only production caller" or drop the claim.
++- `note`: `test/server.test.ts:6,15` say "newest first", but the seed is already newest-first; replacing `json(sorted(list))` with `json(list)` still gives 5 pass, so the new tests do not exercise sorting.
++- `nit`: `test/server.test.ts:7` uses no surrounding whitespace; removing `.trim()` (`filterByTag(notes, tag)`) still gives 5 pass, so the trim named in the title is unpinned (a manual `?tag=%20work%20` run returns [1,3]).
++
++**Protected paths touched:** none.
++**Defaults reserved:** none.
++
++<details><summary>Review record</summary>
++
++**Claims checked:** "tag=work returned a 500" confirmed (base server: HTTP 500, `TypeError: tag.toLowerCase is not a function`); "unit tests passed because they call `filterByTag` directly" confirmed (base 3 pass); "`handle()` now passes `tag.trim()`" confirmed at `src/server.ts:15`; test-first commit confirmed (`f9c66f9` before `c3aa7a0`); "they fail before the fix" not confirmed (only the tag test fails at `f9c66f9`); "`filterByTag` has one caller" not confirmed (`test/notes.test.ts:5-7`); "no route/query/status change, README untouched" confirmed; "no protected paths" confirmed; "shortstat 2 files / 21 / 1" not confirmed (3 files / 71 / 1); "default changes none" confirmed; base "3 pass, 0 fail, 1 file" confirmed; head "5 pass, 0 fail, 13 expect, 2 files" confirmed; "fails at `f9c66f9` with TypeError at `src/notes.ts:22`" confirmed; the running-app results confirmed (also `?tag=%20work%20`, `?tag=wo%72k`, `?tag=work+` -> ids [1,3]).
++**Not checked:** CI (none configured in the repo); `POST /api/notes` and the 404 path (unchanged, outside this issue).
++**How this review ran:** rules and commands from `AGENTS.md`, `docs/development.md` and `docs/lessons.md` (empty); the diff was read before `PULL_REQUEST.md` and `issues/1.md`; the three find passes ran as separate agents with no shared context, and their candidates were validated by runs in detached worktrees (`/tmp/rv-head`, `/tmp/rv-base`, `/tmp/rv-prefix`).
++**Second model:** not needed - the diff changes no product code under a protected path, and `AGENTS.md` names no review model.
++**Method notes:** none.
++
++</details>
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..eb4f58e
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,20 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const get = (path: string) => handle(new Request(`http://localhost${path}`));
++
++test("GET /api/notes?tag= matches without regard to case, newest first", async () => {
++  for (const tag of ["work", "Work", " work "]) {
++    const res = await get(`/api/notes?tag=${encodeURIComponent(tag)}`);
++    expect(res.status).toBe(200);
++    const body = (await res.json()) as { id: number }[];
++    expect(body.map((n) => n.id)).toEqual([1, 3]);
++  }
++});
++
++test("GET /api/notes returns all notes, newest first", async () => {
++  const res = await get("/api/notes");
++  expect(res.status).toBe(200);
++  const body = (await res.json()) as { id: number }[];
++  expect(body.map((n) => n.id)).toEqual([1, 2, 3, 4]);
++});
