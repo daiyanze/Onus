@@ -155,6 +155,30 @@ endpoint. Count cost from tokens at the endpoint's price list, not from a
 runtime's own estimate. When the next trial could pass the cap, stop the
 trials and report what ran, what it cost, and what was left.
 
+## Through a local gateway
+
+For a provider whose key must not reach any agent session (the decisive
+bench, `docs/plans/decisive-bench.md`): the owner starts, on his own
+machine, a local gateway that holds the key and speaks the Anthropic API
+on a loopback port, and maps every model name Claude Code asks for to the
+one model of the run. Then `--gateway http://127.0.0.1:<port>`:
+
+- only a loopback host is accepted;
+- the trial gets `ANTHROPIC_BASE_URL` and a placeholder
+  `ANTHROPIC_AUTH_TOKEN`, and loses every variable whose name ends in
+  `_KEY`, `_TOKEN` or `_SECRET`; with `--model`, Claude Code's model
+  variables all name that model;
+- a result whose `modelUsage` names more than one model has
+  `valid.oneModel: false`.
+
+`cost` in a result is counted call by call from the transcript, at the
+list prices of `lib/prices.mjs` (`usd`, and `peakUsd` at the provider's
+dearest hour). `--cap-usd <n>` stops before a trial when the spend so far
+plus the dearest trial seen of that arm, at the peak price, could pass
+`n`; `--cap-tokens <n>` does the same on raw tokens, for a first trial
+with no price yet. At a cap the run prints what ran, what it cost and
+how many trials were left.
+
 ## Tokens
 
 Each runtime reports its own numbers. Compare arms within one runtime and

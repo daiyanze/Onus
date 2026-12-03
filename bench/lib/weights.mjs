@@ -7,6 +7,8 @@
 export const WEIGHTS = [
   { name: "anthropic", match: /claude|opus|sonnet|haiku/i, input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
   { name: "openai", match: /gpt|codex|\bo\d/i, input: 1, output: 8, cacheRead: 0.1, cacheWrite: 1 },
+  // deepseek-v4.1-flash on OpenCode Go (lib/prices.mjs): input 0.15, output 0.60, cache read 0.003 US$ per million.
+  { name: "deepseek", match: /deepseek/i, input: 1, output: 4, cacheRead: 0.02, cacheWrite: 1 },
   { name: "unweighted", match: /(?:)/, input: 1, output: 1, cacheRead: 1, cacheWrite: 1 },
 ];
 

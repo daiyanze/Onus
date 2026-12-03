@@ -10,6 +10,7 @@ import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
 import { ARMS, checkout, cleanup } from "./lib/method.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
+import { trialCost } from "./lib/prices.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
@@ -28,6 +29,12 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
   --trials <n>          trials per arm and checkpoint; default 1
   --model <name>        passed to the runtime; the result folder is named after it
   --budget-usd <n>      Claude Code only: --max-budget-usd per trial
+  --gateway <url>       a loopback URL (127.0.0.1, localhost, [::1]) of a local gateway that
+                        holds the key: the trial gets ANTHROPIC_BASE_URL=<url> and a
+                        placeholder token, and no variable ending in _KEY, _TOKEN or _SECRET
+  --cap-usd <n>         before each trial, stop when the spend so far plus the dearest trial
+                        seen of that arm could pass n US$ (counted at the provider's peak price)
+  --cap-tokens <n>      the same on raw tokens, for a first trial with no price yet
   --timeout-min <n>     per trial; default 30
   --logs <dir>          raw runtime output; default ~/.onus-bench/logs (never in the repo)
   --results <dir>       where result files go; default bench/results
@@ -40,6 +47,7 @@ const { values: o } = parseArgs({
     runtime: { type: "string" }, arms: { type: "string", default: "none,onus" },
     checkpoints: { type: "string", default: CHECKPOINTS.join(",") }, trials: { type: "string", default: "1" },
     model: { type: "string" }, hidden: { type: "string" }, "budget-usd": { type: "string" }, "timeout-min": { type: "string", default: "30" },
+    gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" },
     logs: { type: "string", default: join(homedir(), ".onus-bench/logs") },
     results: { type: "string", default: join(BENCH, "results") },
     strict: { type: "boolean" }, keep: { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" },
@@ -50,6 +58,7 @@ if (o.help || !o.runtime) {
   process.exit(o.help ? 0 : 2);
 }
 
+const gateway = o.gateway ? loopback(o.gateway) : null;
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
 const checkpoints = o.checkpoints.split(",").map((s) => s.trim());
@@ -75,10 +84,29 @@ const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
 });
 
 let failures = 0;
+// Spend so far, and the dearest trial seen of each arm, for --cap-usd and --cap-tokens.
+const spent = { usd: 0, tokens: 0, ran: 0 };
+const dearest = new Map();
+const caps = { usd: o["cap-usd"] ? Number(o["cap-usd"]) : null, tokens: o["cap-tokens"] ? Number(o["cap-tokens"]) : null };
 try {
-  for (let t = 1; t <= trials; t++) {
+  run: for (let t = 1; t <= trials; t++) {
     for (const checkpoint of toRun) {
-      for (const arm of arms) await trial(arm, checkpoint, t);
+      for (const arm of arms) {
+        const stop = capReached(arm);
+        if (stop) {
+          const left = (trials - t + 1) * toRun.length * arms.length - (toRun.indexOf(checkpoint) * arms.length + arms.indexOf(arm));
+          console.log(`cap reached (${stop}): ran ${spent.ran} trials, cost $${spent.usd.toFixed(3)} at the peak price, ${spent.tokens} raw tokens; ${left} trials left, not run`);
+          break run;
+        }
+        const cost = await trial(arm, checkpoint, t);
+        if (cost) {
+          spent.ran++;
+          spent.usd += cost.usd;
+          spent.tokens += cost.tokens;
+          const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+          dearest.set(arm.name, { usd: Math.max(d.usd, cost.usd), tokens: Math.max(d.tokens, cost.tokens) });
+        }
+      }
     }
   }
 } finally {
@@ -92,6 +120,8 @@ async function trial(arm, checkpoint, t) {
   const text = prompt(checkpoint, arm.kind === "review-only" ? null : (ws.installed?.roles ?? null), spec.promptLines);
   const leaked = leaks(rt.name, ws.dir);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
+  // Under a gateway the trial must not see a key: check before it starts.
+  const env = trialEnv(ws.dir);
   const tag = `${rt.name} ${arm.name} ${checkpoint} #${t}`;
   if (leaked.length) console.warn(`${tag}: user-level files also load in this arm: ${leaked.join(", ")}`);
   if (o.strict && leaked.length) throw new Error("--strict: remove or move those files, or run on a clean account");
@@ -103,7 +133,7 @@ async function trial(arm, checkpoint, t) {
 
   console.log(`${tag}: running in ${ws.dir}`);
   const started = new Date();
-  const r = await runAsync(cmd, args, { cwd: ws.dir, env: trialEnv(ws.dir), timeoutMs: Number(o["timeout-min"]) * 60_000 });
+  const r = await runAsync(cmd, args, { cwd: ws.dir, env, timeoutMs: Number(o["timeout-min"]) * 60_000 });
   const durationMs = Date.now() - started.getTime();
   const usage = rt.parse(r.stdout);
 
@@ -151,6 +181,7 @@ async function trial(arm, checkpoint, t) {
     runtime: rt.name,
     model: o.model ?? null,
     modelReported: rt.reportedModel(r.stdout),
+    gateway: gateway ? true : undefined,
     arm: arm.name,
     // `none` keeps `method: null`; every other arm names its kind and its two switches.
     method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines: spec.promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
@@ -162,6 +193,10 @@ async function trial(arm, checkpoint, t) {
     timedOut: r.timedOut,
     leakedUserFiles: leaked,
     usage,
+    // US$ counted call by call from lib/prices.mjs (the transcript's calls, else the usage totals); null without a price.
+    cost: trialCost(o.model ?? rt.reportedModel(r.stdout), audit?.callUsage, usage),
+    // A trial that used a second model (a gateway mapped a name wrongly) is invalid for the decisive bench.
+    valid: { oneModel: (rt.reportedModel(r.stdout) ?? "").split(",").filter(Boolean).length <= 1 },
     // From the transcript (lib/token-audit.mjs) when the runtime leaves one; null otherwise.
     tokensByRole: audit?.byRole ?? null,
     tokensByCategory: audit?.byCategory ?? null,
@@ -177,8 +212,30 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
   if (r.code !== 0 || !usage || score.graderError) failures++;
+  // What the caps count: the counted cost at the peak price, else the runtime's own estimate.
+  const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? 0, tokens: usage?.total ?? 0 };
   const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"})` : "";
   console.log(`${tag}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
+  return capCost;
+}
+
+/** The cap the next trial of `arm` could pass, or null. Its cost is guessed as the dearest trial seen of that arm. */
+function capReached(arm) {
+  const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+  if (caps.usd !== null && spent.usd + d.usd > caps.usd) return `--cap-usd ${caps.usd}`;
+  if (caps.tokens !== null && spent.tokens + d.tokens > caps.tokens) return `--cap-tokens ${caps.tokens}`;
+  return null;
+}
+
+/** The gateway URL, refused unless its host is a loopback address. */
+function loopback(url) {
+  let host;
+  try { host = new URL(url).hostname; } catch { host = null; }
+  if (!["127.0.0.1", "localhost", "[::1]", "::1"].includes(host)) {
+    console.error(`--gateway ${url}: refused. Only a loopback host (127.0.0.1, localhost or [::1]) may hold the key.`);
+    process.exit(1);
+  }
+  return url;
 }
 
 function sha256(data) {
@@ -235,5 +292,13 @@ function trialEnv(dir) {
     env[k] = v;
   }
   env.PWD = dir;
+  if (gateway) {
+    // No key reaches the agent under test: the gateway holds it.
+    for (const k of Object.keys(env)) if (/(_KEY|_TOKEN|_SECRET)$/i.test(k)) delete env[k];
+    env.ANTHROPIC_BASE_URL = gateway;
+    env.ANTHROPIC_AUTH_TOKEN = "bench-placeholder";
+    // Every model name Claude Code asks for is the one model, so modelUsage names one model.
+    if (o.model) for (const k of ["ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"]) env[k] = o.model;
+  }
   return env;
 }

@@ -158,3 +158,9 @@ test("report.mjs: a schema 3 timeout is counted apart and left out of false done
   assert.match(table, /\| pi \| fake-model \| none \| t0 \| 0\/3 \(0\.00-0\.56\) \| requirements 5\/9; false done 1 \(1 trial with no claim left out\); timeouts 1\/3 \|/);
   assert.match(table, /\| none \| cp1 \| 0\/3 \(0\.00-0\.56\) \| [^|]*; timeouts 0\/3 \|/);
 });
+
+test("report.mjs: a deepseek-v4.1-flash row is weighted, not unweighted", () => {
+  const row = report(FIXTURES).split("\n").find((l) => l.includes("| deepseek-v4.1-flash |"));
+  assert.ok(row, "the fixture row is printed");
+  assert.ok(!row.includes("unweighted"), row);
+});
