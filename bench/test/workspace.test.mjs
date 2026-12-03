@@ -71,3 +71,9 @@ test("a result of each new arm names its kind and its two switches", () => {
   assert.equal(by["review-only"].promptLines.length, 1);
   for (const d of [results, logs]) rmSync(d, { recursive: true, force: true });
 });
+
+test("run.mjs: review-only on a checkpoint that is not a theme says \"Before you finish\" and names the installed skill", () => {
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "review-only", "--checkpoints", "cp1", "--dry-run"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /^Before you finish, have a separate agent with no context review the work with the `cross-examine` skill\. Fix what it proves\.$/m);
+});
