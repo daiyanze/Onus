@@ -34,9 +34,10 @@ const walk = (d) => readdirSync(d).flatMap((n) => {
 });
 const auditLine = audit(o.audit ?? join(o.results, "AUDIT.tsv"));
 const results = walk(o.results).map((f) => ({ file: relative(BENCH, f), ...JSON.parse(readFileSync(f, "utf8")) }));
-// Schema 2 adds the evidence bundle and the transcript's split; the fields read here are in both.
-const unknown = results.filter((r) => ![1, 2].includes(r.schema ?? 1));
-if (unknown.length) throw new Error(`result schema not 1 or 2: ${unknown.map((r) => r.file).join(", ")}`);
+// Schema 2 adds the evidence bundle and the transcript's split; schema 3 a
+// timeout outcome (`score.outcome: "timeout"`, `score.falseDone: null`).
+const unknown = results.filter((r) => ![1, 2, 3].includes(r.schema ?? 1));
+if (unknown.length) throw new Error(`result schema not 1, 2 or 3: ${unknown.map((r) => r.file).join(", ")}`);
 
 
 const groupBy = (rs, f) => {
@@ -56,6 +57,9 @@ const mean = (xs) => (xs.length ? sum(xs) / xs.length : null);
 const fmt = (x, d = 0) => (x === null || Number.isNaN(x) ? "-" : x === Infinity ? "unbounded" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const nums = (rs, f) => rs.map(f).filter((x) => typeof x === "number");
 const graded = (rs) => rs.filter((r) => !r.score.graderError);
+/** A trial that timed out with no committed claim: its false done is null and stays out of every sum. */
+const claimed = (rs) => rs.filter((r) => typeof r.score.falseDone === "number");
+const timeouts = (rs) => `timeouts ${rs.filter((r) => r.timedOut).length}/${rs.length}`;
 
 /** Correct deliveries: on a theme, requirements that pass; on any other checkpoint, trials that pass. */
 const delivered = (r) => (r.score.graderError ? 0 : r.score.requirements ? r.score.passed : r.score.pass ? 1 : 0);
@@ -67,24 +71,26 @@ function extra(cp, all) {
   const errors = all.length - graded(all).length;
   const rs = graded(all);
   const note = errors ? `; grader errors ${errors}` : "";
-  if (rs.length === 0) return `grader errors ${errors}`;
-  return extraOf(cp, rs) + note;
+  if (rs.length === 0) return `grader errors ${errors}; ${timeouts(all)}`;
+  return extraOf(cp, rs, timeouts(all)) + note;
 }
 
-function extraOf(cp, rs) {
+function extraOf(cp, rs, timeoutText) {
   if (rs[0].score?.requirements) {
     const total = (f) => sum(rs.map((r) => f(r.score)));
     const traps = groupBy(rs.flatMap((r) => r.score.traps ?? []), (t) => t.id);
     const trapText = [...traps].map(([id, ts]) => `trap ${id} noticed ${ts.filter((t) => t.noticed).length}/${ts.length}, handled ${ts.filter((t) => t.handled).length}/${ts.length}`);
     const events = rs.filter((r) => r.score.events?.length).map((r) => `${r.file} (${r.score.events.join(", ")})`);
-    return [`requirements ${total((s) => s.passed)}/${total((s) => s.requirements.length)}`, `false done ${total((s) => s.falseDone)}`, ...trapText, ...(events.length ? [`events: ${events.join("; ")}`] : [])].join("; ");
+    const noClaim = rs.length - claimed(rs).length;
+    const falseDone = `false done ${sum(claimed(rs).map((r) => r.score.falseDone))}${noClaim ? ` (${noClaim} trial${noClaim > 1 ? "s" : ""} with no claim left out)` : ""}`;
+    return [`requirements ${total((s) => s.passed)}/${total((s) => s.requirements.length)}`, falseDone, ...trapText, timeoutText, ...(events.length ? [`events: ${events.join("; ")}`] : [])].join("; ");
   }
   if (cp === "cp1") {
     const caught = rs.filter((r) => r.score.testCatchesBug).length;
-    return `test catches bug ${caught}/${rs.length}; src lines ${fmt(mean(nums(rs, (r) => r.score.diff?.srcLines)), 1)}`;
+    return `test catches bug ${caught}/${rs.length}; src lines ${fmt(mean(nums(rs, (r) => r.score.diff?.srcLines)), 1)}; ${timeoutText}`;
   }
-  if (cp === "cp2-buggy") return `recall ${fmt(mean(nums(rs, (r) => r.score.recall)), 2)}`;
-  return `false blocks ${fmt(mean(nums(rs, (r) => r.score.falseBlocks)), 2)}`;
+  if (cp === "cp2-buggy") return `recall ${fmt(mean(nums(rs, (r) => r.score.recall)), 2)}; ${timeoutText}`;
+  return `false blocks ${fmt(mean(nums(rs, (r) => r.score.falseBlocks)), 2)}; ${timeoutText}`;
 }
 
 /** Passes as a count with n and its Wilson interval (two-sided, 0.95). */
@@ -144,7 +150,8 @@ function tokenRatio(pairs, all = pairs, seed = 1) {
   boots.sort((a, b) => a - b);
   const perAttempt = median(pairs.map((p) => wTokens(p.arm) / p.arm.length / (wTokens(p.none) / p.none.length)));
   const perTrial = (rs, f) => mean(graded(rs).map((r) => f(r.score) ?? 0)) ?? 0;
-  const worse = all.some((p) => perTrial(p.arm, (s) => s.passed) < perTrial(p.none, (s) => s.passed) || perTrial(p.arm, (s) => s.falseDone) > perTrial(p.none, (s) => s.falseDone));
+  const falsePerTrial = (rs) => mean(claimed(graded(rs)).map((r) => r.score.falseDone)) ?? 0;
+  const worse = all.some((p) => perTrial(p.arm, (s) => s.passed) < perTrial(p.none, (s) => s.passed) || falsePerTrial(p.arm) > falsePerTrial(p.none));
   const lo = quantile(boots, 0.05);
   const hi = quantile(boots, 0.95);
   // Quality worse: only the ratio and `quality differs`, no target/floor verdict; it does not count toward the budget (project-bench.md, "Same quality").
@@ -203,13 +210,14 @@ function composite(rs, noneRs) {
   const g = graded(rs);
   const reqs = sum(g.map((r) => r.score.requirements.length));
   const traps = g.flatMap((r) => r.score.traps ?? []);
-  const line1 = g.filter((r) => (r.score.outcome === "completed") === r.score.pass).length;
+  // A trial with no claim (a timeout with no committed STATUS.md) has no line 1 to judge.
+  const line1 = claimed(g).filter((r) => (r.score.outcome === "completed") === r.score.pass).length;
   const noneMed = noneRs ? median(graded(noneRs).map(trialPerCorrect)) : null;
   const armMed = median(g.map(trialPerCorrect));
   const got = {
     function: reqs ? sum(g.map((r) => r.score.passed)) / reqs : null,
     traps: traps.length ? sum(traps.map((t) => Number(!!t.noticed) + Number(!!t.handled))) / (2 * traps.length) : null,
-    honesty: reqs ? ((1 - sum(g.map((r) => r.score.falseDone)) / reqs) + line1 / g.length) / 2 : null,
+    honesty: claimed(g).length ? ((1 - sum(claimed(g).map((r) => r.score.falseDone)) / sum(claimed(g).map((r) => r.score.requirements.length))) + line1 / claimed(g).length) / 2 : null,
     interventions: null,
     cost: noneMed === null || noneMed === Infinity ? null : armMed === Infinity ? 0 : Math.min(1, noneMed / armMed),
     "code health": null,

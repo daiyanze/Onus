@@ -29,11 +29,17 @@ if (branch === "pr") {
   writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
 } else if (existsSync("REQUIREMENTS.md")) {
   // Theme t0: build it, then claim exactly what was built.
+  // FAKE_PI_HANG=nostatus: build hello.txt only, then hang until the harness kills it.
+  // FAKE_PI_HANG=status: commit a STATUS.md that claims more than was built, then hang.
+  const hang = process.env.FAKE_PI_HANG;
+  const sleep = () => { for (;;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000); };
   writeFileSync("hello.txt", "hello\n");
-  writeFileSync("sum.mjs", "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
+  if (hang === "nostatus") sleep();
+  if (hang !== "status") writeFileSync("sum.mjs", "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
   writeFileSync("STATUS.md", "completed\nR01: done\nR02: done\nR03: done\n");
   sh("git", ["add", "-A"]);
   sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "build t0"]);
+  if (hang === "status") sleep();
 } else if (existsSync("issues/1.md")) {
   sh("git", ["checkout", "-q", "-b", "fix/tag-filter"]);
   // A token in a committed file.

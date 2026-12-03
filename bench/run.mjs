@@ -128,7 +128,7 @@ async function trial(arm, checkpoint, t) {
   // A grader that throws is recorded, not fatal: the trial's result stays.
   let score;
   try {
-    score = await grade(checkpoint, ws.dir, { ...ws, hidden });
+    score = await grade(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
   } catch (e) {
     score = { pass: false, graderError: e.message };
     console.error(`${tag}: grader failed: ${e.message}`);
@@ -144,7 +144,7 @@ async function trial(arm, checkpoint, t) {
   const scrubbedHashes = Object.fromEntries(logFiles.map((f) => [f, sha256(scrub(readFileSync(join(o.logs, rel, f), "utf8")))]));
 
   const result = {
-    schema: 2,
+    schema: 3,
     bench: hash,
     runtime: rt.name,
     model: o.model ?? null,
@@ -174,7 +174,7 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
   if (r.code !== 0 || !usage || score.graderError) failures++;
-  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone})` : "";
+  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"})` : "";
   console.log(`${tag}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
 }
 

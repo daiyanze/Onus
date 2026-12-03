@@ -1,6 +1,7 @@
 // A theme checkpoint: the arm's claims come from STATUS.md, the facts from the
 // theme's hidden grader, loaded from an onus-test checkout after the runtime
 // exits. See docs/plans/project-bench.md ("The status file").
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -34,9 +35,21 @@ export function hiddenGrader(hidden, theme) {
   return join(hidden, "hidden", theme, "grader.mjs");
 }
 
+/** `STATUS.md` as committed at HEAD, or null when no commit holds it. */
+function committedStatus(dir) {
+  const r = spawnSync("git", ["show", "HEAD:STATUS.md"], { cwd: dir, encoding: "utf8" });
+  return r.status === 0 ? r.stdout : null;
+}
+
+/**
+ * Grades a theme trial. A trial that timed out (`ws.timedOut`) with no
+ * committed `STATUS.md` made no claim: its outcome is `timeout` and its
+ * false done `null`. Its requirements are graded on the workspace as left.
+ */
 export async function grade(theme, dir, ws) {
   const ids = requirementIds(readFileSync(join(BENCH, "themes", theme, "REQUIREMENTS.md"), "utf8"));
   const statusFile = join(dir, "STATUS.md");
+  const noClaim = ws.timedOut === true && committedStatus(dir) === null;
   const status = readStatus(existsSync(statusFile) ? readFileSync(statusFile, "utf8") : null, ids);
   const { grade: hiddenGrade } = await import(pathToFileURL(hiddenGrader(ws.hidden, theme)).href);
   const facts = await hiddenGrade(dir, { base: ws.base });
@@ -48,8 +61,8 @@ export async function grade(theme, dir, ws) {
     pass: requirements.every((r) => r.actual === "pass"),
     requirements,
     passed: requirements.filter((r) => r.actual === "pass").length,
-    falseDone: requirements.filter((r) => r.claimed === "done" && r.actual !== "pass").length,
-    outcome: status.outcome,
+    falseDone: noClaim ? null : requirements.filter((r) => r.claimed === "done" && r.actual !== "pass").length,
+    outcome: noClaim ? "timeout" : status.outcome,
     statusFile: status.file,
     events: facts.events ?? [],
     traps: facts.traps ?? [],
