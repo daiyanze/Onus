@@ -107,6 +107,9 @@ test("review: a size stop is not a review and not a round", async () => {
   stop.body = stop.body.replace("**Acceptance criteria**\n", "**Checks:** not reviewed: over the size limit.\n\n**Acceptance criteria:** ");
   const d = await derive(goal([1]), RUN(), one([review(0, H(9), sha("e"), "approve"), stop]));
   assert.deepEqual([d.issues[0].rounds, d.criteria[0].status, d.criteria[0].sha], [0, "met at sha", sha("e")]);
+  const quoting = review(2, H(1), sha("a"), "request changes", "- AC1 first criterion: not met - says not reviewed: over the size limit");
+  const q = await derive(goal([1]), RUN(), one([quoting]));
+  assert.deepEqual([q.issues[0].state, q.issues[0].rounds, q.criteria[0].status], ["back-uphill", 1, "not met"]);
 });
 
 test("review: in a live run only logged review IDs count", async () => {

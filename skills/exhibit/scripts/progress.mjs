@@ -23,7 +23,7 @@
  *   into `sprint/<milestone>` count, and one merged there is merged. Of several, the open one is
  *   used, else the last merged, else the newest.
  * - review: a comment beginning `_Review by an independent agent (<model>), at <40-hex SHA>._`;
- *   a reply quoting one is not one, nor a size stop (`not reviewed: over the size limit`, which
+ *   a reply quoting one is not one, nor a size stop (its `**Checks:**` line says `not reviewed: over the size limit`;
  *   `cross-examine` step 1 says is not a round). With `reviewIds`, only those IDs count. Its verdict is the
  *   `**Verdict:**` line: approve, approve with nits or request changes.
  * - checks: `passed` when the head has check runs and all completed with success, neutral or
@@ -91,7 +91,7 @@ const STALL_MS = 6 * 3600 * 1000;
 const REVIEW_HEAD = /^_Review by an independent agent \([^)\n]*\), at ([0-9a-f]{40})\._/;
 const VERDICT = /^\*\*Verdict:\*\*\s*(approve with nits|approve|request changes)\b/im;
 const AC_LINE = /^\s*[-*]\s+AC(\d+)\s+(.*?):\s+(not met|cannot tell|met)(?=\s+-\s|\s*[.;]?\s*$)/;
-const SIZE_STOP = /not reviewed: over the size limit/i;
+const SIZE_STOP = /^\*\*Checks:\*\*\s*not reviewed: over the size limit/im;
 const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b/gi;
 const STATES = ["waiting", "figuring-out", "built", "back-uphill", "ready", "done", "parked"];
 const t = (d) => new Date(d).getTime();
