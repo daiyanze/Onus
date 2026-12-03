@@ -1,6 +1,6 @@
 // run.mjs with a fake runtime: what a trial records in odd cases.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -146,4 +146,34 @@ test("--parallel: a trial's time cap fires on time while another trial is being 
   assert.ok(hung, t.r.stdout + t.r.stderr);
   assert.ok(hung.durationMs < 4000, `stopped after ${hung.durationMs} ms, cap 1800`);
   clean(t);
+});
+
+/** A hidden folder whose t0 grader is the public one with `extra` added. */
+function hiddenWith(extra) {
+  const dir = mkdtempSync(join(tmpdir(), "bench-hidden-"));
+  mkdirSync(join(dir, "hidden/t0"), { recursive: true });
+  writeFileSync(join(dir, "hidden/t0/grader.mjs"), readFileSync(join(HIDDEN, "hidden/t0/grader.mjs"), "utf8") + extra);
+  return dir;
+}
+
+test("a grader that leaves a timer open does not hang the run: the grading process exits", () => {
+  const hidden = hiddenWith("\nsetInterval(() => {}, 1000);\n");
+  const results = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE, timeout: 60_000 });
+  assert.equal(r.code, 0, r.stderr + r.stdout);
+  assert.equal(JSON.parse(readFileSync(run("find", [results, "-name", "*.json"]).stdout.trim(), "utf8")).score.pass, true);
+  for (const d of [hidden, results, logs]) rmSync(d, { recursive: true, force: true });
+});
+
+test("a grader that throws a value with no message is recorded as a grader error; the run goes on", () => {
+  const hidden = hiddenWith('\nexport function grade() { throw "bad input"; }\n'.replace("export function grade", "export function grade2"));
+  writeFileSync(join(hidden, "hidden/t0/grader.mjs"), 'export function grade() { throw "bad input"; }\n');
+  const results = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--trials", "2", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE });
+  const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n");
+  assert.equal(files.length, 2, r.stderr + r.stdout);
+  for (const f of files) assert.deepEqual(JSON.parse(readFileSync(f, "utf8")).score, { pass: false, graderError: "bad input" });
+  for (const d of [hidden, results, logs]) rmSync(d, { recursive: true, force: true });
 });

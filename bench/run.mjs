@@ -70,6 +70,9 @@ if (gateway) {
     process.exit(1);
   }
 }
+/** A grader that runs longer than this is stopped, and its trial records a grader error. */
+const GRADE_TIMEOUT_MS = Number(process.env.BENCH_GRADE_TIMEOUT_MS ?? 15 * 60_000);
+
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
 const checkpoints = o.checkpoints.split(",").map((s) => s.trim());
@@ -272,10 +275,12 @@ async function trial(arm, checkpoint, t) {
  * running beside this one. Throws with the grader's message, as `grade` does.
  */
 async function gradeApart(checkpoint, dir, ws) {
-  const g = await runAsync(process.execPath, [join(BENCH, "graders/child.mjs"), JSON.stringify({ checkpoint, dir, ws })], { cwd: BENCH });
+  const g = await runAsync(process.execPath, [join(BENCH, "graders/child.mjs"), JSON.stringify({ checkpoint, dir, ws })], { cwd: BENCH, timeoutMs: GRADE_TIMEOUT_MS });
+  if (g.timedOut) throw new Error(`grader did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
   let out;
   try { out = JSON.parse(g.stdout.trim().split("\n").pop()); } catch { throw new Error(`grader process failed (${g.code}): ${g.stderr.trim().split("\n").pop() ?? ""}`); }
   if (out.error) throw new Error(out.error);
+  if (!out.score || typeof out.score !== "object") throw new Error("grader returned no score");
   return out.score;
 }
 
