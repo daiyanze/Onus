@@ -26,7 +26,7 @@ From the request: a milestone, a list of issues, or one PR. A milestone's
 issues: `gh issue list --milestone "<m>" --state all --limit 500 --json number`.
 A sprint milestone (`AGENTS.md`, "Sprint branches") is a sprint goal: pass
 `--sprint <milestone>`. `<slug>`: the milestone name in lower case, every run
-of other characters a `-`. For one PR, skip to step 6: its exhibit is the PR's
+of other characters a `-`, none at either end. For one PR, skip to step 6: its exhibit is the PR's
 `## Exhibit` section.
 
 ## 2. Derive
@@ -45,7 +45,7 @@ state or a status; if one looks wrong, say so under `## Needs you`.
 
 ## 3. Gather evidence
 
-For each issue done or ready, read its PR: the `## Exhibit` section, the
+For each issue with a PR, read it: the `## Exhibit` section, the
 review comment, `## Verification`. An issue closed with no PR: say so. Pick, per user-visible claim, the main
 evidence for its kind of work (`docs/development.md`, "Kinds of work"):
 
@@ -97,7 +97,7 @@ bun <dir>/scripts/check-exhibit.mjs .runs/exhibits/<slug>-<YYYYMMDD-HHMM>.md
 
 The file's time is UTC. Fix the page until it prints `exhibit ok`, else post nothing and report the
 problems. Then print the page. When the goal has a progress issue
-(`Progress: <goal>`, label `onus:exhibit`), post the page as a comment and
+(`Progress: <milestone>`, label `onus:exhibit`), post the page as a comment and
 read it back; only `docket` rewrites that issue's body. Else the printed page
 and the saved file are the exhibit.
 
