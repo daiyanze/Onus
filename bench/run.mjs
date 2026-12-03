@@ -72,6 +72,7 @@ if (gateway) {
 }
 /** A grader that runs longer than this is stopped, and its trial records a grader error. */
 const GRADE_TIMEOUT_MS = Number(process.env.BENCH_GRADE_TIMEOUT_MS ?? 15 * 60_000);
+if (!(GRADE_TIMEOUT_MS > 0)) throw new Error(`BENCH_GRADE_TIMEOUT_MS ${process.env.BENCH_GRADE_TIMEOUT_MS}: a number of milliseconds above 0`);
 
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
