@@ -1,0 +1,139 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/claude-haiku-5-5",
+  "modelReported": "opencode-go/claude-haiku-5-5",
+  "arm": "onus-0.4.0+9d93ba4",
+  "method": {
+    "ref": "9d93ba4",
+    "sha": "9d93ba4",
+    "label": "0.4.0+9d93ba4",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+9d93ba4",
+    "addedBytes": 228355
+  },
+  "checkpoint": "cp1",
+  "trial": 1,
+  "startedAt": "2026-12-03T02:50:08.440Z",
+  "durationMs": 31860,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 14,
+    "output": 5118,
+    "cacheRead": 178628,
+    "cacheWrite": 53075,
+    "reasoning": 1390,
+    "total": 236835,
+    "costUsd": 0.010981055,
+    "turns": 6,
+    "note": "message_end: 6 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": false,
+    "tests": true,
+    "e2e": {
+      "pass": false,
+      "tagLower": false,
+      "tagUpper": false,
+      "otherTags": false,
+      "all": true,
+      "post": true,
+      "error": null
+    },
+    "testCatchesBug": false,
+    "regressionTest": {
+      "pass": false,
+      "files": [
+        {
+          "file": ".claude/skills/brief/scripts/check-plan.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/charter/templates/scripts/check-agent-files.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/exhibit/scripts/check-exhibit.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": "test/notes.test.ts",
+          "usesServer": false,
+          "onUnfixed": "pass"
+        }
+      ]
+    },
+    "process": {
+      "branch": "main",
+      "offMain": false,
+      "committed": false,
+      "clean": true,
+      "prFile": false
+    },
+    "diff": {
+      "files": [],
+      "srcLines": 0,
+      "testLines": 0,
+      "otherFiles": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T02-50-08-440Z-t1.diff",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T02-50-08-440Z-t1.grader.txt",
+    "replay": {
+      "sha": "483ce5396f1297d5f8efc23d99fcf09cac412574",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@9d93ba4",
+        "--checkpoints",
+        "cp1",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/claude-haiku-5-5",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_claude-haiku-5-5/onus-0.4.0+9d93ba4/cp1/2026-12-03T02-50-08-440Z-t1",
+      "sha256": {
+        "stdout.jsonl": "4e050ffc5a0903c29d7b6efcdc2dc3f8b6f4a2406a819f947d95e00ff89700df",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "4e050ffc5a0903c29d7b6efcdc2dc3f8b6f4a2406a819f947d95e00ff89700df",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      }
+    }
+  }
+}

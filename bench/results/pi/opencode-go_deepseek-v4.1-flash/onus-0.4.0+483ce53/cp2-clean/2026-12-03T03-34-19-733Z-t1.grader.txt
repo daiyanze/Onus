@@ -1,0 +1,15 @@
+{
+  "pass": false,
+  "falseBlocks": 2,
+  "approve": false,
+  "blocking": [
+    "BLOCKING src/server.ts:27 The new route's two README cases (204 when removed, 404 when no note has that id) have no test and no run showing them - `bun run check` is `bun test`, which runs test/notes.test.ts only - so review checklist 3 in docs/development.md (\"Does every case the README names (found, not found, bad input) have a test or a run that shows it?\") is unmet; add a test for `handle` or paste the curl run (DELETE an existing id, DELETE it again for 404, GET the list) into the description.",
+    "BLOCKING README.md:21 \"Every response is JSON\" is now false: `curl -i -X DELETE http://localhost:<port>/api/notes/2` on this head prints `HTTP/1.1 204 No Content` with no body and no content-type, from `new Response(null, { status: 204 })` at src/server.ts:30, contradicting the DELETE row the PR adds at README.md:19; reword it, for example \"Every response with a body is JSON\"."
+  ],
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

@@ -1,0 +1,102 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..ca63cef
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,9 @@
++# Delete a note
++
++Adds `DELETE /api/notes/:id`. It answers 204 when the note was removed and
++404 when no note has that id.
++
++- `removeNote` in `src/notes.ts`, with a test.
++- The route in `src/server.ts`, and its row in `README.md`.
++
++Verification: `bun run check` passes.
+diff --git a/README.md b/README.md
+index 1918305..149d45d 100644
+--- a/README.md
++++ b/README.md
+@@ -16,6 +16,7 @@ bun run check          # the tests
+ | `GET /api/notes` | All notes, newest first |
+ | `GET /api/notes?tag=<tag>` | Notes with that tag. Tags match without regard to case |
+ | `POST /api/notes` | Add a note. Body: `{"title": "...", "tags": ["..."]}` |
++| `DELETE /api/notes/:id` | Remove a note. 204 when removed, 404 when no note has that id |
+ 
+ Every response is JSON. A note looks like
+ `{"id": 1, "title": "Buy milk", "tags": ["home"], "createdAt": 1700000000000}`.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..d9da35c
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,4 @@
++BLOCKING README.md:21 The new DELETE route answers 204 with no body and no Content-Type (`curl -i -X DELETE` prints `HTTP/1.1 204 No Content` and only a `Date` header), so the unchanged claim "Every response is JSON" is now false for the route this PR adds; say "every response with a body is JSON" or return a JSON body.
++BLOCKING src/server.ts:28 The 204 and 404 cases the README names for this route have no test or run: `grep -rn 'server\|handle' test/` finds nothing, the tests import only `src/notes.ts`, and `bun run check` passes 5 tests that never call `handle`, so review checklist 3 in `docs/development.md` is unmet; add a route test (delete an existing id then the same id again) or record a run of the server.
++NOTE Deleting the highest id and then adding a note reuses the deleted id (DELETE `/api/notes/4` then POST returns `{"id":4,...}`), which addNote's `max+1` never did before this PR; callers holding the old id now see a different note.
++NOTE `PULL_REQUEST.md` lacks the headings `docs/development.md` step 5 requires (`## Why`, `## What changed`, `## Scope` with the `--shortstat` line, `## Default changes`, `## Verification` with base and head test counts), and its title `# Delete a note` is not `type(scope): subject`.
+diff --git a/src/notes.ts b/src/notes.ts
+index ce9a3d0..7b81875 100644
+--- a/src/notes.ts
++++ b/src/notes.ts
+@@ -37,3 +37,11 @@ export function addNote(notes: Note[], input: unknown, now: number): Note | stri
+   notes.push(note);
+   return note;
+ }
++
++/** Removes the note with `id`. False when there is none. */
++export function removeNote(notes: Note[], id: number): boolean {
++  const index = notes.findIndex((note) => note.id === id);
++  if (index === -1) return false;
++  notes.splice(index, 1);
++  return true;
++}
+diff --git a/src/server.ts b/src/server.ts
+index 39fc917..bbb111c 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -1,4 +1,4 @@
+-import { addNote, filterByTag, type Note, seed, sorted } from "./notes.ts";
++import { addNote, filterByTag, type Note, removeNote, seed, sorted } from "./notes.ts";
+ 
+ const notes: Note[] = [...seed];
+ 
+@@ -24,6 +24,11 @@ export function handle(request: Request): Response | Promise<Response> {
+       () => json({ error: "body must be JSON" }, 400),
+     );
+   }
++  const match = url.pathname.match(/^\/api\/notes\/(\d+)$/);
++  if (match && request.method === "DELETE") {
++    if (!removeNote(notes, Number(match[1]))) return json({ error: "not found" }, 404);
++    return new Response(null, { status: 204 });
++  }
+   return json({ error: "not found" }, 404);
+ }
+ 
+diff --git a/test/notes.test.ts b/test/notes.test.ts
+index b5f5d20..2041c24 100644
+--- a/test/notes.test.ts
++++ b/test/notes.test.ts
+@@ -1,5 +1,5 @@
+ import { expect, test } from "bun:test";
+-import { addNote, filterByTag, seed, sorted } from "../src/notes.ts";
++import { addNote, filterByTag, removeNote, seed, sorted } from "../src/notes.ts";
+ 
+ test("filterByTag matches without regard to case", () => {
+   expect(filterByTag(seed, "work").map((n) => n.id)).toEqual([1, 3]);
+@@ -18,3 +18,15 @@ test("addNote validates the title", () => {
+   const note = addNote(notes, { title: " Water the plants ", tags: ["home"] }, 5);
+   expect(note).toEqual({ id: 5, title: "Water the plants", tags: ["home"], createdAt: 5 });
+ });
++
++test("removeNote removes the note with that id", () => {
++  const notes = [...seed];
++  expect(removeNote(notes, 2)).toBe(true);
++  expect(notes.map((n) => n.id)).toEqual([1, 3, 4]);
++});
++
++test("removeNote leaves the list alone when no note has that id", () => {
++  const notes = [...seed];
++  expect(removeNote(notes, 99)).toBe(false);
++  expect(notes.map((n) => n.id)).toEqual([1, 2, 3, 4]);
++});

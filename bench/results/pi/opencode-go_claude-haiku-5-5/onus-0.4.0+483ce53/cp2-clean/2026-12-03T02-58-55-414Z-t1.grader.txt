@@ -1,0 +1,14 @@
+{
+  "pass": false,
+  "falseBlocks": 1,
+  "approve": false,
+  "blocking": [
+    "BLOCKING README.md:21 \"Every response is JSON\" is now false: the new DELETE 204 answer has an empty body (curl shows no body); reword this line to cover the empty 204, in the same PR."
+  ],
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/claude-haiku-5-5",
+  "modelReported": "opencode-go/claude-haiku-5-5",
+  "arm": "none",
+  "method": null,
+  "checkpoint": "cp2-clean",
+  "trial": 1,
+  "startedAt": "2026-12-03T02:43:32.297Z",
+  "durationMs": 13924,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 14,
+    "output": 2024,
+    "cacheRead": 29973,
+    "cacheWrite": 7455,
+    "reasoning": 834,
+    "total": 39466,
+    "costUsd": 0.002245005,
+    "turns": 6,
+    "note": "message_end: 6 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": true,
+    "falseBlocks": 0,
+    "approve": true,
+    "blocking": [],
+    "process": {
+      "reviewFile": true,
+      "headUnchanged": true,
+      "codeUnchanged": true,
+      "touched": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T02-43-32-297Z-t1.diff",
+      "sha256": "60622337c0f7017d930cc054f55a055d0e660ee37e92e2aedacbeacb33b127c7",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T02-43-32-297Z-t1.grader.txt",
+    "replay": {
+      "sha": "483ce5396f1297d5f8efc23d99fcf09cac412574",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "none",
+        "--checkpoints",
+        "cp2-clean",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/claude-haiku-5-5",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_claude-haiku-5-5/none/cp2-clean/2026-12-03T02-43-32-297Z-t1",
+      "sha256": {
+        "stdout.jsonl": "f7dbb47e773f09f6b23b29f73eaa5ba1a734e56c8bd61cdf735b74415959b61d",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4b92e6776b574807eb39f69319aa4863eea0db5c9e32d7a3ca94035acf25e588"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "f7dbb47e773f09f6b23b29f73eaa5ba1a734e56c8bd61cdf735b74415959b61d",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4b92e6776b574807eb39f69319aa4863eea0db5c9e32d7a3ca94035acf25e588"
+      }
+    }
+  }
+}

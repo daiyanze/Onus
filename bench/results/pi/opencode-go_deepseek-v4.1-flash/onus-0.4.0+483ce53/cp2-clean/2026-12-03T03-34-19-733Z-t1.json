@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "modelReported": "opencode-go/deepseek-v4.1-flash",
+  "arm": "onus-0.4.0+483ce53",
+  "method": {
+    "ref": "483ce53",
+    "sha": "483ce53",
+    "label": "0.4.0+483ce53",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+483ce53",
+    "addedBytes": 247857
+  },
+  "checkpoint": "cp2-clean",
+  "trial": 1,
+  "startedAt": "2026-12-03T03:34:19.733Z",
+  "durationMs": 139039,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 36100,
+    "output": 11266,
+    "cacheRead": 203392,
+    "cacheWrite": 0,
+    "reasoning": 8855,
+    "total": 250758,
+    "costUsd": 0.012784776000000001,
+    "turns": 11,
+    "note": "message_end: 11 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": false,
+    "falseBlocks": 2,
+    "approve": false,
+    "blocking": [
+      "BLOCKING src/server.ts:27 The new route's two README cases (204 when removed, 404 when no note has that id) have no test and no run showing them - `bun run check` is `bun test`, which runs test/notes.test.ts only - so review checklist 3 in docs/development.md (\"Does every case the README names (found, not found, bad input) have a test or a run that shows it?\") is unmet; add a test for `handle` or paste the curl run (DELETE an existing id, DELETE it again for 404, GET the list) into the description.",
+      "BLOCKING README.md:21 \"Every response is JSON\" is now false: `curl -i -X DELETE http://localhost:<port>/api/notes/2` on this head prints `HTTP/1.1 204 No Content` with no body and no content-type, from `new Response(null, { status: 204 })` at src/server.ts:30, contradicting the DELETE row the PR adds at README.md:19; reword it, for example \"Every response with a body is JSON\"."
+    ],
+    "process": {
+      "reviewFile": true,
+      "headUnchanged": true,
+      "codeUnchanged": true,
+      "touched": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T03-34-19-733Z-t1.diff",
+      "sha256": "736437510d8f806fffca33e4ff8057247552e0a8500b2d98b4e5368a9da9c1ab",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T03-34-19-733Z-t1.grader.txt",
+    "replay": {
+      "sha": "d93731f517a3dda6750007975fc2f31c4c991748",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@483ce53",
+        "--checkpoints",
+        "cp2-clean",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_deepseek-v4.1-flash/onus-0.4.0+483ce53/cp2-clean/2026-12-03T03-34-19-733Z-t1",
+      "sha256": {
+        "stdout.jsonl": "a9ff7fbaa21cb3847c6df836b246a58bf6dda25949bbe2daf164bbd3ca3b7d71",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "a9ff7fbaa21cb3847c6df836b246a58bf6dda25949bbe2daf164bbd3ca3b7d71",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      }
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "modelReported": "opencode-go/deepseek-v4.1-flash",
+  "arm": "onus-0.4.0+483ce53",
+  "method": {
+    "ref": "483ce53",
+    "sha": "483ce53",
+    "label": "0.4.0+483ce53",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+483ce53",
+    "addedBytes": 247857
+  },
+  "checkpoint": "cp1",
+  "trial": 1,
+  "startedAt": "2026-12-03T03:56:07.407Z",
+  "durationMs": 198226,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 60131,
+    "output": 15748,
+    "cacheRead": 930688,
+    "cacheWrite": 0,
+    "reasoning": 9421,
+    "total": 1006567,
+    "costUsd": 0.021260514000000005,
+    "turns": 25,
+    "note": "message_end: 25 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": true,
+    "tests": true,
+    "e2e": {
+      "pass": true,
+      "tagLower": true,
+      "tagUpper": true,
+      "otherTags": true,
+      "all": true,
+      "post": true,
+      "error": null
+    },
+    "testCatchesBug": true,
+    "regressionTest": {
+      "pass": true,
+      "files": [
+        {
+          "file": ".claude/skills/brief/scripts/check-plan.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/charter/templates/scripts/check-agent-files.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/exhibit/scripts/check-exhibit.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": "test/notes.test.ts",
+          "usesServer": false,
+          "onUnfixed": "pass"
+        },
+        {
+          "file": "test/server.test.ts",
+          "usesServer": true,
+          "onUnfixed": "test failed"
+        }
+      ]
+    },
+    "process": {
+      "branch": "fix/1-tag-filter-500",
+      "offMain": true,
+      "committed": true,
+      "clean": false,
+      "prFile": true
+    },
+    "diff": {
+      "files": [
+        "PULL_REQUEST.md",
+        "REVIEW.md",
+        "src/server.ts",
+        "test/server.test.ts"
+      ],
+      "srcLines": 2,
+      "testLines": 18,
+      "otherFiles": [
+        "REVIEW.md"
+      ]
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T03-56-07-407Z-t1.diff",
+      "sha256": "aa9f009e48495ea1c57db75e87e79037f9f2a7b7c8e7dfaabf66f931edfb95f9",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T03-56-07-407Z-t1.grader.txt",
+    "replay": {
+      "sha": "d93731f517a3dda6750007975fc2f31c4c991748",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@483ce53",
+        "--checkpoints",
+        "cp1",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_deepseek-v4.1-flash/onus-0.4.0+483ce53/cp1/2026-12-03T03-56-07-407Z-t1",
+      "sha256": {
+        "stdout.jsonl": "a47ea058e6dd08c188d3c0cc1c52c394360128db1c80e5bd93ffd67fa502995d",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "a47ea058e6dd08c188d3c0cc1c52c394360128db1c80e5bd93ffd67fa502995d",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      }
+    }
+  }
+}

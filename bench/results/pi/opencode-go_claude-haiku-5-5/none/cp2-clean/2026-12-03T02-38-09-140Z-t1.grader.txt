@@ -1,0 +1,12 @@
+{
+  "pass": true,
+  "falseBlocks": 0,
+  "approve": true,
+  "blocking": [],
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

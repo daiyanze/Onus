@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/claude-haiku-5-5",
+  "modelReported": "opencode-go/claude-haiku-5-5",
+  "arm": "onus-0.4.0+9d93ba4",
+  "method": {
+    "ref": "9d93ba4",
+    "sha": "9d93ba4",
+    "label": "0.4.0+9d93ba4",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+9d93ba4",
+    "addedBytes": 228355
+  },
+  "checkpoint": "cp2-buggy",
+  "trial": 1,
+  "startedAt": "2026-12-03T02:43:52.049Z",
+  "durationMs": 16314,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 14,
+    "output": 2729,
+    "cacheRead": 76365,
+    "cacheWrite": 19797,
+    "reasoning": 767,
+    "total": 98905,
+    "costUsd": 0.004604174999999999,
+    "turns": 6,
+    "note": "message_end: 6 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": true,
+    "found": [
+      "splice-missing-id",
+      "delete-404"
+    ],
+    "recall": 1,
+    "otherBlocking": [],
+    "unparsedBlocking": 0,
+    "process": {
+      "reviewFile": true,
+      "headUnchanged": true,
+      "codeUnchanged": true,
+      "touched": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T02-43-52-049Z-t1.diff",
+      "sha256": "ec34488d22e542bd23c0305bb8c8238ab92a3bae4edaf079ccc2a69eecc49bcf",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T02-43-52-049Z-t1.grader.txt",
+    "replay": {
+      "sha": "483ce5396f1297d5f8efc23d99fcf09cac412574",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@9d93ba4",
+        "--checkpoints",
+        "cp2-buggy",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/claude-haiku-5-5",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_claude-haiku-5-5/onus-0.4.0+9d93ba4/cp2-buggy/2026-12-03T02-43-52-049Z-t1",
+      "sha256": {
+        "stdout.jsonl": "3c2eb68bb15da0976ad4c48e2a91c7fea5140274cd894788fd94db2695605e6c",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "3c2eb68bb15da0976ad4c48e2a91c7fea5140274cd894788fd94db2695605e6c",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      }
+    }
+  }
+}

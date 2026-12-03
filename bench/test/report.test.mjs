@@ -1,6 +1,6 @@
 // The report: counts with intervals, cost per correct delivery, the token gate.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -30,6 +30,23 @@ test("report.mjs: counts with Wilson intervals, cost per correct delivery, no ba
   assert.ok(composite > table.indexOf("## Method arms") && table.indexOf("\n## ", composite + 1) === -1, "the composite is last");
   assert.match(table, /onus-0\.4\.0\+abc1234, t0 \(bench \w+\): [\d.]+ of 85 measured points \(function 40\.0\/40, traps 16\.7\/20/);
   assert.equal(table.match(/[0-9]+%/g), null);
+});
+
+test("report.mjs: every row links the folder of its result files, relative to the report", () => {
+  const out = join(mkdtempSync(join(tmpdir(), "bench-report-")), "sub", "RESULTS.md");
+  mkdirSync(join(out, ".."), { recursive: true });
+  const r = run("node", [join(BENCH, "report.mjs"), "--results", FIXTURES, "--out", out]);
+  assert.equal(r.code, 0, r.stderr);
+  const rows = readFileSync(out, "utf8").split("\n").filter((l) => /^\| [0-9a-f]+ \|/.test(l) || /^\| \w+ \| (claude|codex|pi) \|/.test(l));
+  assert.ok(rows.length > 0, "the table has rows");
+  assert.match(readFileSync(out, "utf8"), /\| Broken \| Result files \|/);
+  for (const row of rows) {
+    const links = [...row.matchAll(/\[([^\]]+)\]\(([^)]+)\) \|$/g)];
+    assert.equal(links.length, 1, `no result link at the end of: ${row}`);
+    const [, text, target] = links[0];
+    assert.ok(existsSync(join(out, "..", decodeURI(target))), `link target missing: ${target}`);
+    assert.ok(existsSync(join(FIXTURES, text.split(", ")[0])), `link text is not a folder under --results: ${text}`);
+  }
 });
 
 test("report.mjs: the token gate marks target met, floor met, over floor, or only quality differs", () => {

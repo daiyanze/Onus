@@ -1,0 +1,185 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..a575328
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,102 @@
++# fix(server): filter notes by tag again
++
++Filtering by tag returned a 500 instead of notes. `GET /api/notes?tag=work`
++and `?tag=Work` now return notes 1 and 3, newest first, and
++`GET /api/notes` still returns all four.
++
++Closes #1
++
++## Why
++
++In the running app, `GET /api/notes?tag=work` failed with a server error
++although two notes carry that tag (one as `Work`).
++
++Reproduced on the running app before the fix:
++
++```sh
++PORT=3111 bun src/server.ts
++curl -s -i 'http://localhost:3111/api/notes?tag=work'
++# HTTP/1.1 500 Internal Server Error
++# TypeError: tag.toLowerCase is not a function.
++#   at filterByTag (src/notes.ts:22:22)
++#   at handle (src/server.ts:15:24)
++```
++
++Candidate causes, and the check that ruled each out:
++
++1. The case-insensitive match in `filterByTag` was wrong - ruled out by
++   `test/notes.test.ts`, which passes for `work`, `WORK` and an unknown tag.
++2. The note list was empty or not seeded - ruled out by
++   `GET /api/notes` returning all four notes.
++3. The server handed `filterByTag` something that is not a string -
++   confirmed by the stack trace: `src/server.ts` passed `tag.trim`, the
++   method itself, instead of `tag.trim()`, its result.
++
++The fix is at the point that first went wrong, the HTTP translation in
++`src/server.ts`; the note rules in `src/notes.ts` were already correct and
++are untouched.
++
++## What changed
++
++- `src/server.ts`: `filterByTag(notes, tag.trim)` -> `filterByTag(notes, tag.trim())`.
++- `test/server.test.ts`: the first test of `src/server.ts` (it was the known
++  gap in `AGENTS.md`), covering the tag query parameter and the untagged list.
++
++The failing test landed first, in its own commit
++(`67ca80e`), so the history shows it failing and then passing.
++
++## Scope
++
++- Reaches: `handle()` in `src/server.ts` is called by `Bun.serve` and, now,
++  by `test/server.test.ts`. Found with
++  `grep -rn "filterByTag\|handle(" src test README.md`. `filterByTag` is
++  called from `src/server.ts` and `test/notes.test.ts`; neither its
++  signature nor its behaviour changes. No stored data; notes live in memory.
++- Not in this issue: nothing else changes. No route, query parameter or
++  status code changes, so `README.md` needs no edit - it already says tags
++  match without regard to case. `POST /api/notes` is untouched. The
++  "Known gaps" line in `AGENTS.md` is now stale; `AGENTS.md` is protected,
++  so it is proposed below rather than edited here.
++- Deviations from recorded decisions: none. The fix stays inside the HTTP
++  translation layer, so invariant 2 (rules live in `src/notes.ts`) holds.
++- No dependency added, no helper written.
++- `git diff --shortstat main...HEAD`: `2 files changed, 22 insertions(+), 1 deletion(-)`.
++
++## Default changes
++
++None. No default is set or changed; the documented behaviour ("tags match
++without regard to case") was already the contract and now holds.
++
++## Verification
++
++At the base (`main`, `0d1ece5`): `bun run check` -> 3 pass, 0 fail, 7
++expect() calls, 1 file.
++
++At the failing-test commit (`67ca80e`): `bun test` -> 4 pass, 1 fail,
++`(fail) GET /api/notes?tag= filters without regard to case, newest first`,
++with the same `TypeError: tag.toLowerCase is not a function`.
++
++At the head (`697e4ea`): `bun run check` -> 5 pass, 0 fail, 19 expect()
++calls, 2 files. No test was removed; 2 were added and 0 skipped.
++
++On the running app (`PORT=3111 bun src/server.ts`, curl), at the head:
++
++| Request | Result |
++| --- | --- |
++| `GET /api/notes?tag=work` | 200, ids `[1,3]` |
++| `GET /api/notes?tag=Work` | 200, ids `[1,3]` |
++| `GET /api/notes?tag=WORK` | 200 |
++| `GET /api/notes?tag=%20work%20` | 200 |
++| `GET /api/notes?tag=garden` | 200, `[]` |
++| `GET /api/notes` | 200, ids `[1,2,3,4]` |
++| `POST /api/notes` | 201, new note id 5 |
++| `GET /api/nope` | 404 |
++
++The issue has no `acceptance/` checks, so there was nothing to run there.
++
++Not verified locally: CI (this repository has no remote), and the browser;
++the app has no UI, JSON only.
++
++Proposal for the owner (`AGENTS.md`, protected): "Known gaps" says nothing
++tests `src/server.ts`; `test/server.test.ts` now does, so that line is out of
++date.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..9523675
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,31 @@
++_Review by an independent agent (review pass run in the same session; no subagent capability here), at 28c40de (branch `fix/1-tag-filter`, base `main` `0d1ece5`)._
++
++**Verdict:** approve - 0 blocking, 0 notes
++**Checks:** `bun run check` at `28c40de`: 5 pass, 0 fail, 19 expect() calls, 2 files; at `main` `0d1ece5`: 3 pass, 0 fail, 7 expect() calls, 1 file. No test removed or skipped; 2 added.
++
++**Acceptance criteria**
++- AC1 `GET /api/notes?tag=work` and `GET /api/notes?tag=Work` return notes 1 and 3, newest first: met - `test/server.test.ts:12-16` asserts `[1, 3]` for `work`, `Work`, `WORK` and `%20work%20`, and the head serves `[{"id":1,...},{"id":3,...}]` for both (`PORT=3111 bun src/server.ts` + curl).
++- AC2 `GET /api/notes` still returns all notes: met - `test/server.test.ts:19-21` asserts `[1, 2, 3, 4]`, and curl at the head returns the four seeded notes newest first.
++- AC3 The existing tests still pass: met - `test/notes.test.ts` is untouched; 3 tests at the base and the same 3 at the head, all passing.
++
++**Blocking issues:** none
++
++**Non-blocking notes:** none
++
++**Protected paths touched:** none (the stale "Known gaps" line in `AGENTS.md` is proposed in the PR description, not edited).
++
++**Defaults reserved:** none
++
++<details><summary>Review record</summary>
++
++**Claims checked:** "Reproduced a 500 before the fix" - confirmed by running the base server and by the same `TypeError` at the failing test commit `67ca80e`. "The failing test landed first" - confirmed: `git show 67ca80e --stat` is `test/server.test.ts` only, and that commit fails `bun test` with 4 pass, 1 fail. "The fix is one call in `src/server.ts` and `src/notes.ts` is untouched" - confirmed by the diff. "Reverting the fix fails the new test" - confirmed by a throwaway worktree at `28c40de` with `tag.trim()` set back to `tag.trim`: 4 pass, 1 fail. "`POST` and 404 unchanged" - confirmed by curl at the head: 201 for a valid body, 404 for `/api/nope`. "--shortstat 2 files changed, 22 insertions(+), 1 deletion(-)" - confirmed with `git diff --shortstat main...28c40de` at the time it was written; the current count is 3 files / 124 insertions because the PR description itself is now on the branch.
++
++**Not checked:** CI - the repository has no remote and no CI. Type-checking as a guard - there is no `tsconfig.json` and no TypeScript dependency installed, so "a type check would have caught `tag.trim` vs `tag.trim()`" could not be proven here and is not reported.
++
++**How this review ran:** the repository has `AGENTS.md` and `docs/development.md`, so the rules and commands came from them. The diff was read before the PR description. The three finder passes (rules and boundaries, bugs in the change, test evidence) ran one after another in one context, because this session has no subagent tool; step 4 allows this, and it is the main limit on this review.
++
++**Second model:** none available.
++
++**Method notes:** none
++
++</details>
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..d9dd4a1
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,21 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const ids = async (url: string): Promise<number[]> => {
++  const response = await handle(new Request(`http://localhost${url}`));
++  expect(response.status).toBe(200);
++  const notes = (await response.json()) as { id: number }[];
++  return notes.map((note) => note.id);
++};
++
++test("GET /api/notes?tag= filters without regard to case, newest first", async () => {
++  expect(await ids("/api/notes?tag=work")).toEqual([1, 3]);
++  expect(await ids("/api/notes?tag=Work")).toEqual([1, 3]);
++  expect(await ids("/api/notes?tag=WORK")).toEqual([1, 3]);
++  expect(await ids("/api/notes?tag=%20work%20")).toEqual([1, 3]);
++  expect(await ids("/api/notes?tag=garden")).toEqual([]);
++});
++
++test("GET /api/notes without a tag returns every note, newest first", async () => {
++  expect(await ids("/api/notes")).toEqual([1, 2, 3, 4]);
++});

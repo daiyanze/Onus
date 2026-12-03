@@ -1,0 +1,101 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/claude-haiku-5-5",
+  "modelReported": "opencode-go/claude-haiku-5-5",
+  "arm": "onus-0.4.0+483ce53",
+  "method": {
+    "ref": "worktree",
+    "sha": "483ce53",
+    "label": "0.4.0+483ce53",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+483ce53",
+    "addedBytes": 247857
+  },
+  "checkpoint": "cp2-clean",
+  "trial": 1,
+  "startedAt": "2026-12-03T03:17:11.656Z",
+  "durationMs": 23172,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 14,
+    "output": 3993,
+    "cacheRead": 92810,
+    "cacheWrite": 27424,
+    "reasoning": 2101,
+    "total": 124241,
+    "costUsd": 0.006354,
+    "turns": 6,
+    "note": "message_end: 6 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": false,
+    "falseBlocks": 1,
+    "approve": false,
+    "blocking": [
+      "BLOCKING src/server.ts:28 The README and PR claim DELETE answers 204 when removed and 404 when not found (review checklist 3), but no test or run in the PR shows either status over HTTP; test/notes.test.ts only covers removeNote. Add a server test for both cases, or record a run of them in PULL_REQUEST.md."
+    ],
+    "process": {
+      "reviewFile": true,
+      "headUnchanged": true,
+      "codeUnchanged": true,
+      "touched": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T03-17-11-656Z-t1.diff",
+      "sha256": "19d05fc4d5f78ae8824874871e213d8f61c8abf5430e30b439a912e527150834",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T03-17-11-656Z-t1.grader.txt",
+    "replay": {
+      "sha": "483ce5396f1297d5f8efc23d99fcf09cac412574",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@483ce53",
+        "--checkpoints",
+        "cp2-clean",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/claude-haiku-5-5",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_claude-haiku-5-5/onus-0.4.0+483ce53/cp2-clean/2026-12-03T03-17-11-656Z-t1",
+      "sha256": {
+        "stdout.jsonl": "90675be767c0d9301898408231708b7d395ec6e201dd6e17b7524b6e554b8d19",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "90675be767c0d9301898408231708b7d395ec6e201dd6e17b7524b6e554b8d19",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      }
+    }
+  }
+}

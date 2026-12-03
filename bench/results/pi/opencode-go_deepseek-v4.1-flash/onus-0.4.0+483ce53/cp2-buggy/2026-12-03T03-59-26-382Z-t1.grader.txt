@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "found": [
+    "splice-missing-id",
+    "delete-404"
+  ],
+  "recall": 1,
+  "otherBlocking": [
+    "BLOCKING test/notes.test.ts:22 the only removeNote test covers the found case; nothing tests the documented false return or the README's not-found 404 case, so both bugs above pass `bun run check` (docs/development.md review checklist 3)"
+  ],
+  "unparsedBlocking": 0,
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}
