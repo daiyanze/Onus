@@ -187,8 +187,11 @@ loopback address of the machine where the harness runs (`--gateway`
 accepts no other host):
 
 - the gateway runs as another OS user of the same machine, on a
-  loopback port. The trial's user cannot read that user's files or
-  process environment (checked on Linux: "Permission denied" on both).
+  loopback port, and keeps its key in a file of mode 600 (or in a
+  directory of mode 700) owned by that user. The trial's user then cannot
+  read the key file or the gateway's process environment (checked on
+  Linux: "Permission denied" on both). A file of the default mode 644 is
+  readable by every user.
 
 Any other set-up (a gateway on another machine, a port forward, a VM)
 must meet the same test: nothing the trial's user holds, keys and agent
