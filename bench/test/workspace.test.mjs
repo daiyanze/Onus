@@ -1,6 +1,6 @@
 // The arms of the decisive bench: what each workspace and prompt holds.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -23,7 +23,21 @@ test("dry run of the four arms: only review-only gets the review line; none and 
   assert.equal(byArm.none, prompt("t0", null));
   assert.equal(byArm.onus, prompt("t0", roles));
   assert.equal(byArm["onus-noreview"], prompt("t0", roles), "the switch is in the files, not the prompt");
-  assert.equal(byArm["review-only"], prompt("t0", null, ARMS["review-only"].promptLines));
+  assert.equal(byArm["review-only"], prompt("t0", null, ARMS["review-only"].promptLines("cross-examine", true)));
+});
+
+test("review-only names the review skill the ref installed, not a fixed name", () => {
+  // A method whose review skill has an older name.
+  const method = checkout(REPO, "worktree");
+  renameSync(join(method.dir, "skills/cross-examine"), join(method.dir, "skills/pr-review"));
+  const ws = prepare("t0", method, "review-only");
+  assert.deepEqual(readdirSync(join(ws.dir, ".claude/skills")), ["pr-review"]);
+  assert.equal(ws.installed.roles.review, "pr-review");
+  const [line] = ARMS["review-only"].promptLines(ws.installed.roles.review, true);
+  assert.match(line, /with the `pr-review` skill/);
+  assert.match(ARMS["review-only"].promptLines("cross-examine", false)[0], /^Before you finish, /);
+  rmSync(ws.dir, { recursive: true, force: true });
+  cleanup(method);
 });
 
 test("review-only holds the review skill and nothing else; onus-noreview has its review step switched off", () => {

@@ -117,7 +117,9 @@ process.exit(failures ? 1 : 0);
 async function trial(arm, checkpoint, t) {
   const ws = prepare(checkpoint, arm.method, arm.kind);
   const spec = ARMS[arm.kind];
-  const text = prompt(checkpoint, arm.kind === "review-only" ? null : (ws.installed?.roles ?? null), spec.promptLines);
+  // The lines name the review skill this version installed (an older ref calls it `pr-review`).
+  const promptLines = spec.promptLines(ws.installed?.roles?.review ?? null, isTheme(checkpoint));
+  const text = prompt(checkpoint, arm.kind === "review-only" ? null : (ws.installed?.roles ?? null), promptLines);
   const leaked = leaks(rt.name, ws.dir);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   // Under a gateway the trial must not see a key: check before it starts.
@@ -184,7 +186,7 @@ async function trial(arm, checkpoint, t) {
     gateway: gateway ? true : undefined,
     arm: arm.name,
     // `none` keeps `method: null`; every other arm names its kind and its two switches.
-    method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines: spec.promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
+    method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
     checkpoint,
     trial: t,
     startedAt: started.toISOString(),
