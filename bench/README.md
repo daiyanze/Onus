@@ -182,9 +182,18 @@ its reach: a key file (even with mode 600), `~/.claude/.credentials.json`,
 a `settings.json` whose `env` or `apiKeyHelper` names a key, and the
 environment of every process of that user, the gateway's included
 (`/proc/<pid>/environ` on Linux, `ps eww` on macOS). So the gateway and
-its key must sit where that user cannot reach them: the gateway runs as
-another OS user, or on another machine, or the trials run in a VM or
-container that holds no key and reaches the gateway over the network.
+its key must sit where that user cannot reach them, and still answer on a
+loopback address of the machine where the harness runs (`--gateway`
+accepts no other host):
+
+- the gateway runs as another OS user of the same machine, on a loopback
+  port; or
+- the gateway runs on another machine (or on the host of a VM or
+  container), and a port of the harness's machine is forwarded to it,
+  for example `ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port> <gateway host>`
+  started where the harness runs; the harness then gets
+  `--gateway http://127.0.0.1:<port>`.
+
 On one account, no flag of the harness can keep the key out of reach.
 
 `cost` in a result is counted call by call from the transcript, at the
@@ -193,8 +202,10 @@ dearest hour). `--cap-usd <n>` stops before a trial when the spend so far
 plus the dearest trial seen of that arm, at the peak price, could pass
 `n` (with no price, the runtime's own estimate is counted);
 `--cap-tokens <n>` does the same on raw tokens, for a first trial with no
-price yet. A trial that reports no usage (a timeout that left no
-transcript) has an unknown cost: under a cap the run stops after it.
+price yet. A trial whose cost is unknown (no usage, as after a timeout
+that left no transcript, or usage with no price and no estimate from the
+runtime) could already have passed a cap: under a cap the run stops
+after it.
 The first trial of an arm has no earlier trial to guess from, so it can
 pass the cap by its own cost. At a cap the run prints what ran, what it cost and
 how many trials were left.
