@@ -190,9 +190,14 @@ accepts no other host):
   port; or
 - the gateway runs on another machine (or on the host of a VM or
   container), and a port of the harness's machine is forwarded to it,
-  for example `ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port> <gateway host>`
-  started where the harness runs; the harness then gets
-  `--gateway http://127.0.0.1:<port>`.
+  for example with `ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port>`. The
+  trial can use anything the harness's user holds, an ssh key or agent
+  socket included, so the login that makes the forward must not reach
+  the gateway's key or environment: a separate account on the gateway
+  host that can only forward that one port (in its `authorized_keys`:
+  `restrict,port-forwarding,permitopen="127.0.0.1:<port>"`), or a
+  forward started by a user the trial cannot act as. The harness then
+  gets `--gateway http://127.0.0.1:<port>`.
 
 On one account, no flag of the harness can keep the key out of reach.
 
