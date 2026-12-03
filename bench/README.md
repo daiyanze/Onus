@@ -164,19 +164,34 @@ on a loopback port, and maps every model name Claude Code asks for to the
 one model of the run. Then `--gateway http://127.0.0.1:<port>`:
 
 - only a loopback host is accepted;
+- the harness refuses to start while its own environment holds a
+  variable whose name ends in `_KEY`, `_APIKEY`, `_TOKEN`, `_SECRET`,
+  `_PASSWORD`, `_PASSWD` or `_CREDENTIAL(S)`: the agent runs as the same
+  user and could read the harness's environment (on Linux,
+  `/proc/<pid>/environ`). It prints the names, never the values;
 - the trial gets `ANTHROPIC_BASE_URL` and a placeholder
-  `ANTHROPIC_AUTH_TOKEN`, and loses every variable whose name ends in
-  `_KEY`, `_TOKEN` or `_SECRET`; with `--model`, Claude Code's model
-  variables all name that model;
+  `ANTHROPIC_AUTH_TOKEN`; with `--model`, Claude Code's model variables
+  all name that model;
 - a result whose `modelUsage` names more than one model has
-  `valid.oneModel: false`.
+  `valid.oneModel: false` (`null` when the runtime reports no model);
+- the replay command keeps `--gateway`.
+
+What this does not cover: the trial keeps the owner's user and `HOME`,
+so a file it can read is within its reach (the gateway's own config,
+`~/.claude/.credentials.json`, a `settings.json` whose `env` or
+`apiKeyHelper` names a key). Keep the key in a file only the gateway
+reads, on a machine or account kept for trials.
 
 `cost` in a result is counted call by call from the transcript, at the
 list prices of `lib/prices.mjs` (`usd`, and `peakUsd` at the provider's
 dearest hour). `--cap-usd <n>` stops before a trial when the spend so far
 plus the dearest trial seen of that arm, at the peak price, could pass
-`n`; `--cap-tokens <n>` does the same on raw tokens, for a first trial
-with no price yet. At a cap the run prints what ran, what it cost and
+`n` (with no price, the runtime's own estimate is counted);
+`--cap-tokens <n>` does the same on raw tokens, for a first trial with no
+price yet. A trial that reports no usage (a timeout that left no
+transcript) has an unknown cost: under a cap the run stops after it.
+The first trial of an arm has no earlier trial to guess from, so it can
+pass the cap by its own cost. At a cap the run prints what ran, what it cost and
 how many trials were left.
 
 ## Tokens

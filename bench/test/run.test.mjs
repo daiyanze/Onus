@@ -9,12 +9,14 @@ import { BENCH } from "../lib/workspace.mjs";
 
 const HIDDEN = join(BENCH, "test/onus-test");
 const FAKE = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
+/** FAKE without any variable that looks like a secret: what a harness under --gateway must start with. */
+const CLEAN = Object.fromEntries(Object.entries(FAKE).filter(([k]) => !/(_KEY|_APIKEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_CREDENTIALS?)$/i.test(k)));
 
 /** One t0 trial of `none` on the fake runtime, with extra environment; returns the result and the exit. */
-function trial(env, args = []) {
+function trial(env, args = [], base = FAKE) {
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs, ...args], { env: { ...FAKE, ...env } });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs, ...args], { env: { ...base, ...env } });
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n").filter(Boolean);
   const out = { r, results, logs, json: files.map((f) => JSON.parse(readFileSync(f, "utf8"))) };
   return out;
@@ -49,16 +51,36 @@ test("--gateway takes a loopback URL only", () => {
   assert.match(r.stderr, /loopback/);
 });
 
-test("--gateway: no key or token of the harness reaches the trial or its logs", () => {
-  const t = trial({ FAKE_PI_ENV: "1", FAKE_API_KEY: "x-fake-key-value", ANTHROPIC_AUTH_TOKEN: "y-fake-token-value", SOME_SECRET: "z-fake-secret" }, ["--gateway", "http://127.0.0.1:9"]);
-  assert.equal(t.r.code, 0, t.r.stderr + t.r.stdout);
-  const logs = run("grep", ["-rlE", "x-fake-key-value|y-fake-token-value|z-fake-secret", t.logs]).stdout.trim();
-  assert.equal(logs, "", `a value reached: ${logs}`);
-  const env = JSON.parse(run("grep", ["-rh", "\"type\":\"env\"", t.logs]).stdout.trim().split("\n")[0]).env;
-  assert.equal(env.ANTHROPIC_BASE_URL, "http://127.0.0.1:9");
-  assert.equal(env.ANTHROPIC_AUTH_TOKEN, "bench-placeholder");
-  assert.equal(env.FAKE_API_KEY, undefined);
-  assert.equal(t.json[0].gateway, true);
+test("--gateway: the harness refuses to start while it holds a key, so the trial cannot read one from it", () => {
+  const t = trial({ FAKE_PI_ENV: "1", FAKE_API_KEY: "x-fake-key-value", ANTHROPIC_AUTH_TOKEN: "y-fake-token-value" }, ["--gateway", "http://127.0.0.1:9"], CLEAN);
+  assert.equal(t.r.code, 1);
+  assert.match(t.r.stderr, /refused\. This process holds ANTHROPIC_AUTH_TOKEN, FAKE_API_KEY;/);
+  assert.ok(!t.r.stderr.includes("x-fake-key-value"), "names only, no value");
+  assert.equal(t.json.length, 0, "no trial ran");
+  assert.equal(run("grep", ["-rlE", "x-fake-key-value|y-fake-token-value", t.logs]).stdout.trim(), "");
+  clean(t);
+});
+
+test("--gateway: with a clean harness the trial gets the URL, a placeholder token and no key; replay keeps --gateway", () => {
+  const env = CLEAN;
+  const results = mkdtempSync(join(tmpdir(), "bench-results-"));
+  const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs, "--gateway", "http://127.0.0.1:9"], { env: { ...env, FAKE_PI_ENV: "1" } });
+  assert.equal(r.code, 0, r.stderr + r.stdout);
+  const trialEnv = JSON.parse(run("grep", ["-rh", "\"type\":\"env\"", logs]).stdout.trim().split("\n")[0]).env;
+  assert.equal(trialEnv.ANTHROPIC_BASE_URL, "http://127.0.0.1:9");
+  assert.equal(trialEnv.ANTHROPIC_AUTH_TOKEN, "bench-placeholder");
+  const j = JSON.parse(readFileSync(run("find", [results, "-name", "*.json"]).stdout.trim(), "utf8"));
+  assert.equal(j.gateway, true);
+  const c = j.evidence.replay.command;
+  assert.equal(c[c.indexOf("--gateway") + 1], "http://127.0.0.1:9");
+  clean({ results, logs });
+});
+
+test("a cap stops the run when a trial reports no usage: its cost is unknown", () => {
+  const t = trial({ FAKE_PI_HANG: "nostatus" }, ["--timeout-min", "0.05", "--trials", "3", "--cap-usd", "1"]);
+  assert.equal(t.json.length, 1);
+  assert.match(t.r.stdout, /cap: stopped\. .* reported no usage, so its cost is unknown/);
   clean(t);
 });
 
@@ -67,7 +89,7 @@ test("--cap-usd stops before the trial that could pass the cap, and says what ra
   const t = trial({}, ["--cap-usd", "0.05", "--trials", "3"]);
   assert.equal(t.r.code, 0, t.r.stderr);
   assert.equal(t.json.length, 1);
-  assert.match(t.r.stdout, /cap reached \(--cap-usd 0\.05\): ran 1 trials, cost \$0\.030 at the peak price, \d+ raw tokens; 2 trials left, not run/);
+  assert.match(t.r.stdout, /cap reached \(--cap-usd 0\.05\): ran 1 trials, cost \$0\.030 \(at the peak price where a price is known, else the runtime's own estimate\), \d+ raw tokens; 2 trials left, not run/);
   clean(t);
 });
 

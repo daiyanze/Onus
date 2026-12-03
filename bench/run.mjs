@@ -10,6 +10,7 @@ import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
 import { ARMS, checkout, cleanup } from "./lib/method.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
+import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
 import { trialCost } from "./lib/prices.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
@@ -59,6 +60,14 @@ if (o.help || !o.runtime) {
 }
 
 const gateway = o.gateway ? loopback(o.gateway) : null;
+if (gateway) {
+  // The agent runs as this user and can read this process's environment: under a gateway it must hold no key.
+  const held = secretNames(process.env);
+  if (held.length) {
+    console.error(`--gateway: refused. This process holds ${held.join(", ")}; the agent under test could read them from it. Start the harness without them (the gateway holds the key).`);
+    process.exit(1);
+  }
+}
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
 const checkpoints = o.checkpoints.split(",").map((s) => s.trim());
@@ -95,10 +104,16 @@ try {
         const stop = capReached(arm);
         if (stop) {
           const left = (trials - t + 1) * toRun.length * arms.length - (toRun.indexOf(checkpoint) * arms.length + arms.indexOf(arm));
-          console.log(`cap reached (${stop}): ran ${spent.ran} trials, cost $${spent.usd.toFixed(3)} at the peak price, ${spent.tokens} raw tokens; ${left} trials left, not run`);
+          console.log(`cap reached (${stop}): ran ${spent.ran} trials, cost $${spent.usd.toFixed(3)} (at the peak price where a price is known, else the runtime's own estimate), ${spent.tokens} raw tokens; ${left} trials left, not run`);
           break run;
         }
         const cost = await trial(arm, checkpoint, t);
+        if (cost && (caps.usd !== null || caps.tokens !== null) && ((caps.usd !== null && cost.usd === null) || (caps.tokens !== null && cost.tokens === null))) {
+          // A trial with no usage (a timeout that left no transcript) has an unknown cost: a cap could already be passed.
+          spent.ran++;
+          console.log(`cap: stopped. ${tag(arm, checkpoint, t)} reported no usage, so its cost is unknown and the cap could already be passed; ran ${spent.ran} trials, ${spent.usd.toFixed(3)} US$ counted so far`);
+          break run;
+        }
         if (cost) {
           spent.ran++;
           spent.usd += cost.usd;
@@ -114,6 +129,10 @@ try {
 }
 process.exit(failures ? 1 : 0);
 
+function tag(arm, checkpoint, t) {
+  return `${rt.name} ${arm.name} ${checkpoint} #${t}`;
+}
+
 async function trial(arm, checkpoint, t) {
   const ws = prepare(checkpoint, arm.method, arm.kind);
   const spec = ARMS[arm.kind];
@@ -124,16 +143,16 @@ async function trial(arm, checkpoint, t) {
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   // Under a gateway the trial must not see a key: check before it starts.
   const env = trialEnv(ws.dir);
-  const tag = `${rt.name} ${arm.name} ${checkpoint} #${t}`;
-  if (leaked.length) console.warn(`${tag}: user-level files also load in this arm: ${leaked.join(", ")}`);
+  const label = tag(arm, checkpoint, t);
+  if (leaked.length) console.warn(`${label}: user-level files also load in this arm: ${leaked.join(", ")}`);
   if (o.strict && leaked.length) throw new Error("--strict: remove or move those files, or run on a clean account");
   if (o["dry-run"]) {
-    console.log(`\n== ${tag}\nworkspace: ${ws.dir}${o.keep ? "" : " (removed; --keep keeps it)"}\ncommand: ${cmd} ${args.map((a) => (a === text ? "<prompt>" : a)).join(" ")}\n--- prompt\n${text}`);
+    console.log(`\n== ${label}\nworkspace: ${ws.dir}${o.keep ? "" : " (removed; --keep keeps it)"}\ncommand: ${cmd} ${args.map((a) => (a === text ? "<prompt>" : a)).join(" ")}\n--- prompt\n${text}`);
     if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
     return;
   }
 
-  console.log(`${tag}: running in ${ws.dir}`);
+  console.log(`${label}: running in ${ws.dir}`);
   const started = new Date();
   const r = await runAsync(cmd, args, { cwd: ws.dir, env, timeoutMs: Number(o["timeout-min"]) * 60_000 });
   const durationMs = Date.now() - started.getTime();
@@ -155,7 +174,7 @@ async function trial(arm, checkpoint, t) {
   try {
     audit = transcripts.length ? auditFiles(transcripts) : null;
   } catch (e) {
-    console.error(`${tag}: transcript audit failed: ${e.message}`);
+    console.error(`${label}: transcript audit failed: ${e.message}`);
   }
   const diff = workspaceDiff(ws.dir, ws.base);
 
@@ -165,7 +184,7 @@ async function trial(arm, checkpoint, t) {
     score = await grade(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
   } catch (e) {
     score = { pass: false, graderError: e.message };
-    console.error(`${tag}: grader failed: ${e.message}`);
+    console.error(`${label}: grader failed: ${e.message}`);
   }
 
   const out = join(o.results, `${rel}.json`);
@@ -198,7 +217,8 @@ async function trial(arm, checkpoint, t) {
     // US$ counted call by call from lib/prices.mjs (the transcript's calls, else the usage totals); null without a price.
     cost: trialCost(o.model ?? rt.reportedModel(r.stdout), audit?.callUsage, usage),
     // A trial that used a second model (a gateway mapped a name wrongly) is invalid for the decisive bench.
-    valid: { oneModel: (rt.reportedModel(r.stdout) ?? "").split(",").filter(Boolean).length <= 1 },
+    // null when the runtime reports no model.
+    valid: { oneModel: oneModel(rt.reportedModel(r.stdout)) },
     // From the transcript (lib/token-audit.mjs) when the runtime leaves one; null otherwise.
     tokensByRole: audit?.byRole ?? null,
     tokensByCategory: audit?.byCategory ?? null,
@@ -214,10 +234,10 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
   if (r.code !== 0 || !usage || score.graderError) failures++;
-  // What the caps count: the counted cost at the peak price, else the runtime's own estimate.
-  const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? 0, tokens: usage?.total ?? 0 };
+  // What the caps count: the counted cost at the peak price, else the runtime's own estimate; null when neither exists.
+  const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? null, tokens: usage?.total ?? null, priced: result.cost !== null };
   const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"})` : "";
-  console.log(`${tag}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
+  console.log(`${label}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
   return capCost;
 }
 
@@ -279,6 +299,8 @@ function replay(arm, checkpoint) {
     sha,
     command: ["node", "bench/run.mjs", "--runtime", rt.name, "--arms", spec, "--checkpoints", checkpoint, "--trials", "1",
       ...(o.model ? ["--model", o.model] : []), ...(o["budget-usd"] ? ["--budget-usd", o["budget-usd"]] : []),
+      // A trial run through a gateway is replayed through one: never with the full environment.
+      ...(gateway ? ["--gateway", gateway] : []),
       "--timeout-min", o["timeout-min"], ...(hidden ? ["--hidden", hidden] : [])],
   };
 }
@@ -294,13 +316,6 @@ function trialEnv(dir) {
     env[k] = v;
   }
   env.PWD = dir;
-  if (gateway) {
-    // No key reaches the agent under test: the gateway holds it.
-    for (const k of Object.keys(env)) if (/(_KEY|_TOKEN|_SECRET)$/i.test(k)) delete env[k];
-    env.ANTHROPIC_BASE_URL = gateway;
-    env.ANTHROPIC_AUTH_TOKEN = "bench-placeholder";
-    // Every model name Claude Code asks for is the one model, so modelUsage names one model.
-    if (o.model) for (const k of ["ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"]) env[k] = o.model;
-  }
-  return env;
+  // No key reaches the agent under test (the harness holds none either, checked at start); the gateway holds it.
+  return gateway ? gatewayEnv(env, gateway, o.model) : env;
 }
