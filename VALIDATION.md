@@ -108,14 +108,16 @@ What it supports:
 - On this bench, with this runtime, the method costs more tokens than
   `none` per correct `t1` delivery: about 2.6 times with Haiku (`483ce53`:
   2.59, 0.90 interval 2.10-3.24) and about 9.8 times with DeepSeek (9.84,
-  4.97-20.13), whose method arms ran four to six times as many turns.
+  4.97-20.13), whose method arms ran about four times as many turns on `t1` (217
+  and 220 against 53).
 - On `t1`, `onus` at `483ce53` is not shown to do better than
   `onus@9d93ba4`. With Haiku it did worse (5 false done against 2, 40/45
   against 42/45). With DeepSeek it did better on the counts, but the whole
   gap is one timed-out `onus@9d93ba4` trial. Neither family shows the
   method beating `none` on `t1`.
-- The bench runs end to end on a second runtime (`pi`), with `--strict`,
-  no leaked user file and no timeout.
+- The bench runs end to end on a second runtime (`pi`), with `--strict`
+  and no leaked user file. Two DeepSeek `t1` trials hit the 30-minute cap
+  (above); no Haiku trial did.
 
 What it does not support:
 
