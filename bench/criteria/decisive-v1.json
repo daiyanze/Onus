@@ -101,6 +101,7 @@
   },
   "pilot": {
     "arm": "none",
+    "trials": 6,
     "passedShare": [
       0.5,
       0.85

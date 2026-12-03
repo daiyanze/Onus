@@ -9,12 +9,14 @@ import { run } from "../lib/proc.mjs";
 import { BENCH } from "../lib/workspace.mjs";
 
 const N = 8;
+// Results carry the current bench hash: the verdict refuses any other.
+const HASH = benchHash();
 /** One result of `arm` with `falseDone` (null: a timeout with no claim). */
 function result(arm, falseDone, i, extra = {}) {
   const timedOut = falseDone === null;
   const reqs = Array.from({ length: 24 }, (_, k) => ({ id: `R${String(k + 1).padStart(2, "0")}`, claimed: k < (falseDone ?? 0) ? "done" : "done", actual: k < (falseDone ?? 0) ? "fail" : "pass" }));
   return {
-    schema: 3, bench: "h1", runtime: "claude", model: "claude-test", checkpoint: "t1-hard", trial: i + 1, arm,
+    schema: 3, bench: HASH, runtime: "claude", model: "claude-test", checkpoint: "t1-hard", trial: i + 1, arm,
     method: arm === "none" ? null : { arm, sha: "abc1234" },
     timedOut, reviewRan: arm === "onus" || arm === "review-only", methodRan: arm === "onus" || arm === "onus-noreview",
     valid: { oneModel: true },
@@ -132,4 +134,34 @@ test("the S03 line follows the review verdict through the criteria's map", () =>
   const shrink = verdict(set({ none: alt(4, 5), "onus-noreview": alt(2, 3), "review-only": alt(3, 4), onus: alt(1, 2) }, { none: 1, "onus-noreview": 1, "review-only": 1.6, onus: 1.6 }));
   assert.match(line(shrink.stdout, "review"), /^review\s+shrink\s/, shrink.stdout);
   assert.match(shrink.stdout, /^S03: narrow$/m);
+});
+
+test("refused: results of a bench hash that is not the current one; --criteria is not an option", () => {
+  const old = verdict(set(KEEP, BUGS, (r) => { r.bench = "not-the-current-hash"; }));
+  assert.equal(old.code, 1);
+  assert.match(old.stderr, /refused: results of bench not-the-current-hash, but the bench and its criteria are now [0-9a-f]{12}/);
+  const crit = verdict(set(KEEP, BUGS), "--criteria", "/tmp/other.json");
+  assert.notEqual(crit.code, 0);
+  assert.match(crit.stderr, /Unknown option '--criteria'/);
+});
+
+test("refused: results of two models", () => {
+  const r = verdict(set(KEEP, BUGS, (x, i) => { if (i === 0) x.model = "other-model"; }));
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /refused: results of 2 models/);
+});
+
+test("a futility stop gives full and review kill (futility), and S03 stop", () => {
+  const r = verdict(set({ none: alt(3, 4), "onus-noreview": alt(3, 4), "review-only": alt(3, 4), onus: alt(4, 3) }));
+  assert.match(line(r.stdout, "full"), /^full\s+kill \(futility\)/, r.stdout);
+  assert.match(line(r.stdout, "review"), /^review\s+kill \(futility\)/);
+  assert.match(r.stdout, /^S03: stop$/m);
+});
+
+test("--pilot refuses two bench hashes, and the gate needs 6 trials", () => {
+  const two = verdict(set({ none: [3, 3, 3, 3, 3, 3] }, {}, (r, i) => { if (i < 3) r.bench = "aaaaaaaaaaaa"; }), "--pilot");
+  assert.equal(two.code, 1);
+  assert.match(two.stderr, /refused: results of 2 bench hashes/);
+  const few = verdict(set({ none: [2, 3, 4] }), "--pilot");
+  assert.match(few.stdout, /^gate: fail \(3 trials of none; the gate needs 6/m);
 });

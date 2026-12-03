@@ -239,8 +239,10 @@ The criteria are `bench/criteria/decisive-v1.json`; the rules as code are
 `bench/lib/verdict.mjs`. Both are part of the bench hash, so no result
 can be older than the criteria that judge it.
 
-- It refuses results of two bench hashes, and an arm whose results hold
-  two method commits. It finds an arm by `method.arm` (`none` for a
+- It refuses results of two bench hashes, results of a hash that is not
+  the bench's current one (judge old results at the commit that recorded
+  them), results of two models, and an arm whose results hold two method
+  commits. The criteria file is fixed; there is no option to pass another. It finds an arm by `method.arm` (`none` for a
   result with no method), never by the start of its name.
 - `valid:` checks timeouts, `reviewRan` and `methodRan` per arm, and one
   model. A part whose arms fail a check is `undecided: <reason>`.
@@ -253,12 +255,14 @@ can be older than the criteria that judge it.
   conclusion, and a `keep` or a `kill` must hold both ways, else
   `shrink`.
 - The cost line is apart: weighted tokens per correct delivery, arm ÷
-  `none`. A `full` keep above the criteria's ratio prints
-  `keep, must shrink`.
+  `none`. A keep whose arm (the part's first term) costs more than the
+  criteria's ratio prints `keep, must shrink`.
+- When the futility look says stop, `full` and `review` print
+  `kill (futility)`.
 - `S03:` is `go`, `narrow`, `stop` or `hold`, from the `review` verdict.
 
-`--pilot` prints the validity gate on the `none` trials and N from the
-record's formula; `--look` prints `stop: futility` or `continue` at N/2.
+`--pilot` prints the validity gate on the `none` trials (6 of them, one
+hash, the current one) and N from the record's formula; `--look` prints `stop: futility` or `continue` at N/2.
 
 ## Tokens
 

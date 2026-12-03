@@ -20,13 +20,17 @@ export function count(expr, N) {
 }
 
 /**
- * The results the verdict may read: one bench hash, the criteria's theme, each
- * arm one method commit. Throws on two hashes or two commits in one arm.
+ * The results the verdict may read: the criteria's theme, one bench hash and
+ * that hash the current one (`current`: the criteria that judge a result are
+ * those it was recorded under), one model, each arm one method commit.
  */
-export function select(results, criteria) {
+export function select(results, criteria, current) {
   const rs = results.filter((r) => r.checkpoint === criteria.theme);
   const hashes = [...new Set(rs.map((r) => r.bench))];
   if (hashes.length > 1) throw new Error(`refused: results of ${hashes.length} bench hashes (${hashes.join(", ")}); a verdict reads one`);
+  if (current && hashes.length && hashes[0] !== current) throw new Error(`refused: results of bench ${hashes[0]}, but the bench and its criteria are now ${current}; judge them at the commit that recorded them`);
+  const models = [...new Set(rs.map((r) => r.model ?? r.modelReported).filter(Boolean))];
+  if (models.length > 1) throw new Error(`refused: results of ${models.length} models (${models.join(", ")})`);
   const byArm = Object.fromEntries(ARMS.map((a) => [a, []]));
   for (const r of rs) {
     const a = armOf(r);
@@ -145,22 +149,28 @@ export function perCorrect(rs, weighted) {
 }
 
 /** The whole verdict: validity, each part, the cost apart, and the S03 line. */
-export function verdict(results, criteria, weighted) {
-  const { hash, byArm } = select(results, criteria);
+export function verdict(results, criteria, weighted, current) {
+  const { hash, byArm } = select(results, criteria, current);
   const { N, problems } = validity(byArm, criteria);
   const parts = Object.keys(criteria.parts).map((name) => partVerdict(name, byArm, criteria, problems));
   const none = perCorrect(byArm.none, weighted);
   const cost = Object.fromEntries(ARMS.filter((a) => a !== "none" && byArm[a].length).map((a) => [a, none && none !== Infinity ? perCorrect(byArm[a], weighted) / none : null]));
-  const full = parts.find((p) => p.name === "full");
-  if (full?.verdict === "keep" && cost.onus !== null && cost.onus > criteria.cost.mustShrinkAboveRatio) full.verdict = "keep, must shrink";
+  // The futility look (at N/2): when it says stop, `full` and `review` take the criteria's futility verdict.
+  const futile = look(results, criteria, current).stop;
+  if (futile) for (const p of parts) if (criteria.futility.verdict[p.name]) p.verdict = criteria.futility.verdict[p.name];
+  // A keep whose arm costs more than the ratio times `none` must shrink (the arm: the part's first term).
+  for (const p of parts) {
+    const arm = terms(criteria.parts[p.name])[0][0];
+    if (p.verdict === "keep" && cost[arm] !== null && cost[arm] !== undefined && cost[arm] > criteria.cost.mustShrinkAboveRatio) p.verdict = "keep, must shrink";
+  }
   const review = parts.find((p) => p.name === "review");
   const key = review.verdict.startsWith("undecided") ? "undecided" : review.verdict.replace(", must shrink", "");
-  return { hash, N, byArm, problems, parts, cost, s03: criteria.s03[key] };
+  return { hash, N, byArm, problems, parts, cost, futile, s03: criteria.s03[key] };
 }
 
 /** The futility look at N/2: stop when `onus` has no fewer false done than `none` and the review effect is not below 0. */
-export function look(results, criteria) {
-  const { byArm } = select(results, criteria);
+export function look(results, criteria, current) {
+  const { byArm } = select(results, criteria, current);
   const fd = (name) => estimate(byArm, criteria.parts[name], "falseDone", criteria)?.point ?? null;
   const when = criteria.futility.when;
   const full = fd("full");
@@ -170,11 +180,13 @@ export function look(results, criteria) {
 }
 
 /** The pilot's validity gate on the `none` trials, and N from its formula. */
-export function pilot(results, criteria) {
+export function pilot(results, criteria, current) {
   const g = criteria.pilot;
-  const rs = results.filter((r) => r.checkpoint === criteria.theme && armOf(r) === g.arm);
+  // The same refusals as the verdict: one hash, the current one, one model.
+  const rs = select(results, criteria, current).byArm[g.arm];
   const reasons = [];
-  if (rs.length < 2) return { pass: false, reasons: [`${rs.length} trials of ${g.arm}; the gate needs at least 2`], N: null };
+  if (rs.length < 2) return { pass: false, reasons: [`${rs.length} trials of ${g.arm}; the gate needs ${g.trials}`], N: null };
+  if (rs.length < g.trials) reasons.push(`${rs.length} trials of ${g.arm}; the gate needs ${g.trials}`);
   const total = rs[0].score?.requirements?.length ?? 0;
   const passedShare = mean(rs.map((r) => r.score.passed)) / (total || 1);
   if (passedShare < g.passedShare[0] || passedShare > g.passedShare[1]) reasons.push(`requirements passed ${passedShare.toFixed(2)} of the total, outside ${g.passedShare.join(" to ")}`);

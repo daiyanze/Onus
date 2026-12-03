@@ -2,12 +2,13 @@
 // Prints the kill-or-keep verdict of the decisive bench from the result files
 // of one bench hash (`docs/plans/decisive-bench.md`). See bench/README.md.
 //
-//   node bench/verdict.mjs [--results <dir>] [--criteria <file>]
+//   node bench/verdict.mjs [--results <dir>]
 //   node bench/verdict.mjs --pilot --results bench/results-pilot
 //   node bench/verdict.mjs --look
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { benchHash } from "./lib/hash.mjs";
 import { BENCH } from "./lib/workspace.mjs";
 import { look, pilot, verdict } from "./lib/verdict.mjs";
 import { weighted } from "./lib/weights.mjs";
@@ -15,11 +16,12 @@ import { weighted } from "./lib/weights.mjs";
 const { values: o } = parseArgs({
   options: {
     results: { type: "string", default: join(BENCH, "results") },
-    criteria: { type: "string", default: join(BENCH, "criteria/decisive-v1.json") },
     pilot: { type: "boolean" }, look: { type: "boolean" },
   },
 });
-const criteria = JSON.parse(readFileSync(o.criteria, "utf8"));
+// The criteria are fixed: the file in the bench, judged against results of the current bench hash only.
+const criteria = JSON.parse(readFileSync(join(BENCH, "criteria/decisive-v1.json"), "utf8"));
+const current = benchHash();
 const walk = (d) => readdirSync(d).flatMap((n) => {
   const p = join(d, n);
   return statSync(p).isDirectory() ? walk(p) : p.endsWith(".json") ? [p] : [];
@@ -29,17 +31,17 @@ const f2 = (x) => (x === null || x === undefined || Number.isNaN(x) ? "-" : x.to
 
 try {
   if (o.pilot) {
-    const p = pilot(results, criteria);
+    const p = pilot(results, criteria, current);
     console.log(`gate: ${p.pass ? "pass" : "fail"}${p.reasons.length ? ` (${p.reasons.join("; ")})` : ""}`);
     if (p.N !== null) console.log(`false done of ${criteria.pilot.arm}: mean ${f2(p.mean)}, SD ${f2(p.sd)}; N = ${p.N} (formula ${f2(p.raw)})${p.tooNoisy ? `; above ${criteria.pilot.n.max}: too noisy for the budget, do not run` : ""}`);
     process.exit(0);
   }
   if (o.look) {
-    const l = look(results, criteria);
+    const l = look(results, criteria, current);
     console.log(`${l.stop ? "stop: futility" : "continue"} (false done, onus - none ${f2(l.full)}; review effect ${f2(l.review)})`);
     process.exit(0);
   }
-  const v = verdict(results, criteria, weighted);
+  const v = verdict(results, criteria, weighted, current);
   const n = Object.entries(v.byArm).map(([a, rs]) => `${a} ${rs.length}`).join(", ");
   const arms = Object.keys(v.byArm);
   const timeouts = arms.map((a) => v.byArm[a].filter((r) => r.timedOut).length).join(",");
@@ -54,6 +56,7 @@ try {
     console.log(`${p.name.padEnd(12)} ${p.verdict.padEnd(18)} ${nums}`);
   }
   console.log(`cost (apart)  weighted tokens per correct delivery, arm / none: ${Object.entries(v.cost).map(([a, x]) => `${a} ${x === null ? "-" : `${x.toFixed(1)}x`}`).join(", ") || "-"}`);
+  if (v.futile) console.log("futility: the look at N/2 says stop, so full and review take the criteria's futility verdict");
   console.log(`S03: ${v.s03}`);
 } catch (e) {
   console.error(e.message);
