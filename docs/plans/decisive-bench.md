@@ -425,6 +425,14 @@ the same for every arm.
   a verdict.
 - The verdict flips between the two timeout readings.
 
+## Follow-up work
+
+- Critic ablation: reviewer plus critic against the 3-pass review, on
+  the review bench, after this verdict (`token-audit.md`, R11-8).
+- Freeze: from the pilot's first trial to the decisive run's last, no
+  change to `cross-examine` or to a method arm's files merges
+  (`token-audit.md`, R11-1a).
+
 ## Owed before the plan is merged
 
 `brief` step 7 asks for a check for each criterion, written by an agent
