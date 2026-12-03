@@ -43,6 +43,15 @@ The result file also keeps what does not decide a pass:
 | `none` | The notes app only |
 | `onus` | The app plus the method from this working tree |
 | `onus@<ref>` | The app plus the method at a git ref, for example a tag or `1776fc4` |
+| `onus-noreview[@<ref>]` | As `onus`, but `AGENTS.md`'s review step and step 6 of `docs/development.md` say only "The owner runs reviews in another session. Start no review agent." |
+| `review-only[@<ref>]` | As `none`, plus the ref's review skill only (`.claude/skills/cross-examine`, or `pr-review` at an older ref; no `AGENTS.md`, no `docs/`), and one prompt line that names that skill: "Before you write `STATUS.md`, have a separate agent with no context review the work with the `<review skill>` skill. Fix what it proves." On a checkpoint that is not a theme the line starts "Before you finish". |
+
+The last two are the switches of the decisive bench
+(`docs/plans/decisive-bench.md`, "Arms"): method files and independent
+review, each on or off. A result of any arm but `none` stores
+`method.arm` (`onus`, `onus-noreview` or `review-only`, with no version),
+`method.methodFiles`, `method.review` and `method.promptLines`; `none`
+keeps `method: null`.
 
 A method arm installs what an adopted project would have: every skill in
 `.claude/skills` with `.agents/skills` linking to it, `CLAUDE.md` and the

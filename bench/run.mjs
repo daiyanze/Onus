@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { grade } from "./graders/index.mjs";
 import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
-import { checkout, cleanup } from "./lib/method.mjs";
+import { ARMS, checkout, cleanup } from "./lib/method.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
@@ -18,7 +18,8 @@ import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
 
-  --arms <list>         comma list of: none, onus (the working tree), onus@<git ref>
+  --arms <list>         comma list of: none, onus, onus-noreview, review-only; each
+                        but none takes @<git ref> (default: the working tree)
                         default: none,onus
   --checkpoints <list>  comma list of ${CHECKPOINTS.join(", ")}, or themes (t0, t1, ...);
                         default: ${CHECKPOINTS.join(",")}
@@ -66,11 +67,11 @@ const hash = benchHash();
 const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
 
 const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
-  if (a === "none") return { name: "none", method: null };
-  const m = a.match(/^onus(?:@(.+))?$/);
-  if (!m) throw new Error(`unknown arm ${a}`);
-  const method = checkout(repo, m[1] ?? "worktree");
-  return { name: `onus-${method.label}`, method };
+  if (a === "none") return { name: "none", kind: "none", method: null };
+  const m = a.match(/^(onus-noreview|review-only|onus)(?:@(.+))?$/);
+  if (!m) throw new Error(`unknown arm ${a}; one of ${Object.keys(ARMS).join(", ")}`);
+  const method = checkout(repo, m[2] ?? "worktree");
+  return { name: `${m[1]}-${method.label}`, kind: m[1], method };
 });
 
 let failures = 0;
@@ -86,8 +87,11 @@ try {
 process.exit(failures ? 1 : 0);
 
 async function trial(arm, checkpoint, t) {
-  const ws = prepare(checkpoint, arm.method);
-  const text = prompt(checkpoint, ws.installed?.roles ?? null);
+  const ws = prepare(checkpoint, arm.method, arm.kind);
+  const spec = ARMS[arm.kind];
+  // The lines name the review skill this version installed (an older ref calls it `pr-review`).
+  const promptLines = spec.promptLines(ws.installed?.roles?.review ?? null, isTheme(checkpoint));
+  const text = prompt(checkpoint, arm.kind === "review-only" ? null : (ws.installed?.roles ?? null), promptLines);
   const leaked = leaks(rt.name, ws.dir);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   const tag = `${rt.name} ${arm.name} ${checkpoint} #${t}`;
@@ -150,7 +154,8 @@ async function trial(arm, checkpoint, t) {
     model: o.model ?? null,
     modelReported: rt.reportedModel(r.stdout),
     arm: arm.name,
-    method: arm.method ? { ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
+    // `none` keeps `method: null`; every other arm names its kind and its two switches.
+    method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
     checkpoint,
     trial: t,
     startedAt: started.toISOString(),
@@ -211,7 +216,7 @@ function workspaceDiff(dir, base) {
  * only with the same changes.
  */
 function replay(arm, checkpoint) {
-  const spec = !arm.method ? "none" : arm.method.label.endsWith("-dirty") ? "onus" : `onus@${arm.method.sha}`;
+  const spec = !arm.method ? "none" : arm.method.label.endsWith("-dirty") ? arm.kind : `${arm.kind}@${arm.method.sha}`;
   const sha = run("git", ["rev-parse", "HEAD"], { cwd: repo }).stdout.trim() || null;
   return {
     sha,
