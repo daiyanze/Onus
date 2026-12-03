@@ -231,6 +231,41 @@ is not one): a rate limit
 can slow one arm more than another, so compare it across arms before
 reading a timeout count.
 
+## The verdict
+
+`node bench/verdict.mjs` reads results of one bench hash and prints the
+kill-or-keep verdict of the decisive bench (`docs/plans/decisive-bench.md`).
+The criteria are `bench/criteria/decisive-v1.json`; the rules as code are
+`bench/lib/verdict.mjs`. Both are part of the bench hash, so no result
+can be older than the criteria that judge it.
+
+- It refuses results of two bench hashes, results of a hash that is not
+  the bench's current one (judge old results at the commit that recorded
+  them), results of two models, and an arm whose results hold two method
+  commits. The criteria file is fixed; there is no option to pass another. It finds an arm by `method.arm` (`none` for a
+  result with no method), never by the start of its name.
+- `valid:` checks timeouts, `reviewRan` and `methodRan` per arm, and one
+  model. A part whose arms fail a check is `undecided: <reason>`.
+- One line per part (`full`, `scaffolding`, `review`): `keep`, `shrink`,
+  `kill` or `undecided`, with the difference in false done per trial,
+  its 0.90 bootstrap interval over trials (2,000 resamples, seeded), the
+  cut as a share of the reference arms' mean, and bugs caught. A trial
+  with no claim (a timeout) has a null false done: the verdict is
+  computed with those left out and again with them filled against the
+  conclusion, and a `keep` or a `kill` must hold both ways, else
+  `shrink`.
+- The cost line is apart: weighted tokens per correct delivery, arm ÷
+  `none`. A keep whose arm (the part's first term) costs more than the
+  criteria's ratio prints `keep, must shrink`.
+- `--n <N>` gives the N fixed from the pilot. When every arm has exactly
+  N/2 trials (the run stopped at the look) and the futility look says
+  stop, `full` and `review` print `kill (futility)`, unless a part is
+  `undecided`. A run that went to N is judged by the keep and kill checks.
+- `S03:` is `go`, `narrow`, `stop` or `hold`, from the `review` verdict.
+
+`--pilot` prints the validity gate on the `none` trials (6 of them, one
+hash, the current one) and N from the record's formula; `--look` prints `stop: futility` or `continue` at N/2.
+
 ## Tokens
 
 Each runtime reports its own numbers. Compare arms within one runtime and
