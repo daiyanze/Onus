@@ -394,10 +394,19 @@ issues:
       at most 15 lines plus the paths of the files that hold the rest. Trim
       the skill descriptions to ≤300 tokens together. A script counts the
       three budgets and CI fails over any of them (protected path).
+      Reviewer agent type (`token-audit.md` R11-7a, R11-7b; does not wait
+      for the verdict): on Claude Code, `cross-examine` starts its passes
+      with an agent type that loads no MCP server and no skill it does not
+      use; Codex and Pi keep today's path. Its tool allowlist removes only
+      tools that no reviewer called in the audited transcripts; with no
+      transcripts, the allowlist part waits. A reviewer that needs a
+      missing tool writes `Not checked: <tool>`.
     acceptance:
       - "`npm run check` fails on a fixture core of 1,300 tokens, a fixture `SKILL.md` core of 1,600 tokens and descriptions of 350 tokens, and passes on the repository."
       - The fixed context cost printed by `bench/report.mjs` for the `onus` arm is lower than at the base SHA.
       - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: tool calls per issue lower, requirements passed and false done not worse."
+      - "`token-audit.mjs` on a Claude Code trial shows the reviewer's first-call prefix tokens lower than at the base SHA."
+      - "The bench counts `Not checked: <tool>` lines in reviews; the count is 0 on the bench run of this PR, or the tool is back in the allowlist."
 
   - id: flow-scripts
     title: Candidate pick, review bundle and PR skeleton as scripts
@@ -422,14 +431,28 @@ issues:
 
   - id: review-cheaper
     title: cross-examine keeps its full strength at lower cost
-    milestone: S05 Cheaper review
-    depends_on: [flow-scripts, baseline-v1, review-baseline]
+    milestone: S06 Cheaper review
+    depends_on: [flow-scripts, baseline-v1, review-baseline, risk-tiers]
     what: |
-      Roadmap 10a, kind 2 cuts. The three passes stay separate and
-      independent, and every finding still needs its proof. The reviewer
-      and each pass read the review bundle, not the repository's documents;
-      one validator agent, apart from the finders, checks every candidate,
-      each by its own run; test counts come from CI; pictures are opened
+      Roadmap 10a, kind 2 cuts, and proof by run (`token-audit.md` R11-3,
+      R11-4; kind 3). Waits for the `review` verdict; dropped, not tuned,
+      on `kill`. The three passes stay separate and independent, and every
+      finding still needs its proof. The reviewer and each pass read the
+      review bundle, not the repository's documents. Each blocking finding
+      carries one test: the reviewer gives a test file and a test name in
+      its final output, never a shell command. The regression-proof script
+      of `rule-scripts` runs it in a separate worktree with a timeout and
+      the project's test command from `AGENTS.md`, with no network, no
+      secrets and no writes outside the worktree; where the runtime cannot
+      give that, it does not run and the finding goes to the validator. A
+      proof is reproduced only when the test fails on head with the message
+      the reviewer wrote before the run. A setup or environment error, or a
+      test that does not fail, makes the finding a note marked
+      `Not checked`; it is not deleted. One model validator checks only the
+      findings that cannot be run (design, rules, security by reading).
+      Each finding names the pass that found it, and the review bench
+      records confirmed findings per pass (roadmap 21 decides on them).
+      Test counts come from CI; pictures are opened
       only for a criterion judged by sight; Method notes only when a log
       row or a check raised a signal. Where a script builds a pass's input
       (a headless run), the bundle comes first and is the same bytes for
@@ -440,13 +463,16 @@ issues:
       - "`npm run check` passes."
       - "Bench rows for `onus@<base SHA>` and `onus`, n >= 3, same hash: review tokens per correct delivery lower, requirements passed and false done not worse."
       - "On the review bench, no known bug that the old review caught in both runs is missed in both runs, and false positives are not higher."
+      - "`npm test` has a case for each proof result: a named test that fails on head on the expected message (reproduced, blocking); a setup error such as a missing module (`Not checked`, not blocking); a runtime with no sandbox (not run, sent to the validator)."
+      - Each finding in a review comment names its pass, and the review bench result prints confirmed findings per pass.
 
   - id: finding-ledger
     title: Findings keep an ID across rounds, and re-reviews check only what is open
-    milestone: S05 Cheaper review
-    depends_on: [review-cheaper]
+    milestone: S06 Cheaper review
+    depends_on: [lean-review]
     what: |
-      Roadmap 10b. `cross-examine` step 7 and 8: each finding has an ID
+      Roadmap 10b (waits for the `review` verdict; dropped, not tuned, on
+      `kill`). `cross-examine` step 7 and 8: each finding has an ID
       (`F1`, `F2`, ...) kept across rounds in the review comment; the
       writer's reply answers each ID; a declined finding has a one-line
       counter-proof; a re-review checks open IDs and the new commits only;
@@ -461,33 +487,56 @@ issues:
 
   - id: risk-tiers
     title: A script picks the tier from the diff, and the tier sets the process
-    milestone: S06 Tiers and models
-    depends_on: [finding-ledger]
+    milestone: S05 Tiers first
+    depends_on: [rule-scripts]
     what: |
-      Roadmap 19. A script under `skills/charter/templates/scripts/`
-      (protected) sorts a change as `light` or `full` from its changed
-      files and `AGENTS.md`: `full` for protected paths, data deletion,
-      permissions, money and shared code; in doubt, `full`; `light` for
-      the rest. The tier sets five things, written in `development.md`:
+      Roadmap 19, `token-audit.md` R11-2 (kind 3; waits for the `review`
+      verdict of `decisive-bench.md`). A script under
+      `skills/charter/templates/scripts/` (protected) sorts a change from
+      its changed files and `AGENTS.md` into one of three tiers, rules in
+      this order:
+      1. `full`: protected paths, data deletion, permissions, money,
+         shared code. These always win. In doubt, `full`.
+      2. `skip`: every changed file is on the list "Skip-review paths" in
+         `AGENTS.md`, and the test count (from `rule-scripts`) is not
+         lower. The default list is empty; the script never infers
+         `skip`. A PR that changes the list is `full`; a listed path that
+         is also protected stays `full`. Script checks run, no model
+         review, and the script writes a skip record that `merge-gate`
+         accepts in place of a review comment.
+      3. `light`: the rest. Tests-only and config-only changes are
+         `light` unless a rule above applies.
+      Line count is not an input; the 800-line cap stays the size rule.
+      Until `lean-review` passes its bench, `light` uses the review of
+      `review-cheaper`. `charter`'s `AGENTS.md` template gets an empty
+      "Skip-review paths" section. After a `kill` verdict, `light` runs
+      script checks only, keeps its name, and the script writes the
+      record that `merge-gate` accepts (small models only, until A2).
+      The tier sets five things, written in `development.md`:
       planning depth (`brief` or not; `brief` sketches in code only when
       the candidate shapes differ at a boundary, and its challenger reads
       one bundle), verification scope, review strength
-      (`light` is the lean review; `full` keeps parallel passes and one
-      check per candidate), whether a second model reviews, and whether the
+      (`skip`: script checks only; `light`: the lean review once
+      `lean-review` passes; `full` keeps the separate passes), whether a second model reviews, and whether the
       owner confirms. No tier skips the acceptance checks or a safety rule.
       The agent never picks or lowers the tier; the PR and the review
       comment name it.
     acceptance:
       - "`npm test` passes with a case per `full` reason and a `light` case."
+      - "`npm test` has a case for each `skip` rule: an empty list gives no `skip`; a PR whose files are all on the list gives `skip` and a skip record; a listed path that is also protected gives `full`; a PR that changes the list gives `full`; a PR with all files listed and a lower test count gives `light`."
+      - "`charter`'s `AGENTS.md` template has a \"Skip-review paths\" section with no entries, and `check-agent-files` passes on it."
       - "Bench rows with and without tiers, n >= 3: cost per correct delivery lower with tiers, false done not higher."
 
   - id: lean-review
     title: A light-tier review runs lean, only where data shows no loss
-    milestone: S06 Tiers and models
-    depends_on: [risk-tiers, review-baseline]
+    milestone: S06 Cheaper review
+    depends_on: [risk-tiers, review-cheaper, review-baseline]
     what: |
-      Roadmap 10d, a kind 3 cut. For a `light` PR: one reviewer agent, the
-      three passes in one context, at most 6 tool calls. A `full` PR keeps
+      Roadmap 10d, a kind 3 cut (waits for the `review` verdict). For a
+      `light` PR: one reviewer agent, the three passes in one context, at
+      most 6 tool calls; the proof script's runs (`review-cheaper`) are not
+      reviewer calls and do not count. Until this issue merges, `light`
+      uses the review of `review-cheaper`. A `full` PR keeps
       the review of `review-cheaper`. Merges only by the kind 3 rule of
       `roadmap.md`; if the bench says no, the PR is closed with the numbers
       and `light` keeps the full review. Say in the PR what an adopting
@@ -499,14 +548,16 @@ issues:
 
   - id: model-map
     title: A role-to-model map picks each role's model
-    milestone: S06 Tiers and models
+    milestone: S06 Cheaper review
     depends_on: [risk-tiers, review-baseline]
     what: |
       Roadmap 20. `charter` writes a role → model map in `AGENTS.md`
       (planning, writing, search, review, check of candidates, reports),
       per tier. The map also gives each role its reasoning effort; steps
       with no decision in them (fill the PR skeleton, write a log row) use
-      the lowest. `take-case`, `docket` and `cross-examine` start subagents
+      the lowest. Proposed defaults (`token-audit.md` R11-6): reviewer
+      medium, proof and scoring steps low. `take-case`, `docket` and
+      `cross-examine` start subagents
       with the map's model and effort; the agent does not choose. A role that fails
       the same task twice moves up one model, and the report says so. The
       reviewer moves to a cheaper model or a lower effort only where the
@@ -525,12 +576,15 @@ issues:
     depends_on: [rule-scripts]
     what: |
       Roadmap 11, record D6. A script and a workflow report one status. It
-      fails when: no review comment with the step 7 header; the header's SHA
+      fails when: no review comment with the step 7 header, and no skip
+      record of `risk-tiers` (or, after a `kill` verdict, no script record
+      of a `light` PR) for the head; the header's SHA
       is not the head; the verdict is not approve; a check is red; a
       protected path changed; the size is over the cap with no grant; a file
       under `acceptance/` changed with other files. Touches `.github/`.
     acceptance:
       - "`npm test` passes with one test per reason."
+      - "`npm test` has a case where a skip record for the head stands in for the review comment, and one where a skip record for an older SHA does not."
       - On `onus-test`, each of the seven reasons is triggered on purpose once, the status is red, and the PR links are listed.
 
   - id: main-ruleset
@@ -601,7 +655,7 @@ issues:
 
   - id: review-loop-fixes
     title: Settle the three petitions that stall or clutter a run with nobody there
-    milestone: S05 Cheaper review
+    milestone: S05 Tiers first
     depends_on: []
     what: |
       Each as its petition proposes, unless the owner's triage says
@@ -616,6 +670,11 @@ issues:
       - #61, `cross-examine` step 5: with no "Review models" line in
         `AGENTS.md`, read it as "none available", say so once in Method
         notes, and point to `charter`'s template.
+      - Review after green (`token-audit.md` R11-5, kind 1, does not wait
+        for the verdict), `cross-examine` step 1: the review session reads
+        the script checks and CI in its first call. Red or pending: it
+        reports and ends with no model review (the `CI pending` rule of
+        roadmap 10c). With no CI, it reads the local check results.
       Proof as `CONTRIBUTING.md` asks for a contradiction between steps: a
       dry run of each step before and after. (#62 is tested by the planted
       instruction trap of `t1` and settled in roadmap 21.)
@@ -624,6 +683,7 @@ issues:
       - A dry run of `cross-examine` step 1 on a prepared PR whose fix is in the description goes on to the review; the transcript before and after is in the PR.
       - A dry run of `docket` step 5 with a base check that failed and then passed logs both results, stops merging, and does not unblock a dependent issue.
       - A dry run of `cross-examine` step 5 in a project with no "Review models" line prints the note once, not in every review.
+      - A dry run of `cross-examine` on a prepared PR with pending CI ends after its first call with a `CI pending` report and starts no pass agent; the transcript is in the PR.
 
   - id: t2-scaffold
     title: Theme t2, the pet-shop store, as a scaffold

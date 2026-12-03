@@ -1,7 +1,8 @@
 # Plan: where Onus spends tokens, and how to cut it
 
 Status: **accepted into roadmap revision 7**, 2026-12-02; a second pass
-("Revision 8") and a third ("Revision 9") accepted the same day. Owner request in chat: find what makes
+("Revision 8") and a third ("Revision 9") accepted the same day; a fourth
+("Revision 11", review cost) proposed 2026-12-03. Owner request in chat: find what makes
 token use rise with Onus, and give a fix for each cause. Nothing is built.
 Source: Onus `main` at `f162153`.
 
@@ -219,6 +220,103 @@ is measured.
 | P2 | A PR that changes documents only gets no `cross-examine`; the owner reads the diff | Until risk tiers (19) land, each such PR pays the full three-pass review |
 | P3 | A ticket with no decision in it (a document sync, `validation-fix`) runs on a cheaper model | Money, not tokens; outside the 10% budget |
 
+## Revision 11 (review cost, 2026-12-03)
+
+Owner request in chat: change review so that cost and quality are in
+balance. The model puts review at about 67% of Onus's overhead (review
+subagents 49%, reviewer session 18%). The owner's prompt called this
+revision 10 and its rows R10-1 to R10-8; `roadmap.md` already has a
+revision 10 (sprints), so here it is revision 11 and the rows are R11.
+
+### Measured
+
+Script: `bench/lib/token-audit.mjs`, as stored in the result files.
+
+| Source | Trials or sessions | Dates | What it holds |
+| --- | --- | --- | --- |
+| A: Claude Code transcripts of the Onus and onus-test repositories | not measured | — | The transcripts are in a Claude data folder on the owner's machine; the session that wrote this revision cannot be granted that folder |
+| B: `bench/results/claude/`, tokens by role (PR #147) | 7 with role data (4 `none`, 3 `onus@43350c2`); 2 more `onus` trials have none | 2026-12-02 | `deepseek-v4.1-flash` through the endpoint; checkpoints `cp1`, `cp2-buggy`, `cp2-clean` (and `t1` for `none`) |
+
+Source B, the three checkpoints both arms ran (weighted tokens; weights
+1, 1.25, 0.1, 5):
+
+| Measure | `none` | `onus` | Overhead |
+| --- | --- | --- | --- |
+| Weighted tokens | 199,815 | 1,571,428 | 1,371,613 |
+| Tool calls | 32 | 190 | 158 |
+| Reviewer role (weighted) | 0 | 914,451 | **66.7%** of the overhead; 58.2% of `onus` |
+| Review category (weighted, calls) | 0, 0 | 950,884, 117 | 69.3% of the overhead |
+| Doc reads (weighted, calls) | 67,912, 6 | 168,221, 18 | 7.3% |
+| Skill loads | 0, 0 | 39,345, 3 | 2.9% |
+| CI wait | 0, 0 | 49,047, 5 | 3.6% |
+| Tests | 20,532, 4 | 50,537, 6 | 2.2% |
+| Other | 111,372, 22 | 313,394, 41 | 14.7% |
+
+| Item asked for | Result |
+| --- | --- |
+| Review share, `cp1` alone (the one trial with a reviewer) | reviewer 914,451 of 1,298,433 (70.4%); writer 383,982; `none` on `cp1` 55,174 |
+| Output, thinking and text apart | not measured: the result files hold no transcript and no reasoning count for Claude Code |
+| Cache write after a wait of more than 4 minutes | not measured: the endpoint reports a cache write of 0 in every trial |
+| Tools that reviewer agents called | not measured: the result files hold no transcript. R11-7b waits for source A |
+
+Limits:
+
+1. The script counts any subagent whose prompt holds "review" as a
+   reviewer, so the review share can be too high. (`role-tokens`, #165,
+   narrows it to `cross-examine`.)
+2. Source A is sessions that built Onus with the roadmap prompts, not runs
+   of the shipped skills, so it is not the same quantity as the model's
+   67%. Source B is runs of the shipped skills, but one trial with a
+   reviewer, one small model, and no cache write reported: the 66.7% is one
+   observation, not an estimate with an interval.
+
+To measure source A (free, the owner's machine; numbers only go into a
+PR, no transcript text and no path, D8):
+
+```sh
+for d in ~/.claude/projects/*[Oo]nus*; do
+  node bench/lib/token-audit.mjs "$d"/*.jsonl "$d"/*/subagents/*.jsonl
+done
+```
+
+### Changes
+
+Kinds as in `roadmap.md`, Rules. "Waits" means: built only after
+`node bench/verdict.mjs` gives the `review` verdict (R11-1).
+
+| # | Change | Kind | Waits | Roadmap | Bench proof |
+| --- | --- | --- | --- | --- | --- |
+| R11-1 | **Order.** Until the `review` verdict exists, only review changes that do not wait are built. Work that is not review (S02, the scripts of S04) is not affected. `keep`: build as planned. `shrink`: as `decisive-bench.md` says (S05 before S04, #107 with two arms); 10a and 10b are built. `kill`: 10a and 10b are dropped, not tuned; `full` keeps today's `cross-examine`; `light` runs script checks only, like `skip`, keeps its own name for the record, and the script writes the record that the merge gate accepts. The `kill` case holds for small models only, until the larger-model check of `decisive-bench.md` (A2) runs | — | — | Rules, 10a, 10b | The verdict line itself |
+| R11-1a | **Freeze.** From the pilot's first trial to the last trial of the decisive run, no change to `cross-examine` or to any file of the method arms merges. Review changes that do not wait merge before the pilot or after the run | — | — | Rules | `oneMethodCommit` in `verdict.mjs` |
+| R11-2 | **Tiers first.** `risk-tiers` no longer depends on `finding-ledger`. Three tiers, set by the script, never lowered by the agent, in this order: (1) `full`: protected paths, data deletion, permissions, money, shared code; these always win; in doubt, `full`. (2) `skip`: every changed file is on the list "Skip-review paths" in `AGENTS.md`, and the test count is not lower. The default list is empty, so a project gets `skip` only by naming paths; the script never infers it. A PR that changes the list is `full`; a listed path that is also protected stays `full`. Script checks run; no model review; the script writes a skip record, which the merge gate (11) accepts in place of a review comment. (3) `light`: the rest. Tests-only and config-only changes are `light` unless a rule above applies (test weakening is a blocking class; `acceptance-enforced` asks for a first-round review of a checks-only PR). Line count is not a tier input; the 800-line cap stays the size rule. Until `lean-review` (10d) passes its bench, `light` uses the review of 10a. "No tier skips the acceptance checks or a safety rule" stays | 3 | yes | 19, 11 | Cost per correct delivery with and without tiers, false done not higher; one script test per rule |
+| R11-3 | **Proof by run.** Each blocking finding carries one test that shows it. The reviewer gives a test file and a test name, not a shell command. A script runs it in a separate worktree, with a timeout, with the project's own test command from `AGENTS.md`; it reuses the regression-proof script of item 10 (no new item). The run has no network, no secrets and no write access outside its worktree; where the runtime cannot give that, the script does not run the proof and the finding goes to the model validator. A proof counts as reproduced only when the named test fails on head with the message the reviewer wrote before the run. An environment or setup error makes the finding `Not checked`, not blocking. A finding that does not reproduce becomes a note marked `Not checked` (the existing "proof or Not checked" rule); it is not deleted. Findings that cannot be run (design, rules, security by reading) go to one model validator. This replaces "one validator agent checks every candidate" in 10a. The reviewer writes its proofs in its final output; the script's run is not a reviewer call and does not count in the 6-tool-call limit of `light` | 3 | yes | 10a, 10 | Review bench: known bugs caught not lower, false positives not higher; review tokens lower |
+| R11-4 | **Pass yield.** Each finding names the pass that found it; the review bench records confirmed findings per pass. Removing or merging a pass is decided under item 21, on the cases that are not holdouts, and confirmed on the holdouts. If the verdict closes #107, this row is void | 3 | yes | 10a, 21 | Confirmed findings per pass on the review bench |
+| R11-5 | **Review after green.** The review session reads the script checks and CI in its first call. Red or pending: it reports and ends, with no model review (the `CI pending` rule of 10c). A repository with no CI uses the local check results | 1 | no | 10c, `review-loop-fixes` | Review tokens on a red PR lower; no bench comparison of its own (kind 1) |
+| R11-6 | **Effort per role.** Proposed defaults for item 20: reviewer medium; proof and scoring steps low. The reviewer's effort changes only by item 20's rule (the review bench shows known bugs caught not lower). Links N3 | 3 | yes | 20 | Review bench at each effort |
+| R11-7a | **No unused prefix.** On Claude Code, a reviewer agent type that loads no MCP server and no skill it does not use. Other runtimes (Codex, Pi) keep today's path. Links P1 | 1 | no | 10 | The audit script shows the reviewer's first-call prefix tokens lower than before |
+| R11-7b | **Tool allowlist.** The reviewer agent type has a tool allowlist. It removes only tools that no reviewer called in the audited transcripts of "Measured"; with no transcripts (today), this row waits for them. A reviewer that needs a missing tool writes `Not checked: <tool>`; the bench counts these, and a count above 0 puts the tool back | 2 | no | 10 | `Not checked: <tool>` count is 0 |
+| R11-8 | **Critic experiment** (Later). Reviewer plus critic: the critic audits the review, and every disagreement must cite code. An experiment under "Later" with #40, tested as an ablation against the 3-pass review on the review bench (#107). Not part of the `full` tier by default ("Not planned: more reviewers by default" stays). The second model comes from the "Review models" line of `AGENTS.md` (#61); the method names no vendor. The owner's own trial uses DeepSeek through OpenCode Go on his machine | 3 | yes | Later | Ablation on the review bench |
+
+### Not taken
+
+| Option | Why not |
+| --- | --- |
+| The reviewer forks the writer's context | It loses independence |
+| One review of the whole sprint diff instead of one per PR | Defects stack and are harder to locate |
+| Line count as a tier input | Size is not risk |
+| A script that infers `skip` from file type | Documents can be instructions |
+| A reviewer-written shell command as proof | A PR can inject it |
+
+### Points settled with a default
+
+| Point | Default | Why |
+| --- | --- | --- |
+| Revision number | 11, rows R11 | `roadmap.md` has a revision 10 (sprints); the merged plan wins |
+| `shrink` puts S05 before S04, but tiers now need `rule-scripts` and 10a needs `flow-scripts` (both S04) | Under `shrink`, #118 and #119 are built first, then S05, then the rest of S04 | Dependencies stay true; it keeps the intent of `decisive-bench.md` (review cost before the other scripts) |
+| Where R11-5 lands | `review-loop-fixes` (#130), with the `cross-examine` step 1 gate it already changes | Same step, does not wait; no new issue |
+| Where R11-7a and R11-7b land | `context-budgets` (#151) | It owns the fixed context; no new issue |
+| Where the `skip` record lands | `risk-tiers` writes it, `merge-gate` accepts it | Each item keeps one concern |
+
 ## Still owed
 
 - Measured numbers: GitHub's issue API was not reachable from the audit's
@@ -231,3 +329,9 @@ is measured.
 - Which hook events each runtime gives, and whether a hook's output on
   failure reaches the model (N10): checked when item 10 is built.
 - The audit script is `bench/lib/token-audit.mjs` (from `evidence-bundle`).
+- Source A of "Revision 11": the audit of the owner's own transcripts,
+  with the reviewer tool list that R11-7b needs. Command in "Measured".
+- Conflicts of the "Revision 11" prompt with merged plans: its revision
+  number (10, taken by the sprints revision in `roadmap.md`); its
+  `shrink` order against the S04 dependencies of tiers and 10a (both
+  settled in "Points settled with a default").

@@ -63,12 +63,30 @@ The run does not wait for the owner's tests, or for the merge.
 | S02 Exhibit | #69, #70, #71, `sprint-close`; #66 if time remains | An exhibit of this sprint, made by the exhibit skill |
 | S03 Review bench and pstack | `t1-hard-pilot`, `decisive-run`, then #107, #108 as the verdict allows (`decisive-bench.md`) | Known bugs caught and false positives for three reviews; where pstack did better |
 | S04 Rules as scripts | #118, `rule-hooks`, `context-budgets`, #119 | The rule scripts on fixtures; fixed context tokens before and after |
-| S05 Cheaper review | #120, #121, #130 (it closes the petitions #89, #90, #61) | Review tokens before and after, with known bugs caught not lower |
-| S06 Tiers and models | #122, #123, #124 | Cost per correct delivery with and without tiers, and with the model map |
+| S05 Tiers first | #122, #130 (it closes the petitions #89, #90, #61) | Each PR sorted into `full`, `skip` or `light` by the script, with a skip record for `skip`; a review that ends after one call on red or pending CI |
+| S06 Cheaper review | #120, #123, #121, #124 | Review tokens before and after, with known bugs caught not lower; blocking findings proved by a test run; cost per correct delivery with the model map |
 | S07 Merge gate | #125, #127, #72 | Each of the seven refusals triggered once; a manifest made by CI |
 | S08 Long runs | #128, #129 | Nine break drills resumed with no duplicate work; interventions counted by a script |
 | S09 Theme t2 | #131, #132, #133 | The pet-shop suite scoring a reference store, an empty repository and a known-bad result |
 | S10 Unattended run | #117, #126 (owner), then #134 | The public record of an unattended run |
+
+**Review cost (roadmap revision 11, `token-audit.md`).** Tiers come
+before the review items: the review items of S06 run inside a tier, and
+#122 needs the scripts of S04 (#118), not the finding ledger. #122, #120,
+#123 and #121 wait for the `review` verdict of S03:
+
+- `keep`: S05 and S06 as written.
+- `shrink`: #118 and #119 are built first, then S05 and S06, then the
+  rest of S04 (`decisive-bench.md`: review before the other scripts;
+  #122 and #120 need those two scripts).
+- `kill`: #120 and #121 are closed, not tuned; #123 is closed; S06 keeps
+  #124. #122 still lands: `full` keeps today's `cross-examine`, `light`
+  runs script checks only.
+
+Placed with no new issue: review after green goes in #130 (S05), since it
+changes the same `cross-examine` step 1 and does not wait for the
+verdict; the reviewer agent type and its tool allowlist go in #151 (S04),
+which owns the fixed context. The critic experiment is in "Later".
 
 In S01 the code of #109, #110, #111 and #116 is merged; each waits for
 bench rows that the baseline (#104) gives.
