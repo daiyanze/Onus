@@ -207,9 +207,10 @@ trial seen of their arm; the first round has no earlier trial to guess
 from, so it can spend up to `n` trials of each arm past the cap. Grading
 runs in its own process, so a slow hidden suite never holds the time cap
 of a trial still running beside it. Each result stores `parallel` and
-`rateLimited`, the number of output lines that report an HTTP 429 (the
-number next to "Too Many Requests" or "rate limit", or a status field of
-429; a token count of 429 is not one): a rate limit
+`rateLimited`, the number of output lines that report an HTTP 429 (a
+line that holds both 429 and "Too Many Requests" or "rate limit", or a
+status field of 429; a line with a token count of 429 and no such phrase
+is not one): a rate limit
 can slow one arm more than another, so compare it across arms before
 reading a timeout count.
 
