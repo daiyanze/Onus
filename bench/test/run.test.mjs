@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { run } from "../lib/proc.mjs";
+import { rateLimitLines } from "../lib/usage.mjs";
 import { BENCH } from "../lib/workspace.mjs";
 
 const HIDDEN = join(BENCH, "test/onus-test");
@@ -104,5 +105,23 @@ test("--cap-usd with --parallel 2 counts the running trials at the dearest seen"
   const t = trial({}, ["--cap-usd", "0.10", "--parallel", "2", "--trials", "6"]);
   assert.equal(t.json.length, 3, t.r.stdout);
   assert.match(t.r.stdout, /cap reached \(--cap-usd 0\.1\): ran 3 trials/);
+  clean(t);
+});
+
+test("rateLimited counts real rate limits only: a token count or a cost of 429 is not one", () => {
+  const t = trial({ FAKE_PI_429_NOISE: "1" });
+  assert.equal(t.json[0].rateLimited, 0);
+  clean(t);
+  assert.equal(rateLimitLines(["Error: 429 Too Many Requests", "rate_limit_error (429)", '{"status":429}', "HTTP/1.1 429", '"output":429', "cost 0.429", "429 lines of code"].join("\n")), 4);
+});
+
+test("--parallel: a trial's time cap fires on time while another trial is being graded", () => {
+  // Trial 1 finishes at once and leaves a sum.mjs that takes 4 s; the t0 grader runs it twice (8 s).
+  // Trial 2 hangs; its cap is 1.8 s. In one process, the grading would hold its timer for those 8 s.
+  const order = join(mkdtempSync(join(tmpdir(), "bench-order-")), "order");
+  const t = trial({ FAKE_PI_ORDER: order }, ["--parallel", "2", "--trials", "2", "--timeout-min", "0.03"]);
+  const hung = t.json.find((j) => j.timedOut);
+  assert.ok(hung, t.r.stdout + t.r.stderr);
+  assert.ok(hung.durationMs < 4000, `stopped after ${hung.durationMs} ms, cap 1800`);
   clean(t);
 });

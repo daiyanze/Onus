@@ -5,12 +5,12 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { grade } from "./graders/index.mjs";
 import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
 import { ARMS, checkout, cleanup } from "./lib/method.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
 import { trialCost } from "./lib/prices.mjs";
+import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
@@ -74,7 +74,8 @@ for (const c of checkpoints.filter((c) => isTheme(c) && hidden)) {
 const toRun = checkpoints.filter((c) => !skipped.includes(c));
 if (toRun.length === 0) process.exit(0);
 const trials = Number(o.trials);
-const parallel = Math.max(1, Math.floor(Number(o.parallel)) || 1);
+const parallel = Number(o.parallel);
+if (!Number.isInteger(parallel) || parallel < 1) throw new Error(`--parallel ${o.parallel}: a whole number of 1 or more`);
 const hash = benchHash();
 const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
 
@@ -187,7 +188,7 @@ async function trial(arm, checkpoint, t) {
   // A grader that throws is recorded, not fatal: the trial's result stays.
   let score;
   try {
-    score = await grade(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
+    score = await gradeApart(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
   } catch (e) {
     score = { pass: false, graderError: e.message };
     console.error(`${tag}: grader failed: ${e.message}`);
@@ -211,7 +212,7 @@ async function trial(arm, checkpoint, t) {
     gateway: gateway ? true : undefined,
     parallel,
     // HTTP 429 lines in the runtime's output: a rate limit that may slow one arm more than another.
-    rateLimited: `${r.stdout}\n${r.stderr}`.split("\n").filter((l) => /\b429\b/.test(l)).length,
+    rateLimited: rateLimitLines(`${r.stdout}\n${r.stderr}`),
     arm: arm.name,
     // `none` keeps `method: null`; every other arm names its kind and its two switches.
     method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
@@ -257,6 +258,19 @@ async function trial(arm, checkpoint, t) {
 function methodRan(loaded, roles) {
   if (!roles?.plan || !roles?.run) return false;
   return loaded.includes(roles.plan) && loaded.includes(roles.run);
+}
+
+/**
+ * Grades in a child process: a grader blocks (it runs the hidden suite with
+ * spawnSync), and in-process that would stop the timers of the trials still
+ * running beside this one. Throws with the grader's message, as `grade` does.
+ */
+async function gradeApart(checkpoint, dir, ws) {
+  const g = await runAsync(process.execPath, [join(BENCH, "graders/child.mjs"), JSON.stringify({ checkpoint, dir, ws })], { cwd: BENCH });
+  let out;
+  try { out = JSON.parse(g.stdout.trim().split("\n").pop()); } catch { throw new Error(`grader process failed (${g.code}): ${g.stderr.trim().split("\n").pop() ?? ""}`); }
+  if (out.error) throw new Error(out.error);
+  return out.score;
 }
 
 /** The cap the next trial of `arm` could pass, or null. Its cost is guessed as the dearest trial seen of that arm. */
