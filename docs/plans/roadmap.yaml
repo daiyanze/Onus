@@ -777,21 +777,40 @@ issues:
     milestone: S02 Exhibit
     depends_on: [sprint-branch, "#71"]
     what: |
-      Owner's requirement (chat, 2026-12-03). The exhibit gains a heading
-      `## Try it`, after `## Show`: at most 5 items, each with what to do
-      (one command, one link, or one page to read), what the owner should
-      see, the minutes it takes (5 at most), and `phone` or `desk`. No item
-      needs the owner to read code. `check-exhibit.mjs` fails an item that
-      lacks a part, an item over 5 minutes, and a sixth item. `docket`, at
-      a finished milestone: post the exhibit; open the sprint's PR to the
-      default branch with the exhibit as its body; open one issue
-      `Owner: after <milestone>` (owner label) that holds the actions only
-      the owner can do and the `Try it` items; then start the next
-      milestone. The run does not wait for the owner's tests or for the
-      merge. An action only the owner can do, met during a sprint, goes to
-      that issue; when an agent issue cannot be finished without it, the
-      issue is closed with `deferred-verification` and the owed line moves
-      there. Say in the PR what an adopting project will notice.
+      Owner's requirement (chat, 2026-12-03; `docs/plans/sprints.md`): the agent builds
+      a sprint with no action from the owner; then it shows the result and
+      offers tests the owner may do; then the next sprint starts.
+
+      **Already there from `sprint-branch` (#148):** `docket` step 6 opens or updates the sprint's PR, `sprint/<milestone>` into the default branch, with the protected files the sprint changed and the closed issues. This issue changes that PR's body and adds the rest.
+
+      - The exhibit gains a heading `## Try it`, after `## Show`: at most 5
+        items. Each item has four parts: what to do (one command, one link,
+        or one page to read), what the owner should see, the minutes it takes
+        (5 at most), and `phone` or `desk`. No item needs the owner to read
+        code. `check-exhibit.mjs` fails an item that lacks a part, an item
+        over 5 minutes, and a sixth item.
+      - `docket`, at a finished milestone: post the exhibit; make it the body
+        of the sprint's PR (#148), followed by `## Protected files`, the list
+        #148 writes (`check-exhibit.mjs` allows that heading after `## Try it`);
+        find or open one issue `Owner: after <milestone>` (`owner:human`) that
+        holds the actions only the owner can do, the `Try it` items, and,
+        optional, the two counts of `visible-progress.md` ("Go or stop after
+        M1"); then start the next milestone. The run does not wait for the
+        owner's tests or for the merge.
+      - Find before open: owner issues already exist for some sprints (#152
+        S01, #153 S03, #154 S09). Match by milestone; add a comment with the
+        new items; never open a second one.
+      - An action only the owner can do, met during a sprint, goes to that
+        issue. When an agent issue cannot be finished without it, the issue
+        is closed with `deferred-verification` and the owed line moves there.
+
+      Say in the PR what an adopting project will notice.
+
+      **Limits (roadmap revision 11):**
+
+      - The milestone-end steps go in `skills/docket/references/exhibits.md` (#71), not in `docket`'s `SKILL.md` core.
+      - No wait: the sprint PR and the owner issue are opened without waiting for CI on the sprint branch.
     acceptance:
-      - "`bun test skills/exhibit/scripts/` covers: a `Try it` item with no expected result, one with no minutes, one over 5 minutes, one with no `phone` or `desk`; six items; a correct section."
-      - "On `onus-test`, a run over two milestones: the first milestone ends with an exhibit that has a `Try it` section, a PR to the default branch, and an owner issue; the first PR of the second milestone opens with no owner action between them; links in the PR."
+      - "`bun test skills/exhibit/scripts/` covers: a `Try it` item with no expected result, one with no minutes, one over 5 minutes, one with no `phone` or `desk`; six items; a correct section; a sprint PR body with `## Protected files` after `## Try it` passing."
+      - "On `onus-test`, a run over two milestones: the first milestone ends with an exhibit that has a `Try it` section, the sprint PR to the default branch with the exhibit as its body, and an owner issue; when an owner issue for that milestone already exists, it gets a comment and no second issue opens; the first PR of the second milestone opens with no owner action between them; links in the PR."
+      - "S02 itself ends this way: the S02 sprint PR to `main` has, as its body, an exhibit made by the exhibit skill (`sprints.md`, \"It shows\")."

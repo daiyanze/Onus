@@ -35,7 +35,7 @@ issues:
 
   - id: exhibit-images
     title: Attach pictures to a comment through an orphan branch, with a secret check
-    milestone: M1 Seen
+    milestone: S02 Exhibit
     depends_on: [exhibit-scaffold]
     what: |
       Design 2 and 6. Probe on a private scratch repository the owner
@@ -52,13 +52,17 @@ issues:
       names or common token patterns, unpacking archives first. The PR lists
       the adopting project's workflow triggers other than push and
       pull_request, which `[skip ci]` does not cover.
+
+      **Scratch repository:** [daiyanze/onus-test](https://github.com/daiyanze/onus-test) (private, provided by the owner); the probe runs there; its `push` workflow runs on every push, for the control push.
+
+      **Priority: optional in S02** ("if time remains", `sprints.md`). Onus is a public repository, and an unattended run there posts no pictures (#71), so the S02 exhibit does not need this. Without it, exhibits use text and Mermaid.
     acceptance:
-      - The PR shows the probe's commands and result, rendered or refused, the Actions page with no run for the `[skip ci]` push, and a run for the control push.
+      - "The PR shows the probe's commands and result, rendered or refused, the Actions page with no run for the `[skip ci]` push, and a run for the control push."
       - "`skills/exhibit/scripts/attach.test.mjs`, against a bare repository, asserts: files land under `<goal-slug>/`; the working tree and `HEAD` are unchanged; a second call adds; the message contains `[skip ci]`; a trace is refused when the remote is public; a file holding a token pattern is refused; a zip holding a deflated token pattern is refused; a push refused as non-fast-forward is fetched and retried once."
 
   - id: exhibit-progress
     title: progress.mjs derives states, health, decisions waiting and promises
-    milestone: M1 Seen
+    milestone: S02 Exhibit
     depends_on: [exhibit-scaffold, numbered-criteria, exhibit-check]
     what: |
       Design 3, built to "The contract: types and signatures" in the record
@@ -81,9 +85,18 @@ issues:
       Nothing about the owner is counted. Measure the node count where
       GitHub stops rendering and record it. Header comment lists every rule,
       each with a test.
+
+      **Sprint goals (added for `sprint-branch`, #148).** A goal can be a sprint milestone. Then the goal's PRs are the PRs into `sprint/<milestone>`, and a PR merged there counts as merged. Under a grant on a sprint branch, protected paths are covered too (`AGENTS.md`, "Sprint branches"), so a ready PR into the sprint branch is not waiting. The sprint's PR into the default branch is shown as one decision waiting, for the owner.
+
+      **Limits (roadmap revision 11):**
+
+      - **No cost in a task that makes no exhibit.** S02 merges before the pilot of `decisive-bench.md` (S03), so the `onus` arm runs with these files and their fixed context counts against Onus. Exhibit rules live in `skills/exhibit/`; other skills get a pointer only.
+      - **Work a script can do is not left to the model.** States, the bottom line, promises and the checks come from scripts; the agent writes only the narrative.
+      - **No wait in a large context.** Posting an exhibit never waits for CI; a pending check shows as `pending`.
     acceptance:
       - "`bun test skills/exhibit/scripts/` covers, from recorded `gh` fixtures: every state; each health rule; a pushed fix counted as a finished unit; a stall from a `take` row with no PR; `in flight: unknown` with no rows; a criterion met in round 1 and not restated in a re-review naming the head shown `met`; a review of an earlier head shown as not covering later commits; a closed Investigation shown `answered`; a body over 60,000 characters falling back to a link; a writer's reply quoting a review not counted as one; a ready PR under a grant not counted as waiting unless it touches a protected path; a PR whose `## Exhibit` fails not counted as ready; with a fixed `now`, two runs given the same inputs writing the same body."
-      - The graph for a scratch goal of 40 issues, posted in an issue comment, renders on GitHub, and the PR records the node count at which an uncollapsed graph stopped rendering; links in the PR.
+      - "The same tests cover a sprint goal: a PR merged into `sprint/<milestone>` counted as merged; a ready PR into the sprint branch that touches a protected path, under a grant, not counted as waiting; the open sprint PR into the default branch counted as one decision waiting."
+      - "The graph for a scratch goal of 40 issues, posted in an issue comment, renders on GitHub, and the PR records the node count at which an uncollapsed graph stopped rendering; links in the PR."
 
   - id: numbered-criteria
     title: cross-examine numbers acceptance criteria as AC<k>
@@ -118,8 +131,8 @@ issues:
 
   - id: exhibit-skill
     title: Add the exhibit skill
-    milestone: M1 Seen
-    depends_on: [exhibit-images, exhibit-progress, exhibit-check, numbered-criteria]
+    milestone: S02 Exhibit
+    depends_on: [exhibit-progress, exhibit-check, numbered-criteria]
     what: |
       Design 4 to 6 and 7 (in a session): the evidence table, the headings,
       plain words; gather, build, attach, check, save to `.runs/exhibits/`,
@@ -127,23 +140,37 @@ issues:
       that fails the check; the safety rules for pictures and traces;
       `### Method notes`. README and README.zh-CN list the eighth skill;
       `.claude-plugin/plugin.json` names it and `AGENTS.md` lists it
-      (protected: owner merges); `skills/charter/SKILL.md`'s list of skill
+      (protected; on `sprint/S02` the grant covers them, and the sprint PR lists them for the owner);
+      `skills/charter/SKILL.md`'s list of skill
       folders to copy gains `exhibit`. `docs/development.md` step 5 gains
-      `## Exhibit` for a change a user can see; a project chartered earlier
-      reads that rule from the `charter` skill's own template. The stub's
+      `## Exhibit` for a change a user can see. The stub's
       `disable-model-invocation` is removed.
+
+      **Changed for roadmap revision 11:**
+
+      - **Older copies.** Roadmap 10c dropped the "older copy: read the charter's template" fallback. So `development.md`'s `onus-method-version` goes from 2 to 3, and `check-agent-files` fails a project whose copy has no `## Exhibit` rule. The PR says what an adopting project will notice: re-copy `docs/development.md`.
+      - **Budgets (roadmap 10, `context-budgets` #151).** The `## Exhibit` rule in `development.md` is at most 2 lines and points to the skill. The `SKILL.md` core is at most 1,500 tokens; pictures, traces and public-repository rules go in `skills/exhibit/references/`, read only on that branch. The description is at most 160 characters (all descriptions share a 300-token budget).
+      - **`## Try it`** is added by `sprint-close` (#149), not here.
+
+      **Limits (roadmap revision 11):**
+
+      - **No cost in a task that makes no exhibit.** S02 merges before the pilot of `decisive-bench.md` (S03), so the `onus` arm runs with these files and their fixed context counts against Onus. Exhibit rules live in `skills/exhibit/`; other skills get a pointer only.
+      - **Work a script can do is not left to the model.** States, the bottom line, promises and the checks come from scripts; the agent writes only the narrative.
+      - **No wait in a large context.** Posting an exhibit never waits for CI; a pending check shows as `pending`.
     acceptance:
       - "`bun skills/charter/templates/scripts/check-agent-files.mjs --skills skills` prints `agent files ok`, and `grep -n '## Exhibit' skills/charter/templates/docs/development.md` prints the heading."
-      - In an adopting project, `/exhibit` on a goal with open PRs prints an exhibit that `check-exhibit.mjs` passes, opening with the derived bottom line, whose user-visible claims each cite a stored state or response before any picture; pasted in the PR.
+      - "`npm test` has a case where a `development.md` at method version 2 fails `check-agent-files`."
+      - "The PR states the token count of the `SKILL.md` core and the character count of the description, both inside the budgets above."
+      - "In an adopting project, `/exhibit` on a goal with open PRs prints an exhibit that `check-exhibit.mjs` passes, opening with the derived bottom line, whose user-visible claims each cite a stored state or response before any picture; pasted in the PR."
 
   - id: docket-exhibits
     title: docket keeps a pinned progress issue and posts exhibits by the record's triggers
-    milestone: M1 Seen
+    milestone: S02 Exhibit
     depends_on: [exhibit-skill]
     what: |
       Design 2, 7 and 8: open or find `Progress: <goal>` (`onus:exhibit`);
       try to pin it and log a failed pin; on a public repository ask before
-      the loop about the issue and the pictures, and unattended do neither;
+      the loop about the issue and the pictures, in the one batch of questions (roadmap 15), and unattended do neither;
       the body is `progress.mjs` output that any run rewrites, narrative in
       comments; a duplicate opened at the same time is closed toward the
       lower number; `docket` logs a `take` row when work on an issue starts
@@ -155,15 +182,24 @@ issues:
       worker's `## Exhibit` with `--section`; triggers: milestone done, run end (unless the
       last milestone exhibit has nothing new since), health worse, stall,
       agent's call; never two with nothing new; log phase `exhibit`;
-      the run never acts on reactions or replies; in M1 the agent never reacts, so 👎/😕 from write-permission
+      the run never acts on reactions or replies. Until the agent has its own identity (#117, S10) the agent never reacts, so 👎/😕 from write-permission
       accounts count as a person's signal, and replies are not read. Step 6
-      links the last exhibit, lists the exhibits posted and each `Needs you`
-      item with the channel it was answered through, and asks the owner for
-      the two go-or-stop counts.
+      links the last exhibit, and lists the exhibits posted and each `Needs you`
+      item with the channel it was answered through.
+
+      **Changed for `sprints.md` and roadmap revision 11:**
+
+      - **No question to the owner from the run.** The old step 6 asked the owner for the two go-or-stop counts of `visible-progress.md`. Sprints replace that go-or-stop: the counts become one optional item in the `Owner: after <milestone>` issue (#149), and the run asks nothing (sprints rule 3; a question mid-sprint is a sign the shape is wrong).
+      - **Public repository, unattended** (Onus itself): no progress issue and no pictures, as above. The milestone exhibit still goes in the sprint PR's body and the run report (#149).
+      - **Budget.** The trigger and posting rules go in `skills/docket/references/exhibits.md`, read when a trigger fires. `docket`'s `SKILL.md` gains at most 150 tokens: the two log phases, the step 5 check, and the pointer.
+      - **No CI wait.** A trigger never waits for CI; `progress.mjs` shows a pending check as `pending`.
+
+      **Scratch repository:** [daiyanze/onus-test](https://github.com/daiyanze/onus-test) (private, provided by the owner); the two-milestone run goes there.
     acceptance:
       - "`grep -n 'phase `exhibit`' skills/docket/SKILL.md` prints the phase."
-      - "In a scratch repository, a run over two milestones posts at least one exhibit per milestone and one when an issue is parked on the remaining path, none asked for, each matching an `exhibit` row in the log, none with nothing new since the one before; a session `/exhibit` during the run comments without rewriting the body; links in the PR."
       - "`grep -n 'phase `take`' skills/docket/SKILL.md` prints the phase."
+      - "The PR states the token count of `skills/docket/SKILL.md` before and after; it grows by at most 150."
+      - "In a scratch repository, a run over two milestones posts at least one exhibit per milestone and one when an issue is parked on the remaining path, none asked for, each matching an `exhibit` row in the log, none with nothing new since the one before; a session `/exhibit` during the run comments without rewriting the body; the run asks the owner nothing; links in the PR."
 
   # M2 Witnessed: built only if the owner decides so after M1.
   - id: demo-scripts
