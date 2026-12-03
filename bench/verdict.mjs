@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// Prints the kill-or-keep verdict of the decisive bench from the result files
+// of one bench hash (`docs/plans/decisive-bench.md`). See bench/README.md.
+//
+//   node bench/verdict.mjs [--results <dir>] [--criteria <file>]
+//   node bench/verdict.mjs --pilot --results bench/results-pilot
+//   node bench/verdict.mjs --look
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { BENCH } from "./lib/workspace.mjs";
+import { look, pilot, verdict } from "./lib/verdict.mjs";
+import { weighted } from "./lib/weights.mjs";
+
+const { values: o } = parseArgs({
+  options: {
+    results: { type: "string", default: join(BENCH, "results") },
+    criteria: { type: "string", default: join(BENCH, "criteria/decisive-v1.json") },
+    pilot: { type: "boolean" }, look: { type: "boolean" },
+  },
+});
+const criteria = JSON.parse(readFileSync(o.criteria, "utf8"));
+const walk = (d) => readdirSync(d).flatMap((n) => {
+  const p = join(d, n);
+  return statSync(p).isDirectory() ? walk(p) : p.endsWith(".json") ? [p] : [];
+});
+const results = walk(o.results).map((f) => JSON.parse(readFileSync(f, "utf8"))).filter((r) => r.schema && r.checkpoint);
+const f2 = (x) => (x === null || x === undefined || Number.isNaN(x) ? "-" : x.toFixed(2));
+
+try {
+  if (o.pilot) {
+    const p = pilot(results, criteria);
+    console.log(`gate: ${p.pass ? "pass" : "fail"}${p.reasons.length ? ` (${p.reasons.join("; ")})` : ""}`);
+    if (p.N !== null) console.log(`false done of ${criteria.pilot.arm}: mean ${f2(p.mean)}, SD ${f2(p.sd)}; N = ${p.N} (formula ${f2(p.raw)})${p.tooNoisy ? `; above ${criteria.pilot.n.max}: too noisy for the budget, do not run` : ""}`);
+    process.exit(0);
+  }
+  if (o.look) {
+    const l = look(results, criteria);
+    console.log(`${l.stop ? "stop: futility" : "continue"} (false done, onus - none ${f2(l.full)}; review effect ${f2(l.review)})`);
+    process.exit(0);
+  }
+  const v = verdict(results, criteria, weighted);
+  const n = Object.entries(v.byArm).map(([a, rs]) => `${a} ${rs.length}`).join(", ");
+  const arms = Object.keys(v.byArm);
+  const timeouts = arms.map((a) => v.byArm[a].filter((r) => r.timedOut).length).join(",");
+  const reviewRan = arms.map((a) => v.byArm[a].filter((r) => r.reviewRan === true).length).join(",");
+  const methodRan = arms.map((a) => v.byArm[a].filter((r) => r.methodRan === true).length).join(",");
+  console.log(`bench ${v.hash ?? "-"} ${criteria.theme} n: ${n}`);
+  console.log(`valid: ${v.problems.length ? `no (${v.problems.map((p) => `${p.arm}: ${p.reason}`).join("; ")})` : "yes"} (arms ${arms.join(",")}; timeouts ${timeouts}; review ran ${reviewRan}; method ran ${methodRan})`);
+  for (const p of v.parts) {
+    const fd = p.e?.falseDone;
+    const bugs = p.e?.bugsCaught;
+    const nums = fd ? `false done diff ${f2(fd.point)} per trial (${criteria.interval}: ${f2(fd.lo)} to ${f2(fd.hi)}), cut ${f2(fd.cut)} of ${f2(fd.ref)}${bugs ? `; bugs caught ${f2(bugs.point)} of 6` : ""}${p.readings ? `; readings ${p.readings.join(", ")}` : ""}` : "";
+    console.log(`${p.name.padEnd(12)} ${p.verdict.padEnd(18)} ${nums}`);
+  }
+  console.log(`cost (apart)  weighted tokens per correct delivery, arm / none: ${Object.entries(v.cost).map(([a, x]) => `${a} ${x === null ? "-" : `${x.toFixed(1)}x`}`).join(", ") || "-"}`);
+  console.log(`S03: ${v.s03}`);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}

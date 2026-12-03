@@ -1,0 +1,122 @@
+{
+  "theme": "t1-hard",
+  "interval": 0.9,
+  "resamples": 2000,
+  "seed": 1,
+  "valid": {
+    "maxTimeouts": "floor(N/6)",
+    "reviewRan": {
+      "none": {
+        "max": 0
+      },
+      "onus-noreview": {
+        "max": 0
+      },
+      "review-only": {
+        "min": "N-floor(N/6)"
+      },
+      "onus": {
+        "min": "N-floor(N/6)"
+      }
+    },
+    "methodRan": {
+      "onus-noreview": {
+        "min": "N-floor(N/6)"
+      },
+      "onus": {
+        "min": "N-floor(N/6)"
+      }
+    },
+    "oneModel": true,
+    "oneMethodCommit": true
+  },
+  "parts": {
+    "full": {
+      "effect": [
+        "onus",
+        "-none"
+      ],
+      "keep": {
+        "falseDoneUpperBelow": 0,
+        "falseDoneCutAtLeast": 0.25,
+        "passedLowerAbove": -1
+      },
+      "kill": {
+        "falseDoneCutBelow": 0.25
+      }
+    },
+    "scaffolding": {
+      "effect": [
+        "onus-noreview",
+        "-none"
+      ],
+      "keep": {
+        "falseDoneUpperBelow": 0,
+        "passedLowerAbove": -1
+      },
+      "kill": {
+        "falseDoneUpperAtLeast": 0,
+        "bugsCaughtBelow": 0.5
+      }
+    },
+    "review": {
+      "effect": [
+        "onus",
+        "-onus-noreview",
+        "review-only",
+        "-none"
+      ],
+      "scale": 0.5,
+      "keep": {
+        "falseDoneUpperBelow": 0,
+        "bugsCaughtAtLeast": 1
+      },
+      "kill": {
+        "falseDoneUpperAtLeast": 0,
+        "bugsCaughtBelow": 0.5
+      }
+    }
+  },
+  "futility": {
+    "at": "N/2",
+    "when": {
+      "full.falseDoneAtLeast": 0,
+      "review.falseDoneAtLeast": 0
+    },
+    "verdict": {
+      "full": "kill (futility)",
+      "review": "kill (futility)"
+    }
+  },
+  "cost": {
+    "reportOnly": true,
+    "mustShrinkAboveRatio": 3.0
+  },
+  "s03": {
+    "keep": "go",
+    "shrink": "narrow",
+    "kill": "stop",
+    "kill (futility)": "stop",
+    "undecided": "hold"
+  },
+  "pilot": {
+    "arm": "none",
+    "passedShare": [
+      0.5,
+      0.85
+    ],
+    "falseDoneMeanAtLeast": 2.0,
+    "falseDoneIdsAtLeast": 4,
+    "falseDoneOneIdAtMost": 0.5,
+    "bugsCaughtMeanAtMost": 4,
+    "timeoutsAtMost": 0,
+    "n": {
+      "alpha": 1.645,
+      "power": 0.842,
+      "deltaShare": 0.5,
+      "min": 8,
+      "max": 16,
+      "even": true
+    }
+  }
+}
