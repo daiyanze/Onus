@@ -15,13 +15,13 @@ function walk(dir, out = []) {
 /**
  * Identifies the bench itself: the fixture, the rules a method arm gets for
  * it, the patches, the prompts, the graders, the code that builds a
- * workspace, and the themes' public files (a theme's hidden suite is pinned
+ * workspace, the themes' public files and the kill-or-keep criteria (a theme's hidden suite is pinned
  * by its own `suite.sha256`). Results with different hashes measured different tests and are
  * never averaged together.
  */
 export function benchHash() {
   const h = createHash("sha256");
-  for (const part of ["fixture", "fixture-rules", "patches", "prompts", "graders", "lib", "themes"]) {
+  for (const part of ["fixture", "fixture-rules", "patches", "prompts", "graders", "lib", "themes", "criteria"]) {
     for (const f of walk(join(BENCH, part))) {
       h.update(relative(BENCH, f));
       h.update("\0");

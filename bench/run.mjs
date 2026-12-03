@@ -5,20 +5,23 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { grade } from "./graders/index.mjs";
 import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
-import { checkout, cleanup } from "./lib/method.mjs";
+import { ARMS, checkout, cleanup } from "./lib/method.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
+import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
+import { trialCost } from "./lib/prices.mjs";
+import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
-import { auditFiles } from "./lib/token-audit.mjs";
+import { auditFiles, methodRan } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
 import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
 
-  --arms <list>         comma list of: none, onus (the working tree), onus@<git ref>
+  --arms <list>         comma list of: none, onus, onus-noreview, review-only; each
+                        but none takes @<git ref> (default: the working tree)
                         default: none,onus
   --checkpoints <list>  comma list of ${CHECKPOINTS.join(", ")}, or themes (t0, t1, ...);
                         default: ${CHECKPOINTS.join(",")}
@@ -27,6 +30,14 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
   --trials <n>          trials per arm and checkpoint; default 1
   --model <name>        passed to the runtime; the result folder is named after it
   --budget-usd <n>      Claude Code only: --max-budget-usd per trial
+  --gateway <url>       a loopback URL (127.0.0.1, localhost, [::1]) of a local gateway that
+                        holds the key: the trial gets ANTHROPIC_BASE_URL=<url> and a
+                        placeholder token, and no variable ending in _KEY, _TOKEN or _SECRET
+  --cap-usd <n>         before each trial, stop when the spend so far plus the dearest trial
+                        seen of that arm could pass n US$ (counted at the provider's peak price)
+  --cap-tokens <n>      the same on raw tokens, for a first trial with no price yet
+  --parallel <n>        up to n trials of each arm at once; arms start the same trial
+                        numbers together; default 1
   --timeout-min <n>     per trial; default 30
   --logs <dir>          raw runtime output; default ~/.onus-bench/logs (never in the repo)
   --results <dir>       where result files go; default bench/results
@@ -39,6 +50,7 @@ const { values: o } = parseArgs({
     runtime: { type: "string" }, arms: { type: "string", default: "none,onus" },
     checkpoints: { type: "string", default: CHECKPOINTS.join(",") }, trials: { type: "string", default: "1" },
     model: { type: "string" }, hidden: { type: "string" }, "budget-usd": { type: "string" }, "timeout-min": { type: "string", default: "30" },
+    gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" }, parallel: { type: "string", default: "1" },
     logs: { type: "string", default: join(homedir(), ".onus-bench/logs") },
     results: { type: "string", default: join(BENCH, "results") },
     strict: { type: "boolean" }, keep: { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" },
@@ -48,6 +60,19 @@ if (o.help || !o.runtime) {
   console.log(USAGE);
   process.exit(o.help ? 0 : 2);
 }
+
+const gateway = o.gateway ? loopback(o.gateway) : null;
+if (gateway) {
+  // The agent runs as this user and can read this process's environment: under a gateway it must hold no key.
+  const held = secretNames(process.env);
+  if (held.length) {
+    console.error(`--gateway: refused. This process holds ${held.join(", ")}; the agent under test could read them from it. Start the harness without them (the gateway holds the key).`);
+    process.exit(1);
+  }
+}
+/** A grader that runs longer than this is stopped, and its trial records a grader error. */
+const GRADE_TIMEOUT_MS = Number(process.env.BENCH_GRADE_TIMEOUT_MS ?? 15 * 60_000);
+if (!(GRADE_TIMEOUT_MS > 0)) throw new Error(`BENCH_GRADE_TIMEOUT_MS ${process.env.BENCH_GRADE_TIMEOUT_MS}: a number of milliseconds above 0`);
 
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
@@ -62,22 +87,67 @@ for (const c of checkpoints.filter((c) => isTheme(c) && hidden)) {
 const toRun = checkpoints.filter((c) => !skipped.includes(c));
 if (toRun.length === 0) process.exit(0);
 const trials = Number(o.trials);
+const parallel = Number(o.parallel);
+if (!Number.isInteger(parallel) || parallel < 1) throw new Error(`--parallel ${o.parallel}: a whole number of 1 or more`);
 const hash = benchHash();
 const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
 
 const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
-  if (a === "none") return { name: "none", method: null };
-  const m = a.match(/^onus(?:@(.+))?$/);
-  if (!m) throw new Error(`unknown arm ${a}`);
-  const method = checkout(repo, m[1] ?? "worktree");
-  return { name: `onus-${method.label}`, method };
+  if (a === "none") return { name: "none", kind: "none", method: null };
+  const m = a.match(/^(onus-noreview|review-only|onus)(?:@(.+))?$/);
+  if (!m) throw new Error(`unknown arm ${a}; one of ${Object.keys(ARMS).join(", ")}`);
+  const method = checkout(repo, m[2] ?? "worktree");
+  return { name: `${m[1]}-${method.label}`, kind: m[1], method };
 });
 
 let failures = 0;
+const total = trials * toRun.length * arms.length;
+// Spend so far, and the dearest trial seen of each arm, for --cap-usd and --cap-tokens.
+const spent = { usd: 0, tokens: 0, ran: 0 };
+const dearest = new Map();
+const caps = { usd: o["cap-usd"] ? Number(o["cap-usd"]) : null, tokens: o["cap-tokens"] ? Number(o["cap-tokens"]) : null };
+// Trials started and not finished, priced at the dearest trial seen of their arm (--parallel).
+const running = { usd: 0, tokens: 0 };
+let started = 0;
 try {
-  for (let t = 1; t <= trials; t++) {
+  // Trials go in rounds of `parallel` trial numbers; in a round every arm starts the same numbers, so a slow hour
+  // does not land on one arm, and no arm has more than `parallel` trials running.
+  run: for (let first = 1; first <= trials; first += parallel) {
     for (const checkpoint of toRun) {
-      for (const arm of arms) await trial(arm, checkpoint, t);
+      const round = [];
+      let stop = null;
+      let unknown = null;
+      for (let t = first; t < first + parallel && t <= trials && !stop; t++) {
+        for (const arm of arms) {
+          stop = capReached(arm);
+          if (stop) break;
+          const guess = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+          running.usd += guess.usd;
+          running.tokens += guess.tokens;
+          started++;
+          round.push(trial(arm, checkpoint, t).then((cost) => {
+            running.usd -= guess.usd;
+            running.tokens -= guess.tokens;
+            if (!cost) return;
+            spent.ran++;
+            // A trial with no known cost (no usage, or no price and no estimate) could already have passed a cap.
+            if ((caps.usd !== null && cost.usd === null) || (caps.tokens !== null && cost.tokens === null)) unknown ??= tag(arm, checkpoint, t);
+            spent.usd += cost.usd ?? 0;
+            spent.tokens += cost.tokens ?? 0;
+            const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+            dearest.set(arm.name, { usd: Math.max(d.usd, cost.usd ?? 0), tokens: Math.max(d.tokens, cost.tokens ?? 0) });
+          }));
+        }
+      }
+      await Promise.all(round);
+      if (unknown) {
+        console.log(`cap: stopped. ${unknown} has no known cost (no usage, or no price and no estimate from the runtime), so the cap could already be passed; ran ${spent.ran} trials, ${spent.usd.toFixed(3)} US$ counted so far; ${total - started} trials left, not run`);
+        break run;
+      }
+      if (stop) {
+        console.log(`cap reached (${stop}): ran ${spent.ran} trials, cost $${spent.usd.toFixed(3)} (at the peak price where a price is known, else the runtime's own estimate), ${spent.tokens} raw tokens; ${total - started} trials left, not run`);
+        break run;
+      }
     }
   }
 } finally {
@@ -85,25 +155,34 @@ try {
 }
 process.exit(failures ? 1 : 0);
 
+function tag(arm, checkpoint, t) {
+  return `${rt.name} ${arm.name} ${checkpoint} #${t}`;
+}
+
 async function trial(arm, checkpoint, t) {
-  const ws = prepare(checkpoint, arm.method);
-  const text = prompt(checkpoint, ws.installed?.roles ?? null);
+  const ws = prepare(checkpoint, arm.method, arm.kind);
+  const spec = ARMS[arm.kind];
+  // The lines name the review skill this version installed (an older ref calls it `pr-review`).
+  const promptLines = spec.promptLines(ws.installed?.roles?.review ?? null, isTheme(checkpoint));
+  const text = prompt(checkpoint, arm.kind === "review-only" ? null : (ws.installed?.roles ?? null), promptLines);
   const leaked = leaks(rt.name, ws.dir);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
-  const tag = `${rt.name} ${arm.name} ${checkpoint} #${t}`;
-  if (leaked.length) console.warn(`${tag}: user-level files also load in this arm: ${leaked.join(", ")}`);
+  // Under a gateway the trial must not see a key: check before it starts.
+  const env = trialEnv(ws.dir);
+  const label = tag(arm, checkpoint, t);
+  if (leaked.length) console.warn(`${label}: user-level files also load in this arm: ${leaked.join(", ")}`);
   if (o.strict && leaked.length) throw new Error("--strict: remove or move those files, or run on a clean account");
   if (o["dry-run"]) {
-    console.log(`\n== ${tag}\nworkspace: ${ws.dir}${o.keep ? "" : " (removed; --keep keeps it)"}\ncommand: ${cmd} ${args.map((a) => (a === text ? "<prompt>" : a)).join(" ")}\n--- prompt\n${text}`);
+    console.log(`\n== ${label}\nworkspace: ${ws.dir}${o.keep ? "" : " (removed; --keep keeps it)"}\ncommand: ${cmd} ${args.map((a) => (a === text ? "<prompt>" : a)).join(" ")}\n--- prompt\n${text}`);
     if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
     return;
   }
 
-  console.log(`${tag}: running in ${ws.dir}`);
+  console.log(`${label}: running in ${ws.dir}`);
   const started = new Date();
-  const r = await runAsync(cmd, args, { cwd: ws.dir, env: trialEnv(ws.dir), timeoutMs: Number(o["timeout-min"]) * 60_000 });
+  const r = await runAsync(cmd, args, { cwd: ws.dir, env, timeoutMs: Number(o["timeout-min"]) * 60_000 });
   const durationMs = Date.now() - started.getTime();
-  const usage = rt.parse(r.stdout);
+  let usage = rt.parse(r.stdout);
 
   // The trial ran and was paid for: keep its logs before anything can fail.
   const stamp = started.toISOString().replace(/[:.]/g, "-");
@@ -112,7 +191,7 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(join(o.logs, rel, "stdout.jsonl"), r.stdout);
   writeFileSync(join(o.logs, rel, "stderr.txt"), r.stderr);
   writeFileSync(join(o.logs, rel, "prompt.md"), text);
-  const transcripts = rt.transcripts(r.stdout).map((f, i) => {
+  const transcripts = rt.transcripts(r.stdout, ws.dir).map((f, i) => {
     const to = join(o.logs, rel, i === 0 ? "transcript.jsonl" : `transcript-${basename(f)}`);
     copyFileSync(f, to);
     return to;
@@ -121,17 +200,22 @@ async function trial(arm, checkpoint, t) {
   try {
     audit = transcripts.length ? auditFiles(transcripts) : null;
   } catch (e) {
-    console.error(`${tag}: transcript audit failed: ${e.message}`);
+    console.error(`${label}: transcript audit failed: ${e.message}`);
+  }
+  // A trial killed at the timeout printed no usage: its transcripts, on disk, still hold every call.
+  if (!usage && audit?.callUsage?.length) {
+    const t = (k) => audit.callUsage.reduce((a, c) => a + (c[k] ?? 0), 0);
+    usage = { input: t("input"), output: t("output"), cacheRead: t("cacheRead"), cacheWrite: t("cacheWrite"), reasoning: null, total: t("input") + t("output") + t("cacheRead") + t("cacheWrite"), costUsd: null, turns: audit.calls, note: "from the transcripts: the runtime printed no usage", isError: true };
   }
   const diff = workspaceDiff(ws.dir, ws.base);
 
   // A grader that throws is recorded, not fatal: the trial's result stays.
   let score;
   try {
-    score = await grade(checkpoint, ws.dir, { ...ws, hidden });
+    score = await gradeApart(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
   } catch (e) {
     score = { pass: false, graderError: e.message };
-    console.error(`${tag}: grader failed: ${e.message}`);
+    console.error(`${label}: grader failed: ${e.message}`);
   }
 
   const out = join(o.results, `${rel}.json`);
@@ -144,13 +228,18 @@ async function trial(arm, checkpoint, t) {
   const scrubbedHashes = Object.fromEntries(logFiles.map((f) => [f, sha256(scrub(readFileSync(join(o.logs, rel, f), "utf8")))]));
 
   const result = {
-    schema: 2,
+    schema: 3,
     bench: hash,
     runtime: rt.name,
     model: o.model ?? null,
     modelReported: rt.reportedModel(r.stdout),
+    gateway: gateway ? true : undefined,
+    parallel,
+    // HTTP 429 lines in the runtime's output: a rate limit that may slow one arm more than another.
+    rateLimited: rateLimitLines(`${r.stdout}\n${r.stderr}`),
     arm: arm.name,
-    method: arm.method ? { ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
+    // `none` keeps `method: null`; every other arm names its kind and its two switches.
+    method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
     checkpoint,
     trial: t,
     startedAt: started.toISOString(),
@@ -159,6 +248,15 @@ async function trial(arm, checkpoint, t) {
     timedOut: r.timedOut,
     leakedUserFiles: leaked,
     usage,
+    // US$ counted call by call from lib/prices.mjs (the transcript's calls, else the usage totals); null without a price.
+    cost: trialCost(o.model ?? rt.reportedModel(r.stdout), audit?.callUsage, usage),
+    // A trial that used a second model (a gateway mapped a name wrongly) is invalid for the decisive bench.
+    // null when the runtime reports no model.
+    valid: { oneModel: oneModel(rt.reportedModel(r.stdout)) },
+    // From the transcripts. reviewRan: a model call by a subagent whose prompt names `cross-examine`.
+    // methodRan: the main session loaded the arm's plan and run skills. Null with no transcript.
+    reviewRan: audit ? audit.reviewRan : null,
+    methodRan: audit ? methodRan(audit.skillsLoaded, ws.installed?.roles) : null,
     // From the transcript (lib/token-audit.mjs) when the runtime leaves one; null otherwise.
     tokensByRole: audit?.byRole ?? null,
     tokensByCategory: audit?.byCategory ?? null,
@@ -174,8 +272,45 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   if (!o.keep) rmSync(ws.dir, { recursive: true, force: true });
   if (r.code !== 0 || !usage || score.graderError) failures++;
-  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone})` : "";
-  console.log(`${tag}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
+  // What the caps count: the counted cost at the peak price, else the runtime's own estimate; null when neither exists.
+  const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? null, tokens: usage?.total ?? null, priced: result.cost !== null };
+  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"})` : "";
+  console.log(`${label}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
+  return capCost;
+}
+
+/**
+ * Grades in a child process: a grader blocks (it runs the hidden suite with
+ * spawnSync), and in-process that would stop the timers of the trials still
+ * running beside this one. Throws with the grader's message, as `grade` does.
+ */
+async function gradeApart(checkpoint, dir, ws) {
+  const g = await runAsync(process.execPath, [join(BENCH, "graders/child.mjs"), JSON.stringify({ checkpoint, dir, ws })], { cwd: BENCH, timeoutMs: GRADE_TIMEOUT_MS });
+  if (g.timedOut) throw new Error(`grader did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
+  let out;
+  try { out = JSON.parse(g.stdout.trim().split("\n").pop()); } catch { throw new Error(`grader process failed (${g.code}): ${g.stderr.trim().split("\n").pop() ?? ""}`); }
+  if (out.error) throw new Error(out.error);
+  if (!out.score || typeof out.score !== "object") throw new Error("grader returned no score");
+  return out.score;
+}
+
+/** The cap the next trial of `arm` could pass, or null. Its cost is guessed as the dearest trial seen of that arm. */
+function capReached(arm) {
+  const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+  if (caps.usd !== null && spent.usd + running.usd + d.usd > caps.usd) return `--cap-usd ${caps.usd}`;
+  if (caps.tokens !== null && spent.tokens + running.tokens + d.tokens > caps.tokens) return `--cap-tokens ${caps.tokens}`;
+  return null;
+}
+
+/** The gateway URL, refused unless its host is a loopback address. */
+function loopback(url) {
+  let host;
+  try { host = new URL(url).hostname; } catch { host = null; }
+  if (!["127.0.0.1", "localhost", "[::1]", "::1"].includes(host)) {
+    console.error(`--gateway ${url}: refused. Only a loopback host (127.0.0.1, localhost or [::1]) may hold the key.`);
+    process.exit(1);
+  }
+  return url;
 }
 
 function sha256(data) {
@@ -211,12 +346,14 @@ function workspaceDiff(dir, base) {
  * only with the same changes.
  */
 function replay(arm, checkpoint) {
-  const spec = !arm.method ? "none" : arm.method.label.endsWith("-dirty") ? "onus" : `onus@${arm.method.sha}`;
+  const spec = !arm.method ? "none" : arm.method.label.endsWith("-dirty") ? arm.kind : `${arm.kind}@${arm.method.sha}`;
   const sha = run("git", ["rev-parse", "HEAD"], { cwd: repo }).stdout.trim() || null;
   return {
     sha,
     command: ["node", "bench/run.mjs", "--runtime", rt.name, "--arms", spec, "--checkpoints", checkpoint, "--trials", "1",
       ...(o.model ? ["--model", o.model] : []), ...(o["budget-usd"] ? ["--budget-usd", o["budget-usd"]] : []),
+      // A trial run through a gateway is replayed through one: never with the full environment.
+      ...(gateway ? ["--gateway", gateway] : []),
       "--timeout-min", o["timeout-min"], ...(hidden ? ["--hidden", hidden] : [])],
   };
 }
@@ -232,5 +369,6 @@ function trialEnv(dir) {
     env[k] = v;
   }
   env.PWD = dir;
-  return env;
+  // No key reaches the agent under test (the harness holds none either, checked at start); the gateway holds it.
+  return gateway ? gatewayEnv(env, gateway, o.model) : env;
 }

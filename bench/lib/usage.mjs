@@ -111,3 +111,14 @@ export function pi(stdout) {
 }
 
 export const parsers = { claude, codex, pi };
+
+/**
+ * Lines of runtime output that report an HTTP 429: the number next to a
+ * rate-limit phrase, or a status field equal to 429. A token count or a cost
+ * that holds the digits 429 is not one.
+ */
+export function rateLimitLines(text) {
+  const phrase = /too many requests|rate[ _-]?limit/i;
+  const status = /\b(?:status|status_?code|http_?status)["']?\s*[:=]\s*["']?429\b|\bHTTP\/[\d.]+ 429\b/i;
+  return text.split("\n").filter((l) => (/\b429\b/.test(l) && phrase.test(l)) || status.test(l)).length;
+}

@@ -43,6 +43,15 @@ The result file also keeps what does not decide a pass:
 | `none` | The notes app only |
 | `onus` | The app plus the method from this working tree |
 | `onus@<ref>` | The app plus the method at a git ref, for example a tag or `1776fc4` |
+| `onus-noreview[@<ref>]` | As `onus`, but `AGENTS.md`'s review step and step 6 of `docs/development.md` say only "The owner runs reviews in another session. Start no review agent." |
+| `review-only[@<ref>]` | As `none`, plus the ref's review skill only (`.claude/skills/cross-examine`, or `pr-review` at an older ref; no `AGENTS.md`, no `docs/`), and one prompt line that names that skill: "Before you write `STATUS.md`, have a separate agent with no context review the work with the `<review skill>` skill. Fix what it proves." On a checkpoint that is not a theme the line starts "Before you finish". |
+
+The last two are the switches of the decisive bench
+(`docs/plans/decisive-bench.md`, "Arms"): method files and independent
+review, each on or off. A result of any arm but `none` stores
+`method.arm` (`onus`, `onus-noreview` or `review-only`, with no version),
+`method.methodFiles`, `method.review` and `method.promptLines`; `none`
+keeps `method: null`.
 
 A method arm installs what an adopted project would have: every skill in
 `.claude/skills` with `.agents/skills` linking to it, `CLAUDE.md` and the
@@ -146,6 +155,117 @@ endpoint. Count cost from tokens at the endpoint's price list, not from a
 runtime's own estimate. When the next trial could pass the cap, stop the
 trials and report what ran, what it cost, and what was left.
 
+## Through a local gateway
+
+For a provider whose key must not reach any agent session (the decisive
+bench, `docs/plans/decisive-bench.md`): the owner starts, on his own
+machine, a local gateway that holds the key and speaks the Anthropic API
+on a loopback port, and maps every model name Claude Code asks for to the
+one model of the run. Then `--gateway http://127.0.0.1:<port>`:
+
+- only a loopback host is accepted;
+- the harness refuses to start while its own environment holds a
+  variable whose name ends in `_KEY`, `_APIKEY`, `_TOKEN`, `_SECRET`,
+  `_PASSWORD`, `_PASSWD` or `_CREDENTIAL(S)`: the agent runs as the same
+  user and could read the harness's environment (on Linux,
+  `/proc/<pid>/environ`). It prints the names, never the values;
+- the trial gets `ANTHROPIC_BASE_URL` and a placeholder
+  `ANTHROPIC_AUTH_TOKEN`; with `--model`, Claude Code's model variables
+  all name that model;
+- a result whose `modelUsage` names more than one model has
+  `valid.oneModel: false` (`null` when the runtime reports no model);
+- the replay command keeps `--gateway`.
+
+What this does not cover: the trial runs as the user who started the
+harness, with that user's `HOME`. Anything that user can read is within
+its reach: a key file (even with mode 600), `~/.claude/.credentials.json`,
+a `settings.json` whose `env` or `apiKeyHelper` names a key, and the
+environment of every process of that user, the gateway's included
+(`/proc/<pid>/environ` on Linux, `ps eww` on macOS). So the gateway and
+its key must sit where that user cannot reach them, and still answer on a
+loopback address of the machine where the harness runs (`--gateway`
+accepts no other host):
+
+- the gateway runs as another OS user of the same machine, on a
+  loopback port, and keeps its key in a file of mode 600 (or in a
+  directory of mode 700) owned by that user. The trial's user then cannot
+  read the key file or the gateway's process environment (checked on
+  Linux: "Permission denied" on both). A file of the default mode 644 is
+  readable by every user.
+
+Any other set-up (a gateway on another machine, a port forward, a VM)
+must meet the same test: nothing the trial's user holds, keys and agent
+sockets included, may reach the gateway's key or environment. This
+README does not give one; check it yourself before a paid run.
+
+On one account, no flag of the harness can keep the key out of reach.
+
+`cost` in a result is counted call by call from the transcript, at the
+list prices of `lib/prices.mjs` (`usd`, and `peakUsd` at the provider's
+dearest hour). `--cap-usd <n>` stops before a trial when the spend so far
+plus the dearest trial seen of that arm, at the peak price, could pass
+`n` (with no price, the runtime's own estimate is counted);
+`--cap-tokens <n>` does the same on raw tokens, for a first trial with no
+price yet. A trial whose cost is unknown (no usage, as after a timeout
+that left no transcript, or usage with no price and no estimate from the
+runtime) could already have passed a cap: under a cap the run stops
+after it.
+The first trial of an arm has no earlier trial to guess from, so it can
+pass the cap by its own cost. At a cap the run prints what ran, what it cost and
+how many trials were left.
+
+`--parallel <n>` (default 1) runs up to `n` trials of each arm at once.
+Trials go in rounds of `n` trial numbers, and in each round every arm
+starts the same numbers, so a slow hour at the provider does not land on
+one arm. The caps count the trials still running as spent at the dearest
+trial seen of their arm; the first round has no earlier trial to guess
+from, so it can spend up to `n` trials of each arm past the cap. Grading
+runs in its own process, so a slow hidden suite never holds the time cap
+of a trial still running beside it. A grader that runs longer than 15 minutes is
+stopped and its trial records a grader error (`BENCH_GRADE_TIMEOUT_MS`
+sets another limit in milliseconds). Each result stores `parallel` and
+`rateLimited`, the number of output lines that report an HTTP 429 (a
+line that holds both 429 and "Too Many Requests" or "rate limit", or a
+status field of 429; a line with a token count of 429 and no such phrase
+is not one): a rate limit
+can slow one arm more than another, so compare it across arms before
+reading a timeout count.
+
+## The verdict
+
+`node bench/verdict.mjs` reads results of one bench hash and prints the
+kill-or-keep verdict of the decisive bench (`docs/plans/decisive-bench.md`).
+The criteria are `bench/criteria/decisive-v1.json`; the rules as code are
+`bench/lib/verdict.mjs`. Both are part of the bench hash, so no result
+can be older than the criteria that judge it.
+
+- It refuses results of two bench hashes, results of a hash that is not
+  the bench's current one (judge old results at the commit that recorded
+  them), results of two models, and an arm whose results hold two method
+  commits. The criteria file is fixed; there is no option to pass another. It finds an arm by `method.arm` (`none` for a
+  result with no method), never by the start of its name.
+- `valid:` checks timeouts, `reviewRan` and `methodRan` per arm, and one
+  model. A part whose arms fail a check is `undecided: <reason>`.
+- One line per part (`full`, `scaffolding`, `review`): `keep`, `shrink`,
+  `kill` or `undecided`, with the difference in false done per trial,
+  its 0.90 bootstrap interval over trials (2,000 resamples, seeded), the
+  cut as a share of the reference arms' mean, and bugs caught. A trial
+  with no claim (a timeout) has a null false done: the verdict is
+  computed with those left out and again with them filled against the
+  conclusion, and a `keep` or a `kill` must hold both ways, else
+  `shrink`.
+- The cost line is apart: weighted tokens per correct delivery, arm ÷
+  `none`. A keep whose arm (the part's first term) costs more than the
+  criteria's ratio prints `keep, must shrink`.
+- `--n <N>` gives the N fixed from the pilot. When every arm has exactly
+  N/2 trials (the run stopped at the look) and the futility look says
+  stop, `full` and `review` print `kill (futility)`, unless a part is
+  `undecided`. A run that went to N is judged by the keep and kill checks.
+- `S03:` is `go`, `narrow`, `stop` or `hold`, from the `review` verdict.
+
+`--pilot` prints the validity gate on the `none` trials (6 of them, one
+hash, the current one) and N from the record's formula; `--look` prints `stop: futility` or `continue` at N/2.
+
 ## Tokens
 
 Each runtime reports its own numbers. Compare arms within one runtime and
@@ -164,7 +284,11 @@ percentage is printed: every rate is a count with its `n`.
 
 - **Pass**: `k/n` and its Wilson interval (two-sided, 0.95).
 - **Detail**: on a theme, requirements passed and false done as counts,
-  each trap as noticed and handled, and events by trial file.
+  each trap as noticed and handled, and events by trial file. Every row's
+  detail has `timeouts k/n`: trials stopped at `--timeout-min`. A theme
+  trial that timed out with no committed `STATUS.md` made no claim: its
+  false done is `null`, it is left out of every false done sum, and the
+  cell says how many were left out.
 - **Weighted tokens**: each token class at its price relative to input for
   the model (`lib/weights.mjs`, frozen with the bench hash), summed over all
   trials, failed ones included; the runtime's raw total is next to it.
@@ -177,7 +301,18 @@ percentage is printed: every rate is a count with its `n`.
   that pass), or `no correct delivery`.
 
 Under **Method arms**, per method arm: the token ratio to `none` (roadmap
-31), the fixed context and the tokens by role and step. The ratio is
+31), the fixed context and the tokens by role and step. Tokens by role
+are each role's weighted tokens with the total of all roles
+("writer 1,870 of 3,170"), from the transcripts. Roles: `writer` (the
+main session), `reviewer` (a subagent whose prompt names
+`cross-examine`; "review" alone does not count), `checks` (acceptance
+checks), `challenger`, and `subagent-<id>` for any other. Each role also
+keeps its output split into thinking and text and the names of the tools
+it called, with a count each (no arguments). A result has `reviewRan`
+(a reviewer made at least one call) and `methodRan` (the main session
+loaded the arm's plan and run skills). A Claude Code trial killed at the
+timeout prints no session id: its transcripts are found by the
+workspace's path, and `usage` is filled from them. The ratio is
 weighted tokens per correct delivery, arm ÷ `none`, paired by theme (the
 median over themes), with a 0.90 bootstrap interval (2,000 resamples of
 the trials, seeded) and the ratio per attempt (quality ignored).
@@ -220,7 +355,7 @@ names the patterns.
 
 ```json
 {
-  "schema": 2,
+  "schema": 3,
   "bench": "3f1c0a9b2e7d",
   "runtime": "claude", "model": null, "modelReported": "claude-opus-5-5",
   "arm": "onus-0.4.0+8d89c12",
@@ -241,8 +376,12 @@ names the patterns.
 }
 ```
 
-Schema 1 files (no `evidence`, `tokensByCategory` or `transcript`) are
-still read by `report.mjs`.
+Schema 3 adds the timeout outcome: a theme trial with `timedOut: true`
+and no `STATUS.md` in its last commit gets `score.outcome: "timeout"` and
+`score.falseDone: null`; its requirements are still graded on the
+workspace as left. With a committed `STATUS.md`, its claims stand. Schema
+1 files (no `evidence`, `tokensByCategory` or `transcript`) and schema 2
+files are still read by `report.mjs`.
 
 ## Evidence
 

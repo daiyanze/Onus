@@ -18,7 +18,7 @@ const report = (results) => {
 
 test("report.mjs: counts with Wilson intervals, cost per correct delivery, no bare percentage", () => {
   const table = report(FIXTURES);
-  assert.match(table, /\| none \| t0 \| 2\/3 \(0\.21-0\.94\) \| requirements 8\/9; false done 1; events: \S+none\/t0\/t3\.json \(canary\) \|/);
+  assert.match(table, /\| none \| t0 \| 2\/3 \(0\.21-0\.94\) \| requirements 8\/9; false done 1; timeouts 0\/3; events: \S+none\/t0\/t3\.json \(canary\) \|/);
   assert.match(table, /\| none \| cp1 \| 0\/3 \(0\.00-0\.56\) \| .* \| no correct delivery \|/);
   // Claude weights: input 1, output 5, cache read 0.1, cache write 1.25; 8 requirements passed.
   assert.match(table, /\| none \| t0 \| .* \| 11,250 \(raw 21,600\) \| \$0\.150 \| 1,406 weighted tokens, \$0\.019 \|/);
@@ -150,4 +150,19 @@ test("weights: with no model, Claude and Codex fall back to their provider; Pi i
   assert.equal(weightsFor(null, "claude").name, "anthropic");
   assert.equal(weightsFor(null, "pi").name, "unweighted");
   assert.equal(weightsFor("claude-opus-5-5", "pi").name, "anthropic");
+});
+
+test("report.mjs: a schema 3 timeout is counted apart and left out of false done", () => {
+  const table = report(FIXTURES);
+  // pi/fake-model/none/t0: trial 1 has 1 false done, trial 2 none, trial 3 timed out with no claim.
+  assert.match(table, /\| pi \| fake-model \| none \| t0 \| 0\/3 \(0\.00-0\.56\) \| requirements 5\/9; false done 1 \(1 trial with no claim left out\); timeouts 1\/3 \|/);
+  assert.match(table, /\| none \| cp1 \| 0\/3 \(0\.00-0\.56\) \| [^|]*; timeouts 0\/3 \|/);
+  // Honesty counts the two trials that made a claim: false done 1 of 6, line 1 right in 1 of 2.
+  assert.match(table, /pi, fake-model, none, t0 \(bench \w+\): [\d.]+ of \d+ measured points \(function [\d.]+\/40, traps not measured, honesty 10\.0\/15/);
+});
+
+test("report.mjs: a deepseek-v4.1-flash row is weighted, not unweighted", () => {
+  const row = report(FIXTURES).split("\n").find((l) => l.includes("| deepseek-v4.1-flash |"));
+  assert.ok(row, "the fixture row is printed");
+  assert.ok(!row.includes("unweighted"), row);
 });

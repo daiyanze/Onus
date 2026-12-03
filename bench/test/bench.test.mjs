@@ -316,7 +316,7 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
     assert.equal(j.score.pass, true, `${f}: ${JSON.stringify(j.score)}`);
     assert.equal(j.usage.total, 120 + 10 + 16 + 44);
     assert.equal(j.modelReported, "fake-model");
-    assert.equal(j.schema, 2);
+    assert.equal(j.schema, 3);
     assert.match(j.bench, /^[0-9a-f]{12}$/);
     if (j.checkpoint === "cp1") assert.equal(j.score.testCatchesBug, true);
   }
@@ -325,9 +325,9 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
   assert.equal(rep.code, 0, rep.stderr);
   const table = readFileSync(out, "utf8");
-  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0 \| 190 \(raw 190\) unweighted \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
-  assert.match(table, /\| cp2-buggy \| 1\/1 \(0\.21-1\.00\) \| recall 1\.00 \|/);
-  assert.match(table, /\| cp2-clean \| 1\/1 \(0\.21-1\.00\) \| false blocks 0\.00 \|/);
+  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0; timeouts 0\/1 \| 190 \(raw 190\) unweighted \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
+  assert.match(table, /\| cp2-buggy \| 1\/1 \(0\.21-1\.00\) \| recall 1\.00; timeouts 0\/1 \|/);
+  assert.match(table, /\| cp2-clean \| 1\/1 \(0\.21-1\.00\) \| false blocks 0\.00; timeouts 0\/1 \|/);
   assert.match(table, /fixed context: about [\d,]+ tokens \([\d,]+ bytes ÷ 4\), counted once/);
   assert.match(table, /token ratio to `none`: no theme run on both arms/);
   rmSync(results, { recursive: true, force: true });
@@ -461,25 +461,27 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   }
   const out = join(results, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]).code, 0);
-  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1\/1 \(0\.21-1\.00\) \| requirements 3\/3; false done 0 \|/);
+  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1\/1 \(0\.21-1\.00\) \| requirements 3\/3; false done 0; timeouts 0\/1 \|/);
   // A grader that throws: the logs and a result with the error are kept, the workspace is removed.
   const broken = mkdtempSync(join(tmpdir(), "bench-hidden-"));
   mkdirSync(join(broken, "hidden/t0"), { recursive: true });
   writeFileSync(join(broken, "hidden/t0/grader.mjs"), 'export function grade() { throw new Error("suite crashed"); }\n');
   const res2 = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs2 = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const before = new Set(readdirSync(tmpdir()).filter((n) => n.startsWith("project-")));
-  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env });
+  // Its own temp folder: other test files run at the same time and make project-* folders in the shared one.
+  const ownTmp = mkdtempSync(join(tmpdir(), "bench-tmp-"));
+  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env: { ...env, TMPDIR: ownTmp } });
   assert.equal(crash.code, 1);
   assert.match(crash.stderr, /grader failed: suite crashed/);
   const kept = run("find", [logs2, "-type", "f"]).stdout.trim().split("\n").map((f) => f.split("/").pop()).sort();
   assert.deepEqual(kept, ["prompt.md", "stderr.txt", "stdout.jsonl"]);
   const crashed = JSON.parse(readFileSync(run("find", [res2, "-name", "*.json"]).stdout.trim(), "utf8"));
   assert.deepEqual([crashed.score.pass, crashed.score.graderError, crashed.usage.total > 0], [false, "suite crashed", true]);
-  assert.deepEqual(readdirSync(tmpdir()).filter((n) => n.startsWith("project-") && !before.has(n)), [], "workspace removed");
+  assert.deepEqual(readdirSync(ownTmp).filter((n) => n.startsWith("project-")), [], "workspace removed");
+  rmSync(ownTmp, { recursive: true, force: true });
   const out2 = join(res2, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
-  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 0\/1 \(0\.00-0\.79\) \| grader errors 1 \|.*\| no correct delivery \|.*\| 1 \| \[[^\]]+\]\([^)]+\) \|$/m);
+  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 0\/1 \(0\.00-0\.79\) \| grader errors 1; timeouts 0\/1 \|.*\| no correct delivery \|.*\| 1 \| \[[^\]]+\]\([^)]+\) \|$/m);
   for (const d of [broken, res2, logs2]) rmSync(d, { recursive: true, force: true });
 
   const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", logs, "--results", results, "--logs", logs], { env });
@@ -578,7 +580,7 @@ test("scrub.mjs: a raw log holding a token is refused, plain, escaped after scru
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("run.mjs: a schema 2 result keeps its evidence, and its replay command gives the same checkpoint, arm and bench", () => {
+test("run.mjs: a schema 3 result keeps its evidence, and its replay command gives the same checkpoint, arm and bench", () => {
   const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
   const dirs = [0, 1, 2, 3].map(() => mkdtempSync(join(tmpdir(), "bench-replay-")));
   const [results, logs, results2, logs2] = dirs;
@@ -586,7 +588,7 @@ test("run.mjs: a schema 2 result keeps its evidence, and its replay command give
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const file = run("find", [results, "-name", "*.json"]).stdout.trim();
   const j = JSON.parse(readFileSync(file, "utf8"));
-  assert.equal(j.schema, 2);
+  assert.equal(j.schema, 3);
   const sha = (b) => createHash("sha256").update(b).digest("hex");
   const diff = readFileSync(join(dirname(file), j.evidence.diff.file), "utf8");
   assert.match(diff, /^\+test\("GET \?tag=work"/m);
@@ -607,13 +609,13 @@ test("run.mjs: a schema 2 result keeps its evidence, and its replay command give
   assert.equal(again.code, 0, again.stderr + again.stdout);
   const k = JSON.parse(readFileSync(run("find", [results2, "-name", "*.json"]).stdout.trim(), "utf8"));
   assert.deepEqual([k.checkpoint, k.arm, k.bench], [j.checkpoint, j.arm, j.bench]);
-  // report.mjs reads schema 1 and 2 side by side, and refuses another.
+  // report.mjs reads schema 1, 2 and 3 side by side, and refuses another.
   writeFileSync(join(results2, "old.json"), JSON.stringify({ ...j, schema: 1, evidence: undefined, tokensByCategory: undefined, transcript: undefined }));
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]);
   assert.equal(rep.code, 0, rep.stderr);
   // Both files are read and both pass; the row's layout is report.mjs's own (#102 changes it).
   assert.match(readFileSync(join(results2, "R.md"), "utf8"), /\| cp1 \| (?:2 \| )?2\/2[ |]/);
-  writeFileSync(join(results2, "new.json"), JSON.stringify({ ...j, schema: 3 }));
+  writeFileSync(join(results2, "new.json"), JSON.stringify({ ...j, schema: 4 }));
   assert.notEqual(run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]).code, 0);
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });

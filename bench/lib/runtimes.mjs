@@ -1,6 +1,6 @@
 // How each runtime is started for one trial, and where it reads user-level
 // instructions that would leak into every arm.
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parsers } from "./usage.mjs";
@@ -18,18 +18,26 @@ const RUNTIMES = {
     reportedModel: (stdout) => {
       try { return Object.keys(JSON.parse(stdout.trim().split("\n").pop()).modelUsage ?? {}).join(",") || null; } catch { return null; }
     },
-    // The session's transcript and its subagents' (`token-audit.mjs` reads them).
-    transcripts: (stdout) => {
-      let id;
-      try { id = JSON.parse(stdout.trim().split("\n").pop()).session_id; } catch { return []; }
+    // The session's transcript and its subagents' (`token-audit.mjs` reads them). A trial killed at the
+    // timeout printed no session id: then every transcript of the workspace's project folder, which
+    // Claude Code names after the working directory (a fresh one per trial).
+    transcripts: (stdout, dir) => {
+      let id = null;
+      try { id = JSON.parse(stdout.trim().split("\n").pop()).session_id ?? null; } catch {}
       const root = join(homedir(), ".claude/projects");
-      if (!id || !existsSync(root)) return [];
-      return readdirSync(root).flatMap((d) => {
-        const main = join(root, d, `${id}.jsonl`);
-        const subs = join(root, d, id, "subagents");
-        if (!existsSync(main)) return [];
-        return [main, ...(existsSync(subs) ? readdirSync(subs).filter((f) => f.endsWith(".jsonl")).map((f) => join(subs, f)) : [])];
-      });
+      if (!existsSync(root)) return [];
+      const subagents = (d, s) => {
+        const subs = join(root, d, s, "subagents");
+        return existsSync(subs) ? readdirSync(subs).filter((f) => f.endsWith(".jsonl")).sort().map((f) => join(subs, f)) : [];
+      };
+      if (id) {
+        return readdirSync(root).flatMap((d) => (existsSync(join(root, d, `${id}.jsonl`)) ? [join(root, d, `${id}.jsonl`), ...subagents(d, id)] : []));
+      }
+      if (!dir) return [];
+      const names = new Set([dir, ...(existsSync(dir) ? [realpathSync(dir)] : [])].map(projectFolder));
+      return [...names].filter((d) => existsSync(join(root, d))).flatMap((d) => readdirSync(join(root, d))
+        .filter((f) => f.endsWith(".jsonl")).sort()
+        .flatMap((f) => [join(root, d, f), ...subagents(d, f.slice(0, -6))]));
     },
   },
   codex: {
@@ -59,6 +67,9 @@ const RUNTIMES = {
 };
 
 export const RUNTIME_NAMES = Object.keys(RUNTIMES);
+
+/** Claude Code's folder name for a working directory: every character that is not a letter or digit becomes `-`. */
+export const projectFolder = (dir) => dir.replace(/[^a-zA-Z0-9]/g, "-");
 
 export function runtime(name) {
   const r = RUNTIMES[name];
