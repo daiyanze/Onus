@@ -4,7 +4,7 @@
 agents: one writer, an independent reviewer that proves what it finds, and
 lessons that turn into checks.
 
-It is plain Markdown: eight Agent Skills, four document templates and two
+It is plain Markdown: eight Agent Skills, four document templates and three
 check scripts. There is no runtime and no controller to install. Claude Code,
 Pi and Codex read the same files.
 
@@ -364,7 +364,7 @@ minutes: a bottom line, the decisions waiting for you, each acceptance
 criterion promised against what was shown, and the evidence for each
 claim. Scripts write the counts, states and promises from GitHub; the agent
 writes only the narrative. A check refuses the page when a claim has no
-evidence, or only a picture. `docket` makes one at each finished milestone.
+evidence, or only a picture.
 
 ## 🧾 Cases
 

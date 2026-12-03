@@ -55,7 +55,7 @@
  *   `AC<k>` by position. The latest answer across the PR's reviews: `met` shows `met (kind not
  *   judged)` when the newest review names the PR's head (at merge, for a merged PR), else `met at
  *   sha` with that review's SHA; `not met` and `cannot tell` as they are; none is `not shown`. A
- *   closed Investigation or Spike (title or label) with no PR is `answered`.
+ *   closed Investigation or Spike (title or label) with no PR is `answered`, linked to the issue.
  * - bottom-line: `<🟢 On track|🟡 At risk|🔴 Off track> · <n> decision(s) need(s) you ·
  *   <done>/<total> done · updated <YYYY-MM-DD HH:MM>`, the time in UTC, then ` · not pinned` (no pinned
  *   progress issue), then ` · in flight: unknown`.
@@ -274,7 +274,7 @@ export async function derive(goal, run, gh) {
 
     const answered = !d && issue.state === "closed" && /\b(investigation|spike)\b/i.test([issue.title, ...names(issue.labels)].join(" "));
     criteriaOf(issue.body).forEach((text, i) => {
-      const c = { issue: issue.number, ac: i + 1, text, status: answered ? "answered" : "not shown", sha: null, review: null };
+      const c = { issue: issue.number, ac: i + 1, text, status: answered ? "answered" : "not shown", sha: null, review: answered ? issue.html_url ?? null : null };
       const last = d?.reviews.filter((r) => r.answers.has(c.ac)).at(-1);
       if (last) {
         c.review = last.url;
@@ -391,14 +391,14 @@ export const promiseLines = (criteria) =>
     .sort((a, b) => a.issue - b.issue || a.ac - b.ac)
     .map((c) => {
       const status = c.status === "met at sha" ? `met at ${c.sha.slice(0, 7)}; later commits not reviewed` : c.status;
-      return `- #${c.issue} AC${c.ac} ${shortCriterion(c.text)}: ${status}${c.review ? ` · [review](${c.review})` : ""}`;
+      return `- #${c.issue} AC${c.ac} ${shortCriterion(c.text)}: ${status}${c.review ? ` · [${c.status === "answered" ? "answer" : "review"}](${c.review})` : ""}`;
     });
 
 /** The progress issue body; under 60,000 characters. */
 export function body(derived, latestExhibitUrl, updatedAt = new Date()) {
   const link = latestExhibitUrl ? `Latest exhibit: [comment](${latestExhibitUrl})` : "No exhibit yet.";
   const build = (g, lines, cut) =>
-    [bottomLine(derived.summary, updatedAt), "", g, "", "**Promised vs shown**", "", ...(lines.length ? lines : ["- none listed"]),
+    [bottomLine(derived.summary, updatedAt), "", g, "", ...(lines.length ? ["**Promised vs shown**", "", ...lines] : ["No acceptance criteria listed."]),
       ...(cut ? ["", `${cut} more criteria cut to fit.`] : []), "", link, ""].join("\n");
   let lines = promiseLines(derived.criteria);
   let text = build(["```mermaid", graph(derived.issues), "```"].join("\n"), lines, 0);

@@ -211,8 +211,12 @@ test("criteria: not met and cannot tell as they are; none is not shown; a closed
   const r = review(1, H(5), sha("a"), "request changes", "- AC1 a: not met - x\n- AC2 b: cannot tell - y");
   const gh = one([r], { world: { issues: [issue(1, { body: "## Acceptance\n\n- [ ] a\n- [ ] b\n- [ ] c\n" })] } });
   assert.deepEqual((await derive(goal([1]), RUN(), gh)).criteria.map((c) => c.status), ["not met", "cannot tell", "not shown"]);
-  const inv = world({ issues: [issue(1, { state: "closed", title: "[agent-identity] Investigation: a separate identity" })] });
-  assert.deepEqual((await derive(goal([1]), RUN(), inv)).criteria.map((c) => c.status), ["answered", "answered"]);
+  const inv = world({ issues: [issue(1, { state: "closed", title: "[agent-identity] Investigation: a separate identity", html_url: "https://github.com/o/r/issues/1" })] });
+  const answered = (await derive(goal([1]), RUN(), inv)).criteria;
+  assert.deepEqual(answered.map((c) => c.status), ["answered", "answered"]);
+  const top = "🟢 On track · 0 decisions need you · 1/1 done · updated 2026-12-03 12:00";
+  assert.match(promiseLines(answered)[0], /: answered · \[answer\]\(https:\/\/github.com\/o\/r\/issues\/1\)$/);
+  if (hasParser) assert.deepEqual(checkExhibit(`## Bottom line\n\n${top}\n\n## Promised vs shown\n\n${promiseLines(answered).join("\n")}\n`), []);
   assert.deepEqual(criteriaOf("## Acceptance criteria\n\n- a\n  continued\n- [x] b\n\n## Depends on\n\n#4\n"), ["a continued", "b"]);
   assert.deepEqual(criteriaOf("## Acceptance\n\n1. a\n2) b\n"), ["a", "b"]);
   assert.deepEqual(dependsOn("## Depends on\n\n#4, #6 to #8 (#2 is closed).\n"), [2, 4, 6, 7, 8]);
