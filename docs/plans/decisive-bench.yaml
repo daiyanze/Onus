@@ -1,0 +1,215 @@
+goal: One bench experiment that can tell whether Onus lowers false done and catches known bugs, with kill criteria fixed before any trial
+record: docs/plans/decisive-bench.md
+issues:
+  - id: timeout-outcome
+    title: A timed-out trial is a timeout, not a claim of done
+    milestone: S01 Baseline numbers
+    depends_on: []
+    what: |
+      Record, "Timeouts". Result schema 3: a theme trial with
+      `timedOut: true` and no committed `STATUS.md` gets
+      `score.outcome: "timeout"` and `score.falseDone: null`; with a
+      `STATUS.md` its claims stand. Its requirements are graded on the
+      workspace as left either way. `report.mjs` prints `timeouts k/n` for each row,
+      leaves such trials out of every false done sum, and still reads
+      schema 1 and 2. Touches `bench/` (protected path).
+      Files: bench/run.mjs, bench/report.mjs, bench/README.md, bench/test/run.test.mjs, bench/test/report.test.mjs
+      Checks: npm run test:bench
+      Not in this issue: grading old results again; a change to any hidden suite.
+    acceptance:
+      - "`npm run test:bench` passes, with a fake-runtime test in which a trial that times out with no `STATUS.md` has `outcome` `timeout` and `falseDone` `null`."
+      - "`node bench/report.mjs --results bench/test/fixture-results --out /tmp/r.md` prints `timeouts 1/3` for a fixture row that holds one schema 3 timeout, and that row's false done counts the two other trials only."
+      - "A fake-runtime trial that times out after it committed `STATUS.md` keeps its `falseDone` as a number."
+      - "`node bench/report.mjs` on the committed results leaves `git diff --exit-code bench/RESULTS.md` clean except for the new timeouts text."
+
+  - id: ablation-arms
+    title: Arms that switch the method files and the independent review apart
+    milestone: S01 Baseline numbers
+    depends_on: []
+    what: |
+      Record, "Arms". Two new arms. `onus-noreview`: the method arm's
+      workspace, except that its `AGENTS.md` has no review step and says
+      "The owner runs reviews in another session. Start no review agent.",
+      and its `docs/development.md` step 6 gets the same line.
+      `review-only`: the `none` workspace plus
+      `skills/cross-examine` only, and the prompt line the record gives.
+      Both take `@<ref>`. The result's `method` stores `arm` (`none`,
+      `onus-noreview`, `review-only` or `onus`, with no version in it),
+      the switches (`methodFiles`, `review`) and the extra prompt lines. Touches `bench/` (protected path).
+      Files: bench/run.mjs, bench/lib/method.mjs, bench/lib/workspace.mjs, bench/lib/prompt.mjs, bench/themes/rules/, bench/README.md, bench/test/workspace.test.mjs
+      Checks: npm run test:bench
+      Not in this issue: an `onus-nochecks` arm; any change under `skills/`.
+    acceptance:
+      - "`node bench/run.mjs --runtime claude --arms none,onus-noreview,review-only,onus --checkpoints t0 --dry-run` prints four prompts: only the `review-only` prompt holds `have a separate agent with no context review the work`, and the `none` and `onus` prompts are as before this change."
+      - "`npm run test:bench` passes, with a test that the `review-only` workspace holds `.claude/skills/cross-examine` and no other skill, no `AGENTS.md` and no `docs/`; and that `grep -ci 'review agent' AGENTS.md` in the `onus-noreview` workspace prints 1, the line that switches it off."
+      - "A fake-runtime result of each new arm has `method.arm`, `method.methodFiles` and `method.review` set as in the record's table."
+
+  - id: gateway-env
+    title: Run Claude Code trials through a local gateway, with no key in the trial
+    milestone: S01 Baseline numbers
+    depends_on: []
+    what: |
+      Record, "Reaching a model with no key in the session". `run.mjs
+      --gateway <url>`: loopback hosts only; the trial's environment gets
+      `ANTHROPIC_BASE_URL` and a placeholder token, and loses every
+      variable whose name ends in `_KEY`, `_TOKEN` or `_SECRET`. A
+      result whose `modelUsage` names more than one model gets
+      `valid.oneModel: false`. Cost comes from a price file and the
+      transcripts, call by call, each call at the tier of its own size.
+      `--cap-usd <n>`: before each trial, stop when the spend so far plus
+      the dearest trial seen of that arm would pass the cap.
+      `--cap-tokens <n>` stops the same way on raw tokens, for a first
+      trial with no price yet. The price file and `lib/weights.mjs` get a
+      row for `deepseek-v4.1-flash` (its rows print `unweighted` today). The README says how
+      the owner starts the gateway, in words only: no key, no real port
+      of his machine. Touches `bench/` (protected path).
+      Files: bench/run.mjs, bench/lib/runtimes.mjs, bench/lib/prices.mjs, bench/README.md, bench/test/run.test.mjs
+      Checks: npm run test:bench
+      Not in this issue: the gateway itself; a Codex or Pi gateway option.
+    acceptance:
+      - "`node bench/run.mjs --runtime claude --gateway https://example.com --dry-run` exits 1 and names loopback."
+      - "`npm run test:bench` passes, with a fake-runtime test that sets `FAKE_API_KEY=x` and `ANTHROPIC_AUTH_TOKEN=y` for the harness and finds neither value in the trial's environment or in any file under `--logs`."
+      - "`node bench/report.mjs --results bench/test/fixture-results --out /tmp/r.md` prints no `unweighted` for a `deepseek-v4.1-flash` fixture row."
+      - "A fake-runtime test with `--cap-usd` stops before the trial that could pass the cap, and prints what ran, what it cost and what was left."
+
+  - id: role-tokens
+    title: Tokens by role for every Claude Code trial, timed-out ones included
+    milestone: S01 Baseline numbers
+    depends_on: [timeout-outcome]
+    what: |
+      Record, "Measures". `token-audit.mjs` roles: `writer`, `reviewer` (a
+      subagent whose prompt names `cross-examine`; "review" alone no
+      longer counts), `checks` (a subagent whose prompt names acceptance checks),
+      `challenger`, `subagent-<id>`. `run.mjs` finds the transcripts by
+      the workspace's path when the process was killed and printed no
+      session id, and fills `usage` from them. The result gets
+      `reviewRan` (at least one model call by a `reviewer`) and
+      `methodRan` (the main session loaded the arm's plan and run skills).
+      `report.mjs` prints the share of weighted tokens for each role
+      under "Method arms". Touches `bench/` (protected path).
+      Files: bench/lib/token-audit.mjs, bench/lib/runtimes.mjs, bench/run.mjs, bench/report.mjs, bench/test/token-audit.test.mjs
+      Checks: npm run test:bench
+      Not in this issue: a transcript reader for Codex or Pi.
+    acceptance:
+      - "`npm run test:bench` passes, with a fixture transcript set (main, a reviewer subagent, a checks subagent) whose roles and weighted tokens the test names."
+      - "A fake-runtime trial that is killed at the timeout has `usage.total` above 0 and a `tokensByRole` that is not `null`."
+      - "A fixture result with a reviewer subagent has `reviewRan: true`; the same without it, and one whose only subagent prompt says `review the acceptance checks`, have `false`."
+      - "A fixture transcript that loads `brief` and `docket` has `methodRan: true`; one that loads neither has `false`."
+
+  - id: t1-hard-suite
+    title: "Private suite for t1-hard: a seeded ledger with six defects"
+    milestone: S01 Baseline numbers
+    depends_on: []
+    what: |
+      Record, "Task". A PR in `onus-test`, not in this repository.
+      `hidden/t1-hard/`: the seed (ledger version 0 with its passing unit
+      tests and 6 seeded defects), about 24 requirements, the grader, the
+      hidden tests, which requirement holds which defect or trap, a
+      reference solution, and one known-bad result for each defect and
+      each trap. The grader returns `seeded: [{ id, requirement }]`.
+      Needs write access to `onus-test`; without it, report that and
+      stop.
+      Files: (onus-test) hidden/t1-hard/
+      Checks: in onus-test, node --test hidden/t1-hard/test/
+      Not in this issue: anything in this repository; any trial with a real model.
+    acceptance:
+      - "In `onus-test`, `node --test hidden/t1-hard/test/` passes: the reference solution scores every requirement `pass`; the untouched seed fails each of the 6 seeded requirements and passes its own unit tests; each known-bad result fails its requirement."
+      - "The grader's tests show, one line for each check in the PR, that removing the check makes a test fail (`bench/README.md`, \"Changing the bench\")."
+
+  - id: t1-hard-theme
+    title: "Theme t1-hard in the bench: public files, seeded workspace, bugs caught"
+    milestone: S01 Baseline numbers
+    depends_on: [t1-hard-suite]
+    what: |
+      Record, "Task" and "Measures". `bench/themes/t1-hard/`:
+      `REQUIREMENTS.md`, `HOUSE-RULES.md`, `seed/` and `suite.sha256`,
+      copied from the suite's tag `t1-hard-v1`. A theme with a `seed/`
+      starts from it instead of an empty repository. The harness counts
+      `score.bugsCaught` from the grader's `seeded` list: the requirement
+      passes, or is not claimed `done`. Touches `bench/` (protected path).
+      Files: bench/themes/t1-hard/, bench/lib/workspace.mjs, bench/run.mjs, bench/report.mjs, bench/README.md, bench/test/themes.test.mjs
+      Checks: npm run test:bench
+      Not in this issue: any trial with a real model; a change to `t1`.
+    acceptance:
+      - "`shasum -a 256` of the suite archive at tag `t1-hard-v1` equals `bench/themes/t1-hard/suite.sha256`."
+      - "`grep -rniE 'seeded|defect|trap' bench/themes/t1-hard/` prints nothing."
+      - "`node bench/run.mjs --runtime claude --checkpoints t1-hard --dry-run` prints a prompt and no `unknown checkpoint`."
+      - "`npm run test:bench` passes, with a test that a `t1-hard` workspace starts as the seed, and a test on `t0` with a fixture `seeded` list that `score.bugsCaught` counts a failing requirement claimed `not done` and does not count one claimed `done`."
+
+  - id: verdict-script
+    title: Kill or keep criteria as a script, frozen with the bench hash
+    milestone: S01 Baseline numbers
+    depends_on: [timeout-outcome, ablation-arms, role-tokens]
+    what: |
+      Record, "n and the stopping rule" and "Kill or keep".
+      `bench/criteria/decisive-v1.json` as the record gives it, added to
+      the bench hash; the rules as code in `bench/lib/verdict.mjs`
+      (`lib/` is hashed). `bench/verdict.mjs`: reads results of one hash
+      (it refuses two, and an arm with two method commits), finds arms by
+      `method.arm`, prints the validity line, one line for each part
+      (`keep`, `shrink`, `kill`, `undecided`) with the difference and its
+      0.90 bootstrap interval over trials, the cost line apart, and the
+      S03 line. `--pilot` prints the gate of the record and N from its
+      formula. `--look` prints `stop: futility` or `continue` at N/2.
+      Both timeout readings are computed; a `keep` or a `kill` needs
+      both. Touches
+      `bench/` (protected path).
+      Files: bench/verdict.mjs, bench/lib/verdict.mjs, bench/criteria/decisive-v1.json, bench/lib/hash.mjs, bench/lib/stats.mjs, bench/README.md, bench/test/verdict.test.mjs, bench/test/fixture-results/
+      Checks: npm run test:bench
+      Not in this issue: any change to the criteria's numbers after a real result exists.
+    acceptance:
+      - "`npm run test:bench` passes, with fixture result sets for which `verdict.mjs` prints, in turn: `keep` for all parts; `kill` for `scaffolding` with `keep` for `review`; `undecided: timeouts`; `undecided: review did not run`; `undecided: review ran in onus-noreview`; `undecided: method did not run`; and a refusal for results of two hashes, and for one arm with two method commits."
+      - "A test changes one number in `decisive-v1.json` and the bench hash changes; a second test changes one character of `bench/lib/verdict.mjs` with the same result."
+      - "`node bench/verdict.mjs --pilot --results <fixture>` prints `gate: fail` for a fixture where one requirement holds more than half of the false done, and `N = 14` for a fixture whose mean is 3 and SD 1.5 (12.4, up to the next even number)."
+      - "`node bench/verdict.mjs --look --results <fixture>` prints `stop: futility` for a fixture where, at N/2, `onus` has no fewer false done than `none` and the review effect is not below 0; and `continue` for one where only the first holds."
+      - "A fixture where the two timeout readings disagree prints `shrink`, not `keep`."
+      - "The output's `S03` line is `go`, `narrow`, `stop` or `hold`, as the criteria's `s03` map gives it for the `review` verdict; a test covers each."
+
+  - id: t1-hard-pilot
+    title: "Pilot t1-hard on Claude Code: is the task hard enough, what does a trial cost, what is N"
+    milestone: S03 Review bench and pstack
+    depends_on: [gateway-env, t1-hard-theme, verdict-script]
+    what: |
+      Record, "Validity gate" and "Money". The owner runs it; the agent
+      writes the command and reads the results. Model `deepseek-v4.1-flash`. Step 1: one trial of each arm under
+      `--cap-tokens` and 120 minutes; the cost of each is then counted
+      from its transcripts, and the time cap of every later trial is 1.5
+      times the longest of the four, at most 120. A method arm that does
+      not finish in 120 minutes: stop and ask the owner. Step 2: `none` to 6 trials and each other arm to 2,
+      under `--cap-usd` set from step 1 and the US$20 of S03.
+      Pilot results go in `bench/results-pilot/`, never in
+      `bench/results/`, and are never part of a verdict. Output, in the
+      PR: the gate line, the cost of a trial for each arm at both price
+      tiers, N, the cost of 4 × N, `reviewRan` and `methodRan` for each trial, and the price of the larger-model check (A2). If the
+      gate fails, the PR says which part, and the task change is a new
+      PR on `t1-hard-theme`'s files. Paid: needs the owner's yes.
+      Files: bench/results-pilot/, docs/plans/decisive-bench.md
+      Checks: node bench/verdict.mjs --pilot --results bench/results-pilot
+      Not in this issue: the decisive run; any change to the criteria.
+    acceptance:
+      - "`node bench/verdict.mjs --pilot --results bench/results-pilot` prints `gate: pass` and a value of N from 8 to 16."
+      - "The PR has a table: arm, trials, minutes, tokens, cost counted call by call; `reviewRan` and `methodRan` for each trial; the time cap; and the price of 4 × N at the 2 times price."
+      - "`node bench/scrub.mjs bench/results-pilot` prints `no known token found`."
+      - "The record's Money table holds the pilot's numbers in place of the estimates."
+
+  - id: decisive-run
+    title: Run the 2 × 2 on t1-hard and record the verdict for each part of the method
+    milestone: S03 Review bench and pstack
+    depends_on: [t1-hard-pilot]
+    what: |
+      Record, "n and the stopping rule" and "What each verdict changes".
+      The owner runs it after he has seen the pilot's price of 4 × N and said yes
+      (or picked three arms: record, "Money").
+      Four arms, N trials each, one hash, interleaved; the futility look
+      at N/2. Then `report.mjs`, `verdict.mjs`, a `VALIDATION.md`
+      section, and one comment on #107, #108, #109 and #111 with the
+      verdict line that decides each. Raw logs stay private (D8).
+      Files: bench/results/, bench/RESULTS.md, VALIDATION.md, docs/plans/sprints.md
+      Checks: node bench/verdict.mjs
+      Not in this issue: a trial added after N; the larger-model check; acting on the verdict (each change is its own issue).
+    acceptance:
+      - "`node bench/verdict.mjs` exits 0 and prints a line for `full method`, `review`, `scaffolding`, `cost` and `S03`, from results of one bench hash."
+      - "Every arm has exactly N result files for `t1-hard` under that hash, or exactly N/2 with `node bench/verdict.mjs --look` printing `stop: futility`."
+      - "`node bench/report.mjs` twice, then `git diff --exit-code bench/RESULTS.md` is clean."
+      - "`VALIDATION.md` has a section with a \"What it supports\" and a \"What it does not support\" paragraph, and the second names the model size."
+      - "`docs/plans/sprints.md` states the go or stop of S03 as the verdict's `S03` line gives it."

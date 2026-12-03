@@ -46,7 +46,8 @@ The run does not wait for the owner's tests, or for the merge.
    changes a protected path still waits for the owner.
 6. **Money.** Bench trials with real models: at most US$10 for each
    sprint, through the OpenCode Go endpoint. At the cap the run stops
-   the trials and reports. The smoke run measured about US$2 to US$4
+   the trials and reports. S03 has US$20, for the experiment of
+   `decisive-bench.md` (owner, 2026-12-03). The smoke run measured about US$2 to US$4
    and about 10 hours for a full baseline on one model (PR #147).
 7. **Sprint end.** An exhibit, then `## Try it`: at most 5 tests the
    owner may do, each with what to do, what to see, the minutes (5 at
@@ -60,7 +61,7 @@ The run does not wait for the owner's tests, or for the merge.
 | --- | --- | --- |
 | S01 Baseline numbers | #103, #104, #109, #110, #111, #116, #100, `sprint-branch` | `none`, `onus` and the old `onus` in one table: false done, cost per correct delivery, token ratio |
 | S02 Exhibit | #69, #70, #71, `sprint-close`; #66 if time remains | An exhibit of this sprint, made by the exhibit skill |
-| S03 Review bench and pstack | #107, #108 | Known bugs caught and false positives for three reviews; where pstack did better |
+| S03 Review bench and pstack | `t1-hard-pilot`, `decisive-run`, then #107, #108 as the verdict allows (`decisive-bench.md`) | Known bugs caught and false positives for three reviews; where pstack did better |
 | S04 Rules as scripts | #118, `rule-hooks`, `context-budgets`, #119 | The rule scripts on fixtures; fixed context tokens before and after |
 | S05 Cheaper review | #120, #121, #130 (it closes the petitions #89, #90, #61) | Review tokens before and after, with known bugs caught not lower |
 | S06 Tiers and models | #122, #123, #124 | Cost per correct delivery with and without tiers, and with the model map |
