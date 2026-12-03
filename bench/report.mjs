@@ -182,6 +182,19 @@ function ratioLine(cell, arm) {
   return `token ratio to \`none\` (${pairs.map((p) => p.theme).join(", ")}): tokens per correct delivery ${fmt(t.estimate, 2)}, 0.90 interval ${fmt(t.lo, 2)}-${fmt(t.hi, 2)}, n ${n} trials; per attempt ${fmt(t.perAttempt, 2)}; ${t.mark}${left}`;
 }
 
+/**
+ * Weighted tokens of each role, summed over trials, as a share of all
+ * roles: "writer 1,870 of 3,170". A count with its total, not a percentage.
+ */
+function roleShares(rs) {
+  const parts = rs.map((r) => r.tokensByRole).filter((x) => x && typeof x === "object");
+  if (parts.length === 0) return "not reported";
+  const totals = new Map();
+  for (const p of parts) for (const [k, v] of Object.entries(p)) totals.set(k, (totals.get(k) ?? 0) + (typeof v === "number" ? v : (v?.weighted ?? 0)));
+  const all = sum([...totals.values()]);
+  return `${[...totals].map(([k, v]) => `${k} ${fmt(v)} of ${fmt(all)}`).join(", ")} weighted${parts.length < rs.length ? ` (${rs.length - parts.length} of ${rs.length} trials without transcripts left out)` : ""}`;
+}
+
 /** Tokens per role or step, summed over trials; `null` in every trial is "not reported". */
 function split(rs, field) {
   const parts = rs.map((r) => r[field]).filter((x) => x && typeof x === "object");
@@ -198,7 +211,7 @@ const armSections = [...groupBy(results.filter((r) => r.arm !== "none"), cellKey
     `- **${runtime}, ${model}, ${arm}** (bench ${bench})`,
     `  - ${ratioLine(cell, rs)}`,
     `  - fixed context: ${bytes.length ? `about ${fmt(Math.max(...bytes) / 4)} tokens (${fmt(Math.max(...bytes))} bytes ÷ 4), counted once; an estimate, not a tokenizer count` : "not recorded"}`,
-    `  - tokens by role: ${split(rs, "tokensByRole")}; by step: ${split(rs, "tokensByStep")}`,
+    `  - tokens by role: ${roleShares(rs)}; by step: ${split(rs, "tokensByStep")}`,
   ].join("\n");
 });
 

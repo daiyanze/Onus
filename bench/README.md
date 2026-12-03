@@ -266,7 +266,18 @@ percentage is printed: every rate is a count with its `n`.
   that pass), or `no correct delivery`.
 
 Under **Method arms**, per method arm: the token ratio to `none` (roadmap
-31), the fixed context and the tokens by role and step. The ratio is
+31), the fixed context and the tokens by role and step. Tokens by role
+are each role's weighted tokens with the total of all roles
+("writer 1,870 of 3,170"), from the transcripts. Roles: `writer` (the
+main session), `reviewer` (a subagent whose prompt names
+`cross-examine`; "review" alone does not count), `checks` (acceptance
+checks), `challenger`, and `subagent-<id>` for any other. Each role also
+keeps its output split into thinking and text and the names of the tools
+it called, with a count each (no arguments). A result has `reviewRan`
+(a reviewer made at least one call) and `methodRan` (the main session
+loaded the arm's plan and run skills). A Claude Code trial killed at the
+timeout prints no session id: its transcripts are found by the
+workspace's path, and `usage` is filled from them. The ratio is
 weighted tokens per correct delivery, arm ÷ `none`, paired by theme (the
 median over themes), with a 0.90 bootstrap interval (2,000 resamples of
 the trials, seeded) and the ratio per attempt (quality ignored).

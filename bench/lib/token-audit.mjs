@@ -17,6 +17,10 @@ export const CATEGORIES = ["skillLoads", "docReads", "candidateScan", "ciWait", 
 export const WAIT_MS = 4 * 60_000;
 const EDITS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const REVIEW = /cross-examine|\breview/i;
+// Roles of a subagent, from its first prompt (`docs/plans/decisive-bench.md`, "Measures"). Only a prompt
+// that names `cross-examine` makes a reviewer; "review" alone does not.
+const ROLE_RULES = [["reviewer", /cross-examine/i], ["checks", /acceptance checks?/i], ["challenger", /challenger/i]];
+const subagentRole = (prompt, id) => ROLE_RULES.find(([, re]) => re.test(prompt))?.[0] ?? `subagent-${id}`;
 const TESTS = /\b(npm (run )?(test|check)|npm run test:\w+|bun test|node --test|npx (vitest|jest)|vitest|jest|pytest|go test|cargo test|make (test|check))\b/;
 
 const n = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -49,8 +53,9 @@ const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((b) 
 /**
  * Model calls, one per message id (Claude Code writes one line per content
  * block, each with the message's usage; the last line's usage is final),
- * with each chain's role: `writer` for the main session, `reviewer` for a
- * subagent whose prompt names review, `subagent-<id>` for any other.
+ * with each chain's role: `writer` for the main session; for a subagent,
+ * `reviewer` (its prompt names `cross-examine`), `checks` (acceptance
+ * checks), `challenger`, or `subagent-<id>`.
  */
 function calls(entries) {
   const roles = new Map();
@@ -61,7 +66,7 @@ function calls(entries) {
     if (e.type === "user") {
       if (!roles.has(chain)) {
         const prompt = textOf(e.message?.content);
-        roles.set(chain, chain === "main" ? "writer" : REVIEW.test(prompt) ? "reviewer" : `subagent-${e.agentId ?? "sidechain"}`);
+        roles.set(chain, chain === "main" ? "writer" : subagentRole(prompt, e.agentId ?? "sidechain"));
       }
       for (const b of blocks(e)) if (b.type === "tool_result") results.set(b.tool_use_id, { at: Date.parse(e.timestamp), failed: b.is_error === true || /Exit code [1-9]/.test(textOf(b.content)) });
     }
@@ -102,6 +107,12 @@ function firstFailedFix(main) {
   return null;
 }
 
+/** Whether the main session loaded both the plan and the run skill an arm installed (`roles` from method.mjs). */
+export function methodRan(loaded, roles) {
+  if (!roles?.plan || !roles?.run) return false;
+  return loaded.includes(roles.plan) && loaded.includes(roles.run);
+}
+
 /** The audit of one session: its main transcript and its subagents' entries. */
 export function audit(entries) {
   const all = calls(entries).sort((a, b) => a.at - b.at);
@@ -111,9 +122,11 @@ export function audit(entries) {
   const cacheAfterWait = [];
   const last = new Map();
   for (const c of all) {
-    const r = (byRole[c.role] ??= { calls: 0, toolCalls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, weighted: 0 });
+    const r = (byRole[c.role] ??= { calls: 0, toolCalls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, weighted: 0, outputSplit: { thinking: 0, text: 0 }, tools: {} });
     r.calls++;
     r.toolCalls += c.tools.length;
+    // Tool names and counts only: no argument is kept.
+    for (const t of c.tools) r.tools[t.name] = (r.tools[t.name] ?? 0) + 1;
     for (const k of ["input", "output", "cacheRead", "cacheWrite"]) r[k] += c.usage[k];
     r.weighted += c.weighted;
     const cats = c.tools.length ? c.tools.map((t) => t.category) : [c.role === "reviewer" ? "review" : "other"];
@@ -122,16 +135,29 @@ export function audit(entries) {
     const thinking = Math.round(c.usage.output * c.thinkingShare);
     output.thinking += thinking;
     output.text += c.usage.output - thinking;
+    r.outputSplit.thinking += thinking;
+    r.outputSplit.text += c.usage.output - thinking;
     const prev = last.get(c.chain);
     if (prev !== undefined && c.at - prev > WAIT_MS) cacheAfterWait.push({ role: c.role, gapSec: Math.round((c.at - prev) / 1000), cacheWrite: c.usage.cacheWrite, cacheRead: c.usage.cacheRead });
     last.set(c.chain, c.at);
   }
-  for (const r of Object.values(byRole)) r.weighted = round(r.weighted);
+  // Output per role: its tokens, and the thinking and text split of them (roadmap Metrics).
+  for (const r of Object.values(byRole)) {
+    r.weighted = round(r.weighted);
+    r.output = { tokens: r.output, ...r.outputSplit };
+    delete r.outputSplit;
+  }
   for (const k of CATEGORIES) byCategory[k].weighted = round(byCategory[k].weighted);
   const main = all.filter((c) => c.chain === "main");
   const mainTools = main.flatMap((c) => c.tools);
   const firstEdit = mainTools.findIndex((t) => EDITS.has(t.name));
   const failedAt = firstFailedFix(main);
+  // Skills the main session loaded: a Skill call, or a read of a skill's SKILL.md.
+  const skillsLoaded = [...new Set(mainTools.flatMap((t) => {
+    if (t.name === "Skill" && t.input?.skill) return [String(t.input.skill).replace(/^.*:/, "")];
+    const m = t.name === "Read" ? String(t.input?.file_path ?? "").match(/skills\/([\w-]+)\/SKILL\.md$/) : null;
+    return m ? [m[1]] : [];
+  }))];
   return {
     calls: all.length,
     weighted: round(all.reduce((t, c) => t + c.weighted, 0)),
@@ -141,6 +167,8 @@ export function audit(entries) {
     toolCallsBeforeFirstEdit: firstEdit === -1 ? null : firstEdit,
     tokensAfterFirstFailedFix: failedAt === null ? 0 : round(all.filter((c) => c.at > failedAt).reduce((t, c) => t + c.weighted, 0)),
     cacheAfterWait,
+    skillsLoaded,
+    reviewRan: (byRole.reviewer?.calls ?? 0) > 0,
     // Per-call usage, for counting cost call by call (lib/prices.mjs). Not written to results.
     callUsage: all.map((c) => c.usage),
   };

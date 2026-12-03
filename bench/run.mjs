@@ -14,7 +14,7 @@ import { trialCost } from "./lib/prices.mjs";
 import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
-import { auditFiles } from "./lib/token-audit.mjs";
+import { auditFiles, methodRan } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
 import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
@@ -182,7 +182,7 @@ async function trial(arm, checkpoint, t) {
   const started = new Date();
   const r = await runAsync(cmd, args, { cwd: ws.dir, env, timeoutMs: Number(o["timeout-min"]) * 60_000 });
   const durationMs = Date.now() - started.getTime();
-  const usage = rt.parse(r.stdout);
+  let usage = rt.parse(r.stdout);
 
   // The trial ran and was paid for: keep its logs before anything can fail.
   const stamp = started.toISOString().replace(/[:.]/g, "-");
@@ -191,7 +191,7 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(join(o.logs, rel, "stdout.jsonl"), r.stdout);
   writeFileSync(join(o.logs, rel, "stderr.txt"), r.stderr);
   writeFileSync(join(o.logs, rel, "prompt.md"), text);
-  const transcripts = rt.transcripts(r.stdout).map((f, i) => {
+  const transcripts = rt.transcripts(r.stdout, ws.dir).map((f, i) => {
     const to = join(o.logs, rel, i === 0 ? "transcript.jsonl" : `transcript-${basename(f)}`);
     copyFileSync(f, to);
     return to;
@@ -201,6 +201,11 @@ async function trial(arm, checkpoint, t) {
     audit = transcripts.length ? auditFiles(transcripts) : null;
   } catch (e) {
     console.error(`${label}: transcript audit failed: ${e.message}`);
+  }
+  // A trial killed at the timeout printed no usage: its transcripts, on disk, still hold every call.
+  if (!usage && audit?.callUsage?.length) {
+    const t = (k) => audit.callUsage.reduce((a, c) => a + (c[k] ?? 0), 0);
+    usage = { input: t("input"), output: t("output"), cacheRead: t("cacheRead"), cacheWrite: t("cacheWrite"), reasoning: null, total: t("input") + t("output") + t("cacheRead") + t("cacheWrite"), costUsd: null, turns: audit.calls, note: "from the transcripts: the runtime printed no usage", isError: true };
   }
   const diff = workspaceDiff(ws.dir, ws.base);
 
@@ -248,6 +253,10 @@ async function trial(arm, checkpoint, t) {
     // A trial that used a second model (a gateway mapped a name wrongly) is invalid for the decisive bench.
     // null when the runtime reports no model.
     valid: { oneModel: oneModel(rt.reportedModel(r.stdout)) },
+    // From the transcripts. reviewRan: a model call by a subagent whose prompt names `cross-examine`.
+    // methodRan: the main session loaded the arm's plan and run skills. Null with no transcript.
+    reviewRan: audit ? audit.reviewRan : null,
+    methodRan: audit ? methodRan(audit.skillsLoaded, ws.installed?.roles) : null,
     // From the transcript (lib/token-audit.mjs) when the runtime leaves one; null otherwise.
     tokensByRole: audit?.byRole ?? null,
     tokensByCategory: audit?.byCategory ?? null,
