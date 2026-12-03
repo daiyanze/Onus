@@ -7,6 +7,10 @@ need, the issues, and what only the owner can do. The test design is in
 `project-bench.md`. The issues are in `roadmap.yaml`; it passes
 `check-plan.mjs`.
 
+**Changed on 2026-12-03 by `sprints.md`:** the M2 issues are labelled, the
+work is cut into sprints, and the owner's actions come after the agent's
+work. Where this plan and `sprints.md` disagree, `sprints.md` holds.
+
 **Only M1 is committed.** M2 issues are listed so that dependencies show;
 they are labelled after "Go or stop after M1". M3 and M4 stay in
 `roadmap.md` until then.
