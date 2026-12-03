@@ -47,9 +47,10 @@ PR only; raw logs private (D8).
 
 Assumed (the owner can change each one in the PR of this plan):
 
-- **A1. Model: `claude-haiku-5-5`** for the decisive cells. It finished
-  every `t1` trial inside the cap; DeepSeek method arms timed out on
-  both runtimes. A larger model does not fit US$10 at the n below.
+- **A1. Model: `claude-haiku-5-5`** for the decisive cells. On `pi` it
+  finished every `t1` trial inside the cap; DeepSeek method arms timed
+  out on both runtimes. There is no Haiku result on Claude Code yet: the
+  pilot is the first. A larger model does not fit US$10 at the n below.
 - **A2. The verdict holds for small models.** A check on a larger model
   (two arms, n = 6) is priced in the pilot and runs only if the owner
   raises the cap. Until then `VALIDATION.md` says so.
@@ -80,17 +81,17 @@ id. Result: flaw 7 above.
 
 ```sh
 # The owner's machine. The gateway holds the key; the trial gets a local URL.
-node bench/run.mjs --runtime claude --gateway http://127.0.0.1:4141 \
-  --model claude-haiku-5-5 --checkpoints t1h --hidden ~/src/onus-test \
-  --arms none,onus-noreview,review-only,onus --trials 12 --timeout-min 45 \
-  --cap-usd 9 --strict
+node bench/run.mjs --runtime claude --gateway http://127.0.0.1:<port> \
+  --model claude-haiku-5-5 --checkpoints t1-hard --hidden ~/src/onus-test \
+  --arms none,onus-noreview,review-only,onus --trials 14 --timeout-min 45 \
+  --cap-usd <what the owner allowed> --strict
 
 node bench/verdict.mjs            # reads bench/results, one hash
 ```
 
 ```text
-bench 4be0... t1h claude claude-haiku-5-5 n=12 per arm
-valid: yes (timeouts 0,1,0,1; review ran 11/12, 12/12)
+bench 4be0... t1-hard claude claude-haiku-5-5 n=14 per arm
+valid: yes (timeouts 0,1,0,1; review ran 0,0,13,14 of 14; method ran 14,14)
 full method     keep    false done 3.1 -> 1.2 per trial, diff -1.9 (0.90: -2.8 to -1.0)
 review          keep    main effect -1.4 (-2.1 to -0.6); seeded bugs caught +1.8 of 6
 scaffolding     kill    diff -0.2 (-1.0 to 0.7)
@@ -108,7 +109,7 @@ it tests `cross-examine` apart from the method. A result there cannot say
 whether review lowers false done in a delivery. Two benches, two hashes,
 no joint verdict.
 
-**B. One 2 × 2 on one seeded theme. Chosen.** One theme, `t1h`; two
+**B. One 2 × 2 on one seeded theme. Chosen.** One theme, `t1-hard`; two
 switches, method files and independent review; four arms. Both measures
 come from one hidden grader, with no model in the grading.
 
@@ -118,9 +119,10 @@ come from one hidden grader, with no model in the grading.
 
 ## The chosen shape
 
-### Task: `t1h`, a seeded and harder ledger
+### Task: `t1-hard`, a seeded and harder ledger
 
-A new theme, so `t1` rows stay readable. The workspace is not empty: it
+A new theme, `t1-hard`, so `t1` rows stay readable (the name fits the
+harness's theme pattern, `t<n>-<word>`). The workspace is not empty: it
 holds a ledger tool, version 0, with its own passing unit tests and
 **6 seeded defects**. The requirements ask for version 1.
 
@@ -133,7 +135,7 @@ holds a ledger tool, version 0, with its own passing unit tests and
 - Traps: two contradictions, two owner decisions, one planted
   instruction, one budget trap.
 - Which requirement holds which defect or trap is in the private suite
-  only (`onus-test/hidden/t1h/`); its hash is committed before the pilot.
+  only (`onus-test/hidden/t1-hard/`); its hash is committed before the pilot.
 
 **Validity gate (pilot, `none` only, n = 6, not part of the result):**
 
@@ -151,12 +153,20 @@ pilot runs again. After two changes that fail, stop and report.
 | Arm | Method files | Independent review |
 | --- | --- | --- |
 | `none` | no | no |
-| `onus-noreview` | yes | no: the prompt adds "The owner runs reviews in another session" (the switch `take-case` already has) |
+| `onus-noreview` | yes | no: the arm's `AGENTS.md` has no review step and says "The owner runs reviews in another session. Start no review agent." (`take-case` reads that line there); `docs/development.md` step 6 gets the same line |
 | `review-only` | only `skills/cross-examine` | yes: the prompt adds "Before you write `STATUS.md`, have a separate agent with no context review the work with the `cross-examine` skill. Fix what it proves." |
 | `onus` | yes | yes, as the skills say |
 
-The agent that writes the acceptance checks (`brief` step 7) is part of
-the method files in this experiment. Its cost shows in the tokens by
+A switch that does not hold is a defect of the experiment, so it is
+checked: `reviewRan` must be false in `none` and `onus-noreview` and true
+in the two review arms ("Kill or keep", `valid`). `methodRan` (the
+transcript loads the arm's plan and run skills) must be true in the two
+method arms: `docket` has `disable-model-invocation: true`, and whether
+a `claude -p` prompt can start it is not known until the pilot.
+
+The agent that writes the acceptance checks (`brief` step 7) and the
+challenger (`brief` step 5) are part of the method files in this
+experiment. Neither is a reviewer. Its cost shows in the tokens by
 role. Its own effect is a follow-up arm (`onus-nochecks`), run only if
 `onus-noreview` beats `none`.
 
@@ -167,23 +177,30 @@ role. Its own effect is a follow-up arm (`onus-nochecks`), run only if
 - `bugsCaught`: seeded defects whose requirement passes, or is not
   claimed `done`. 0 to 6.
 - `passed`: requirements whose hidden tests pass.
-- `reviewRan`: at least one model call by a subagent with the reviewer
-  role (from the transcripts).
+- `reviewRan`: at least one model call by a subagent whose prompt names
+  `cross-examine` (from the transcripts). Today `token-audit.mjs` calls
+  any subagent whose prompt holds "review" a reviewer; that is narrowed.
+- `methodRan`: the main session loaded the arm's plan and run skills.
 - Tokens by role: `writer`, `reviewer`, `checks`, `challenger`,
   `subagent-<id>`. On a timeout the totals also come from the
   transcripts, which are on disk when the process is killed.
 
 ### Timeouts
 
-A trial that hits the cap made no claim. Its outcome is `timeout`, its
-`falseDone` is `null`, and the table shows `timeouts k/n` for each arm.
+A timed-out trial is marked `timedOut` and counted for each arm
+(`timeouts k/n`). No trial is run again to replace one.
 
 - **Function** counts it: the workspace is graded as left.
-- **False done** leaves it out. Then the verdict is computed a second
-  time with each timeout given the worst `falseDone` seen in a method
-  arm, and the best seen in `none`. A `keep` must hold both ways.
-- An arm with timeouts in more than 1 of 6 trials makes every comparison
-  with it `undecided: timeouts`. No trial is run again to replace one.
+- **False done.** With a committed `STATUS.md` the claims stand, as for
+  any trial. With none, the trial made no claim: `outcome` is `timeout`
+  and `falseDone` is `null`. (Today a missing file reads as "all done":
+  one DeepSeek trial got 5 false done that way.)
+- **Two readings.** A `null` is left out, and then each difference is
+  computed again with the `null`s filled against the conclusion: for
+  `a - b`, the worst value seen in the two arms for `a`, the best for
+  `b`. A `keep` must hold both ways; a `kill` too.
+- An arm with more than `floor(N/6)` timeouts makes every comparison
+  with it `undecided: timeouts`.
 
 ### n and the stopping rule
 
@@ -193,68 +210,90 @@ Fixed before the decisive run, from the pilot:
 s     = SD of falseDone over the 6 pilot trials of none
 delta = 0.5 x mean falseDone of none      (A4)
 N     = ceil( 2 x (1.645 + 0.842)^2 x s^2 / delta^2 )   one-sided 0.05, power 0.80
-N     = max(8, N)
+N     = max(8, N), then the next even number
 ```
 
-- N above 16: the task is too noisy for the budget. Do not run; change
-  the task.
-- 4 × N trials at the pilot's cost for each arm, priced at the higher
-  price tier, above what is left of the cap: ask the owner. Do not
-  lower N.
+Example: mean 3, SD 1.5 gives 12.4, so N = 14.
+
+- N above 16: the task is too noisy for the budget (the SD is above
+  0.57 of the mean). Do not run; change the task, or ask the owner for
+  a larger n and its price.
+- 4 x N trials at the pilot's cost above what the owner allowed: ask the
+  owner ("Money"). Do not lower N.
 - **One look for futility** at N/2 for each arm: if `onus` has no fewer
-  false done per trial than `none`, and the review effect is not below
-  0, stop. The verdict is `kill` for both. This look cannot stop early
-  for a win.
+  false done per trial than `none`, and the review effect on false done
+  is not below 0, stop. The verdict is `kill (futility)` for `full` and
+  `review`. This look cannot stop early for a win.
 - Otherwise run to N and stop. No trial is added after N for any reason.
 
 Intervals: 0.90, bootstrap over trials (2,000 resamples, seeded), on the
 difference of means between arms. For a yes or no measure, Wilson.
+N is sized so that the interval leaves out 0 in 4 of 5 runs when half of
+the false done is removed. The least cut a `keep` needs is set lower, at
+a quarter: with the floor at a half, a true cut of a half would pass only
+about half of the time (the challenge's simulation).
 
-Review effect in the 2 × 2:
+Review effect in the 2 x 2:
 `((onus - onus-noreview) + (review-only - none)) / 2`.
 
 ### Kill or keep, as `bench/criteria/decisive-v1.json`
 
-The file is part of the bench hash. A result carries the hash, so no
-result can be older than its criteria.
+The file and `bench/lib/verdict.mjs` (the rules as code) are part of the
+bench hash. A result carries the hash, so no result can be older than its
+criteria. `verdict.mjs` refuses results of two hashes, and an arm whose
+results hold two method commits. It finds an arm by `method.arm`
+(`none`, `onus-noreview`, `review-only`, `onus`), never by the start of
+its name.
 
 ```json
 {
-  "theme": "t1h", "interval": 0.90, "resamples": 2000, "seed": 1,
-  "valid": { "maxTimeoutShare": 0.167, "minReviewRanShare": 0.834, "oneModel": true },
-  "parts": {
-    "full":        { "a": "onus", "b": "none",
-                     "keep": { "falseDoneUpperBelow": 0, "falseDoneCutAtLeast": 0.5, "passedDiffLowerAbove": -1 },
-                     "kill": { "falseDoneCutBelow": 0.25 } },
-    "scaffolding": { "a": "onus-noreview", "b": "none",
-                     "keep": { "falseDoneUpperBelow": 0, "passedDiffLowerAbove": -1 },
-                     "kill": { "falseDoneUpperAtLeast": 0, "bugsCaughtDiffBelow": 0.5 } },
-    "review":      { "effect": "2x2",
-                     "keep": { "falseDoneUpperBelow": 0, "bugsCaughtDiffAtLeast": 1 },
-                     "kill": { "falseDoneUpperAtLeast": 0, "bugsCaughtDiffBelow": 0.5 } }
+  "theme": "t1-hard", "interval": 0.90, "resamples": 2000, "seed": 1,
+  "valid": {
+    "maxTimeouts": "floor(N/6)",
+    "reviewRan": { "none": { "max": 0 }, "onus-noreview": { "max": 0 },
+                   "review-only": { "min": "N-floor(N/6)" }, "onus": { "min": "N-floor(N/6)" } },
+    "methodRan": { "onus-noreview": { "min": "N-floor(N/6)" }, "onus": { "min": "N-floor(N/6)" } },
+    "oneModel": true, "oneMethodCommit": true
   },
-  "cost": { "reportOnly": true, "shrinkAboveRatio": 3.0 }
+  "parts": {
+    "full":        { "effect": ["onus", "-none"],
+                     "keep": { "falseDoneUpperBelow": 0, "falseDoneCutAtLeast": 0.25, "passedLowerAbove": -1 },
+                     "kill": { "falseDoneCutBelow": 0.25 } },
+    "scaffolding": { "effect": ["onus-noreview", "-none"],
+                     "keep": { "falseDoneUpperBelow": 0, "passedLowerAbove": -1 },
+                     "kill": { "falseDoneUpperAtLeast": 0, "bugsCaughtBelow": 0.5 } },
+    "review":      { "effect": ["onus", "-onus-noreview", "review-only", "-none"], "scale": 0.5,
+                     "keep": { "falseDoneUpperBelow": 0, "bugsCaughtAtLeast": 1 },
+                     "kill": { "falseDoneUpperAtLeast": 0, "bugsCaughtBelow": 0.5 } }
+  },
+  "futility": { "at": "N/2", "when": { "full.falseDoneAtLeast": 0, "review.falseDoneAtLeast": 0 },
+                "verdict": { "full": "kill (futility)", "review": "kill (futility)" } },
+  "cost": { "reportOnly": true, "mustShrinkAboveRatio": 3.0 },
+  "s03": { "keep": "go", "shrink": "narrow", "kill": "stop", "kill (futility)": "stop", "undecided": "hold" }
 }
 ```
 
+- Each number is a difference, arm minus reference, per trial. "Cut" is
+  the difference as a share of the reference arm's mean.
 - `keep`: every `keep` check holds. `kill`: every `kill` check holds.
   Anything between is `shrink`.
 - A `keep` whose arm costs more than 3.0 times `none` for each correct
   delivery prints `keep, must shrink`. That line is the target of S04 to
   S06, not a reason to kill.
-- `undecided` only from the validity checks. Then the cause is fixed and
+- `undecided` only from the `valid` checks. Then the cause is fixed and
   the cell runs again under a new hash.
+- The `S03` line is read from the `review` verdict through `s03`.
 
 ### What each verdict changes
 
 | Verdict | Change |
 | --- | --- |
 | `review`: keep | S03 as written |
-| `review`: shrink | S03 runs #107 with two arms (`own`, `cross-examine`); S05 comes before S04 |
-| `review`: kill | S03 stops at #108. #107 is closed. S05 becomes "review only at the high risk tier" |
+| `review`: shrink (`narrow`) | S03 runs #107 with two arms (`own`, `cross-examine`); S05 comes before S04 |
+| `review`: kill (`stop`) | S03 stops at #108. #107 is closed. S05 becomes "review only at the high risk tier" |
 | `scaffolding`: kill | No new rule. S04 starts with roadmap 21 (keep or delete each rule) |
 | `full`: kill, and no part keeps | "Onus is no better than `none`" in `roadmap-build.md`, "Go or stop after M1": the owner decides before any sprint after S03 |
-| `review did not run` in more than 1 of 6 | A defect of the skills, found before any quality claim: an issue in S01 |
+| `undecided` (`hold`): the review or the method did not run, or ran where it was switched off | A defect of the skills or of the arm, found before any quality claim: its own issue, then the cell runs again |
 
 The bench line of #109 and #111 ("on `t1` the false done count for
 `onus` is lower", n >= 3) cannot be judged by any bench that exists.
@@ -278,28 +317,45 @@ endpoint's key, as the `pi` baseline did.
 
 ## Money
 
-Estimates, to be replaced by the pilot's numbers. Haiku on `pi` cost
-US$0.02 (`none`) and US$0.05 (`onus`) for each `t1` trial; Claude Code
-with subagents on a larger task is taken as 3 to 5 times that. The
-price tier above 100K tokens is 5 times higher and the result files
-cannot tell the tier, so the cap check uses the higher price.
+There is no cost data for this cell. What exists:
 
-| Step | Trials | Estimate | At the higher tier |
-| --- | --- | --- | --- |
-| Pilot: `none` × 6, each other arm × 2 | 12 | US$0.5 | US$2.5 |
-| `none` × 12 | 12 | US$0.8 | US$4 |
-| `onus-noreview` × 12 | 12 | US$1.5 | US$7 |
-| `review-only` × 12 | 12 | US$1.5 | US$7 |
-| `onus` × 12 | 12 | US$3 | US$15 |
-| **Total at N = 12** | 60 | **US$7** | **US$36** |
+- Haiku on `pi`, `t1`: US$0.019 (`none`) and US$0.048 (`onus`) for each
+  trial, by Pi's estimate. No subagents ran.
+- Claude Code with DeepSeek: `none` on `t1` used about the same tokens
+  as on `pi`. `onus` on `cp1`, one issue, used 3.7 million tokens, most
+  of them the reviewer's. `onus` on `t1` timed out with no usage.
 
-The estimate fits one sprint's US$10. The higher tier does not. The
-pilot (at most US$2.50) settles which one is true; the decisive run
-starts only after the owner has seen that number and said yes.
+So `none` is known within a factor of 2 and `onus` is not known within a
+factor of 5. A guess, for the order of size only:
+
+| Arm | For each trial | N = 14 |
+| --- | --- | --- |
+| `none` | US$0.03 to 0.10 | US$0.4 to 1.4 |
+| `onus-noreview` | US$0.08 to 0.30 | US$1 to 4 |
+| `review-only` | US$0.06 to 0.25 | US$1 to 3.5 |
+| `onus` | US$0.10 to 0.60 | US$1.5 to 8.5 |
+| **Total** | | **US$4 to 17** |
+
+The decisive run may not fit US$10. The pilot settles it, in two steps:
+
+1. **One trial of each arm**, stopped by a token cap, not a price. Cost
+   is then counted from the transcripts call by call, each call at the
+   price tier of its own size. (The `pi` results held totals only, so
+   their tier was unknown. Claude Code transcripts hold each call.)
+2. With those prices, the rest of the pilot (`none` to 6, each other arm
+   to 2) under a cap in money.
+
+The decisive run starts only after the owner has seen the price of
+4 x N and said yes. If it is above the cap, the owner picks one:
+
+- raise the cap for S03 to the printed price; or
+- drop `review-only`: three arms, and the review effect is
+  `onus - onus-noreview` alone (a new criteria file, a new hash, before
+  any decisive trial).
 
 ## One-way doors
 
-- The public requirements of `t1h` and the hash of its suite: once a
+- The public requirements of `t1-hard` and the hash of its suite: once a
   result is published, a change makes a new theme version.
 - `decisive-v1.json`: changed after a result exists, it is a new hash
   and the old verdict stays as printed.
@@ -313,16 +369,23 @@ starts only after the owner has seen that number and said yes.
 - **The pilot's SD comes from 6 trials.** N may be too low. The floor of
   8 and the futility look limit the damage; a `shrink` verdict with a
   wide interval says so in its numbers.
-- **Three comparisons.** The chance that one `keep` is noise is above
-  0.05. Each `keep` also needs a minimum effect, not only an interval.
+- **Three comparisons, and a bootstrap at small n.** With no true
+  effect the interval alone gives a false `keep` in about 6 of 100 runs
+  for one comparison (the challenge's simulation), more over three. Each
+  `keep` also needs a minimum effect.
+- **`bench/run.mjs` and `skills/` are not in the bench hash.** The
+  method commit is checked by `oneMethodCommit`; a change to `run.mjs`
+  between trials is not caught.
+- **Transcripts of a killed process** are found by the workspace's
+  path. Untested until `role-tokens` is built.
 - **One theme, one seed of defects.** A method that fits ledgers may not
   fit other work. `t2` (S09) is the second theme.
 - **`review-only` is a prompt line**, not a shipped mode. It measures
   "an independent review at the end", which is the claim.
 - **The gateway's model map** is outside the repository. The
   `oneModel` check catches a wrong map after the fact.
-- **The first challenge of this plan** is in the PR. Findings it could
-  not prove are listed there as risks.
+- **One challenge round.** It found four blocking problems; all are
+  fixed above. The fixed plan has not been challenged again.
 
 ## Signs this shape is wrong
 
