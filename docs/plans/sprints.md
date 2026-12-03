@@ -62,9 +62,9 @@ The run does not wait for the owner's tests, or for the merge.
 | S02 Exhibit | #69, #70, #71, `sprint-close`; #66 if time remains | An exhibit of this sprint, made by the exhibit skill |
 | S03 Review bench and pstack | #107, #108 | Known bugs caught and false positives for three reviews; where pstack did better |
 | S04 Rules as scripts | #118, `rule-hooks`, `context-budgets`, #119 | The rule scripts on fixtures; fixed context tokens before and after |
-| S05 Cheaper review | #120, #121, #130 | Review tokens before and after, with known bugs caught not lower |
+| S05 Cheaper review | #120, #121, #130 (it closes the petitions #89, #90, #61) | Review tokens before and after, with known bugs caught not lower |
 | S06 Tiers and models | #122, #123, #124 | Cost per correct delivery with and without tiers, and with the model map |
-| S07 Merge gate | #125, #127 | Each of the seven refusals triggered once; a manifest made by CI |
+| S07 Merge gate | #125, #127, #72 | Each of the seven refusals triggered once; a manifest made by CI |
 | S08 Long runs | #128, #129 | Nine break drills resumed with no duplicate work; interventions counted by a script |
 | S09 Theme t2 | #131, #132, #133 | The pet-shop suite scoring a reference store, an empty repository and a known-bad result |
 | S10 Unattended run | #117, #126 (owner), then #134 | The public record of an unattended run |
@@ -72,7 +72,14 @@ The run does not wait for the owner's tests, or for the merge.
 In S01 the code of #109, #110, #111 and #116 is merged; each waits for
 bench rows that the baseline (#104) gives.
 
-M3 and M4 are cut into sprints when S08 closes.
+M3 and M4 are cut into sprints when S08 closes. Three open issues wait
+for them, in no sprint: #62 and #60 (judged by roadmap 21) and #47 (the
+list of owed field checks, roadmap 30).
+
+Closed on 2026-12-03 as not planned for now, because no sprint holds
+them: #43, #44, #45 (several workers) and #75, #76 (accepted outputs, the
+owner's track record). Their designs stay in `multi-agent.yaml` and
+`visible-progress.yaml`.
 
 ## What only the owner does
 

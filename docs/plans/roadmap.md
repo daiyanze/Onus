@@ -193,7 +193,7 @@ them.
 Lessons replay (each lesson with a Check replays its old mistake); a
 second vendor model as reviewer, as a measured experiment (#40); task-type
 routing (when bench shows a loss on one type); accepted outputs of the
-`exhibit` (#75); pictures recorded by an acceptance
+`exhibit` (#75, closed until then); pictures recorded by an acceptance
 check (#72); the owner's track record (#76, after item 9); parallel workers
 and issue lock (#43–#45); `/arena`-style multiple attempts (when gain
 beats token cost); theme `t3`, a jump game (design only); a Superpowers
