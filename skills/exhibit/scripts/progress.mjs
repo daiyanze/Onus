@@ -23,9 +23,9 @@
  *   into `sprint/<milestone>` count, and one merged there is merged. Of several, the open one is
  *   used, else the last merged, else the newest.
  * - review: a comment beginning `_Review by an independent agent (<model>), at <40-hex SHA>._`;
- *   a reply quoting one is not one, nor a size stop (its `**Checks:**` line says `not reviewed: over the size limit`;
- *   `cross-examine` step 1 says is not a round). With `reviewIds`, only those IDs count. Its verdict is the
- *   `**Verdict:**` line: approve, approve with nits or request changes.
+ *   a reply quoting one is not one, nor a size stop, whose `**Checks:**` line says `not reviewed:
+ *   over the size limit` (`cross-examine` step 1: not a round). With `reviewIds`, only those IDs
+ *   count. Its verdict is the `**Verdict:**` line: approve, approve with nits or request changes.
  * - checks: `passed` when the head has check runs and all completed with success, neutral or
  *   skipped; `pending` while one runs; `none` with no run; else `failed`.
  * - exhibit-section: a PR body with a `## Exhibit` heading must pass `check-exhibit.mjs --section`;
