@@ -172,11 +172,15 @@ test("futility: a run that went to N, or a run with no --n, is judged by keep an
   const atN = verdict(set(same, { "review-only": 4, onus: 4 }), "--n", "8");
   assert.doesNotMatch(atN.stdout, /futility/, atN.stdout);
   const noN = verdict(set(same, { "review-only": 4, onus: 4 }));
+  // Before the look (2 trials per arm, planned 16): no futility verdict yet.
+  const early = verdict(set({ none: [3, 4], "onus-noreview": [3, 4], "review-only": [3, 4], onus: [4, 3] }), "--n", "16");
+  assert.doesNotMatch(early.stdout, /kill \(futility\)/, early.stdout);
   assert.doesNotMatch(noN.stdout, /kill \(futility\)/);
   const off = verdict(set(same, {}, (r) => { if (r.method?.arm === "review-only") r.reviewRan = false; }), "--n", "16");
   assert.match(line(off.stdout, "review"), /undecided: review did not run/, off.stdout);
   assert.match(line(off.stdout, "full"), /kill \(futility\)/);
   assert.match(off.stdout, /^S03: hold$/m);
+  assert.match(off.stdout, /^futility: the look at N\/2 says stop; full take/m, "the line names only the parts that took it");
 });
 
 test("keep, must shrink applies to a part other than full when its arm costs above the ratio", () => {

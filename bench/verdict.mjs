@@ -59,7 +59,7 @@ try {
     console.log(`${p.name.padEnd(12)} ${p.verdict.padEnd(18)} ${nums}`);
   }
   console.log(`cost (apart)  weighted tokens per correct delivery, arm / none: ${Object.entries(v.cost).map(([a, x]) => `${a} ${x === null ? "-" : `${x.toFixed(1)}x`}`).join(", ") || "-"}`);
-  if (v.futile) console.log("futility: the look at N/2 says stop, so full and review take the criteria's futility verdict");
+  if (v.futile) console.log(`futility: the look at N/2 says stop; ${v.parts.filter((p) => p.verdict.includes("futility")).map((p) => p.name).join(" and ")} take the criteria's futility verdict`);
   console.log(`S03: ${v.s03}`);
 } catch (e) {
   console.error(e.message);

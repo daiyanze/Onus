@@ -257,7 +257,7 @@ can be older than the criteria that judge it.
 - The cost line is apart: weighted tokens per correct delivery, arm ÷
   `none`. A keep whose arm (the part's first term) costs more than the
   criteria's ratio prints `keep, must shrink`.
-- `--n <N>` gives the N fixed from the pilot. When every arm has at most
+- `--n <N>` gives the N fixed from the pilot. When every arm has exactly
   N/2 trials (the run stopped at the look) and the futility look says
   stop, `full` and `review` print `kill (futility)`, unless a part is
   `undecided`. A run that went to N is judged by the keep and kill checks.

@@ -155,9 +155,10 @@ export function verdict(results, criteria, weighted, current, plannedN = null) {
   const parts = Object.keys(criteria.parts).map((name) => partVerdict(name, byArm, criteria, problems));
   const none = perCorrect(byArm.none, weighted);
   const cost = Object.fromEntries(ARMS.filter((a) => a !== "none" && byArm[a].length).map((a) => [a, none && none !== Infinity ? perCorrect(byArm[a], weighted) / none : null]));
-  // The futility verdict belongs to a run that stopped at the look: the planned N is known and no arm has more
-  // than N/2 trials. A run that went to N is judged by the keep and kill checks. An undecided part stays undecided.
-  const atLook = plannedN !== null && Object.values(byArm).every((rs) => rs.length <= count(criteria.futility.at, plannedN));
+  // The futility verdict belongs to a run that stopped at the look: the planned N is known and every arm has
+  // exactly N/2 trials (one look). A run before or past it is judged by the keep and kill checks. An undecided
+  // part stays undecided.
+  const atLook = plannedN !== null && Object.values(byArm).every((rs) => rs.length === count(criteria.futility.at, plannedN));
   const futile = atLook && look(results, criteria, current).stop;
   if (futile) for (const p of parts) if (criteria.futility.verdict[p.name] && !p.verdict.startsWith("undecided")) p.verdict = criteria.futility.verdict[p.name];
   // A keep whose arm costs more than the ratio times `none` must shrink (the arm: the part's first term).
