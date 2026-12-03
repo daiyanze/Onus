@@ -8,7 +8,9 @@ import { checkExhibit } from "./check-exhibit.mjs";
 import { body, bottomLine, criteriaOf, dependsOn, derive, graph, main, MAX_BODY, promiseLines, protectedPaths } from "./progress.mjs";
 
 const hasParser = await import("markdown-it").then(() => true, () => false);
-const test = hasParser ? nodeTest : (name, fn) => nodeTest.skip(name, fn);
+// Only the tests that run check-exhibit need markdown-it; the rest run without it.
+const test = nodeTest;
+const testMd = hasParser ? nodeTest : (name, fn) => nodeTest.skip(name, fn);
 
 const REPO = "o/r";
 const NOW = new Date("2026-12-03T12:00:00Z");
@@ -81,10 +83,10 @@ test("checks: a pending or missing check is not ready; pending is shown as pendi
   }
 });
 
-test("exhibit-section: a PR whose ## Exhibit fails is not ready; one that passes is", async () => {
+testMd("exhibit-section: a PR whose ## Exhibit fails is not ready; one that passes is", async () => {
   const bad = "Closes #1\n\n## Exhibit\n\n### Show\n\n- It looks right ![shot](https://example.com/a.png)\n";
   const good = "Closes #1\n\n## Exhibit\n\n### Show\n\n- Saving stores it: `GET /x` returns it ([run](https://github.com/o/r/actions/runs/1))\n";
-  for (const [text, want] of [[bad, false], [good, true]]) {
+  for (const [text, want] of [[bad, false], [bad.replace("## Exhibit", "  ## Exhibit"), false], [good, true]]) {
     const d = await derive(goal([1]), NO_RUN, one([review(1, H(2), sha("a"), "approve")], { pr: { body: text } }));
     assert.deepEqual([d.issues[0].ready, d.prs[0].exhibitOk], [want, want]);
   }
@@ -98,6 +100,13 @@ test("review: a writer's reply quoting a review is not one", async () => {
   const quote = { id: 9, created_at: H(1), html_url: "u", body: `> _Review by an independent agent (m), at ${sha("a")}._\n> **Verdict:** approve\n\nFixed.` };
   const d = await derive(goal([1]), NO_RUN, one([quote]));
   assert.deepEqual([d.issues[0].state, d.criteria[0].status], ["built", "not shown"]);
+});
+
+test("review: a size stop is not a review and not a round", async () => {
+  const stop = review(1, H(5), sha("a"), "request changes", "not reviewed: over the size limit.");
+  stop.body = stop.body.replace("**Acceptance criteria**\n", "**Checks:** not reviewed: over the size limit.\n\n**Acceptance criteria:** ");
+  const d = await derive(goal([1]), RUN(), one([review(0, H(9), sha("e"), "approve"), stop]));
+  assert.deepEqual([d.issues[0].rounds, d.criteria[0].status, d.criteria[0].sha], [0, "met at sha", sha("e")]);
 });
 
 test("review: in a live run only logged review IDs count", async () => {
@@ -202,10 +211,11 @@ test("criteria: not met and cannot tell as they are; none is not shown; a closed
   const inv = world({ issues: [issue(1, { state: "closed", title: "[agent-identity] Investigation: a separate identity" })] });
   assert.deepEqual((await derive(goal([1]), RUN(), inv)).criteria.map((c) => c.status), ["answered", "answered"]);
   assert.deepEqual(criteriaOf("## Acceptance criteria\n\n- a\n  continued\n- [x] b\n\n## Depends on\n\n#4\n"), ["a continued", "b"]);
+  assert.deepEqual(criteriaOf("## Acceptance\n\n1. a\n2) b\n"), ["a", "b"]);
   assert.deepEqual(dependsOn("## Depends on\n\n#4, #6 to #8 (#2 is closed).\n"), [2, 4, 6, 7, 8]);
 });
 
-test("bottom-line: format, singular, pinned or not, in flight unknown; passes check-exhibit", async () => {
+testMd("bottom-line: format, singular, pinned or not, in flight unknown; passes check-exhibit", async () => {
   const s = { health: "at-risk", waiting: 2, done: 5, total: 9, pinned: true, inFlight: "known" };
   assert.equal(bottomLine(s, NOW), "🟡 At risk · 2 decisions need you · 5/9 done · updated 2026-12-03 12:00");
   const two = bottomLine({ ...s, health: "off-track", waiting: 1, pinned: false, inFlight: "unknown" }, NOW);
@@ -232,7 +242,7 @@ test("graph: coloured nodes and edges; past 30 nodes done issues collapse, then 
   assert.match(graph(open), /m_S02\["S02: 15 not on the path"\][\s\S]*m_S03\["S03: 15 not on the path"\]/);
 });
 
-test("body: over 60,000 characters the graph falls back to a link; promise lines pass check-exhibit", () => {
+testMd("body: over 60,000 characters the graph falls back to a link; promise lines pass check-exhibit", () => {
   const issues = many(25).map((i) => ({ ...i, title: "x".repeat(40) }));
   const criteria = Array.from({ length: 900 }, (_, i) => ({
     issue: 1 + (i % 25), ac: i + 1, text: "a long criterion that goes on and on and on", status: "not shown", sha: null,

@@ -23,7 +23,8 @@
  *   into `sprint/<milestone>` count, and one merged there is merged. Of several, the open one is
  *   used, else the last merged, else the newest.
  * - review: a comment beginning `_Review by an independent agent (<model>), at <40-hex SHA>._`;
- *   a reply quoting one is not one. With `reviewIds`, only those IDs count. Its verdict is the
+ *   a reply quoting one is not one, nor a size stop (`not reviewed: over the size limit`, which
+ *   `cross-examine` step 1 says is not a round). With `reviewIds`, only those IDs count. Its verdict is the
  *   `**Verdict:**` line: approve, approve with nits or request changes.
  * - checks: `passed` when the head has check runs and all completed with success, neutral or
  *   skipped; `pending` while one runs; `none` with no run; else `failed`.
@@ -50,7 +51,7 @@
  *   the default branch is one more.
  * - protected: a file (or a PR's old file name) equal to a backticked path under AGENTS.md's
  *   `## Protected paths`, or inside one ending in `/`; `.github/` always.
- * - criteria: the items of the issue's `## Acceptance criteria` (or `## Acceptance`) list,
+ * - criteria: the items of the issue's `## Acceptance criteria` (or `## Acceptance`) list (`-`, `*` or `1.`),
  *   `AC<k>` by position. The latest answer across the PR's reviews: `met` shows `met (kind not
  *   judged)` when the newest review names the PR's head (at merge, for a merged PR), else `met at
  *   sha` with that review's SHA; `not met` and `cannot tell` as they are; none is `not shown`. A
@@ -90,6 +91,7 @@ const STALL_MS = 6 * 3600 * 1000;
 const REVIEW_HEAD = /^_Review by an independent agent \([^)\n]*\), at ([0-9a-f]{40})\._/;
 const VERDICT = /^\*\*Verdict:\*\*\s*(approve with nits|approve|request changes)\b/im;
 const AC_LINE = /^\s*[-*]\s+AC(\d+)\s+(.*?):\s+(not met|cannot tell|met)(?=\s+-\s|\s*[.;]?\s*$)/;
+const SIZE_STOP = /not reviewed: over the size limit/i;
 const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b/gi;
 const STATES = ["waiting", "figuring-out", "built", "back-uphill", "ready", "done", "parked"];
 const t = (d) => new Date(d).getTime();
@@ -117,7 +119,7 @@ export function dependsOn(body) {
 export function criteriaOf(body) {
   const items = [];
   for (const line of section(body, ["Acceptance criteria", "Acceptance"]) ?? []) {
-    const m = line.match(/^[-*]\s+(?:\[[ xX]\]\s+)?(.*)$/);
+    const m = line.match(/^(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.*)$/);
     if (m) items.push(m[1].trim());
     else if (items.length && /^\s+\S/.test(line)) items[items.length - 1] += ` ${line.trim()}`;
   }
@@ -127,7 +129,7 @@ export function criteriaOf(body) {
 /** A review comment's SHA, verdict and AC answers, or null. */
 export function parseReview(c) {
   const head = (c.body ?? "").match(REVIEW_HEAD);
-  if (!head) return null;
+  if (!head || SIZE_STOP.test(c.body)) return null;
   const answers = new Map();
   for (const line of c.body.split(/\r?\n/)) {
     const m = line.match(AC_LINE);
@@ -230,7 +232,7 @@ export async function derive(goal, run, gh) {
     const files = await paged(gh, `repos/${repo}/pulls/${pr.number}/files?per_page=100`);
     const checks = checksOf(await checkRuns(gh, repo, pr.head.sha));
     const newest = reviews.at(-1) ?? null;
-    const exhibitOk = !/^##\s+Exhibit\s*$/m.test(pr.body ?? "") || checkExhibit(pr.body, { mode: "section" }).length === 0;
+    const exhibitOk = !/^ {0,3}##\s+Exhibit\s*$/m.test(pr.body ?? "") || checkExhibit(pr.body, { mode: "section" }).length === 0;
     const approves = newest?.sha === pr.head.sha && ["approve", "approve with nits"].includes(newest.verdict);
     const d = {
       pr, reviews, newest, checks, exhibitOk,
