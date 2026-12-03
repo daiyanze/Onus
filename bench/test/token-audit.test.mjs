@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { run } from "../lib/proc.mjs";
-import { auditFiles } from "../lib/token-audit.mjs";
+import { auditFiles, methodRan } from "../lib/token-audit.mjs";
 import { BENCH } from "../lib/workspace.mjs";
 
 const SET = join(BENCH, "test/fixtures/role-transcripts");
@@ -35,8 +35,11 @@ test("reviewRan is false with no reviewer, and when the only subagent prompt say
 });
 
 test("methodRan: a transcript that loads brief and docket is true; one that loads neither is false", () => {
-  assert.deepEqual(auditFiles([FILES[0]]).skillsLoaded, ["brief", "docket"]);
-  assert.deepEqual(auditFiles([FILES[1]]).skillsLoaded, []);
+  const roles = { issue: "take-case", run: "docket", review: "cross-examine", plan: "brief" };
+  assert.equal(methodRan(auditFiles([FILES[0]]).skillsLoaded, roles), true);
+  assert.equal(methodRan(auditFiles([FILES[1]]).skillsLoaded, roles), false);
+  assert.equal(methodRan(["brief"], roles), false, "both skills, not one");
+  assert.equal(methodRan(["brief", "docket"], { review: "cross-examine", plan: null, run: null }), false, "an arm that installed neither");
 });
 
 /** One t0 trial of an arm on the fake Claude Code, with HOME in a temp folder; returns the result. */
@@ -61,6 +64,8 @@ test("run.mjs: a Claude Code trial killed at the timeout still has usage and tok
   assert.deepEqual(Object.keys(json.tokensByRole), ["writer", "reviewer", "checks"]);
   assert.equal(json.reviewRan, true);
   assert.equal(json.methodRan, true);
+  // No tool argument reaches the result file: the fixture's reviewer ran a Bash command holding a marker.
+  assert.ok(!JSON.stringify(json).includes("SECRET-ARG"));
 });
 
 test("run.mjs: methodRan is false for an arm whose transcript loads its plan and run skills but that installed none", () => {

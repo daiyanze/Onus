@@ -206,7 +206,9 @@ one arm. The caps count the trials still running as spent at the dearest
 trial seen of their arm; the first round has no earlier trial to guess
 from, so it can spend up to `n` trials of each arm past the cap. Grading
 runs in its own process, so a slow hidden suite never holds the time cap
-of a trial still running beside it. Each result stores `parallel` and
+of a trial still running beside it. A grader that runs longer than 15 minutes is
+stopped and its trial records a grader error (`BENCH_GRADE_TIMEOUT_MS`
+sets another limit in milliseconds). Each result stores `parallel` and
 `rateLimited`, the number of output lines that report an HTTP 429 (a
 line that holds both 429 and "Too Many Requests" or "rate limit", or a
 status field of 429; a line with a token count of 429 and no such phrase
