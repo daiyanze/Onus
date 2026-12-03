@@ -186,18 +186,14 @@ its key must sit where that user cannot reach them, and still answer on a
 loopback address of the machine where the harness runs (`--gateway`
 accepts no other host):
 
-- the gateway runs as another OS user of the same machine, on a loopback
-  port; or
-- the gateway runs on another machine (or on the host of a VM or
-  container), and a port of the harness's machine is forwarded to it,
-  for example with `ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port>`. The
-  trial can use anything the harness's user holds, an ssh key or agent
-  socket included, so the login that makes the forward must not reach
-  the gateway's key or environment: a separate account on the gateway
-  host that can only forward that one port (in its `authorized_keys`:
-  `restrict,port-forwarding,permitopen="127.0.0.1:<port>"`), or a
-  forward started by a user the trial cannot act as. The harness then
-  gets `--gateway http://127.0.0.1:<port>`.
+- the gateway runs as another OS user of the same machine, on a
+  loopback port. The trial's user cannot read that user's files or
+  process environment (checked on Linux: "Permission denied" on both).
+
+Any other set-up (a gateway on another machine, a port forward, a VM)
+must meet the same test: nothing the trial's user holds, keys and agent
+sockets included, may reach the gateway's key or environment. This
+README does not give one; check it yourself before a paid run.
 
 On one account, no flag of the harness can keep the key out of reach.
 
