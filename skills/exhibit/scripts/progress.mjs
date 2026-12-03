@@ -57,7 +57,7 @@
  *   sha` with that review's SHA; `not met` and `cannot tell` as they are; none is `not shown`. A
  *   closed Investigation or Spike (title or label) with no PR is `answered`.
  * - bottom-line: `<🟢 On track|🟡 At risk|🔴 Off track> · <n> decision(s) need(s) you ·
- *   <done>/<total> done · updated <YYYY-MM-DD HH:MM, UTC>`, then ` · not pinned` (no pinned
+ *   <done>/<total> done · updated <YYYY-MM-DD HH:MM>`, the time in UTC, then ` · not pinned` (no pinned
  *   progress issue), then ` · in flight: unknown`.
  * - graph: Mermaid `graph LR`, a node per issue coloured by state, an edge from each dependency.
  *   Past 30 nodes the done issues become one node; if still past 30, issues off the remaining

@@ -75,7 +75,8 @@
  *   shown`, headings, link text, pictures and code blocks (rule `length`).
  *
  * It fails when (both modes):
- * - a claim item has no link (rule `claim-no-evidence`);
+ * - a claim item has no link (rule `claim-no-evidence`), except a `Promised vs shown` item
+ *   that ends `: not shown`, which claims nothing (progress.mjs writes it with no link);
  * - every link of a claim item is a picture and the item does not hold
  *   `Look-only:` (rule `claim-image-only`);
  * - a `Numbers` item holding a digit has no `code` span, the command (rule
@@ -373,8 +374,9 @@ function checkClaims(found, claimNames, exists, problems) {
     if (!claimNames.includes(s.name)) continue;
     for (const unit of units(s.body)) {
       const { links, all, plain, code } = unit.read;
+      const notShown = s.name === "Promised vs shown" && /:\s*not shown\s*$/.test(all.trim());
       if (links.length === 0) {
-        problems.push({ line: unit.line, rule: "claim-no-evidence", message: "a claim needs a link to its evidence" });
+        if (!notShown) problems.push({ line: unit.line, rule: "claim-no-evidence", message: "a claim needs a link to its evidence" });
       } else if (links.every((l) => l.picture) && !all.includes("Look-only:")) {
         problems.push({
           line: unit.line,

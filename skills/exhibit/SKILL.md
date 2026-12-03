@@ -6,10 +6,11 @@ description: Exhibit - show what a goal, milestone or PR produced, with proof of
 # Exhibit: what a stage produced, with proof
 
 An exhibit shows the owner what a goal produced and why to trust it, in at
-most 10 minutes on a phone. Scripts write the counts, states and promises;
-you write only the narrative and pick the evidence.
+most 10 minutes on a phone. Scripts write counts, states and promises; you
+pick the evidence and write the narrative.
 
-Scripts, in `<dir>/scripts/`, `<dir>` being this skill's folder:
+Scripts, in `<dir>/scripts/`, `<dir>` being this skill's folder; run them with
+`bun` or `node`:
 
 - `progress.mjs` derives the bottom line, states, health, decisions waiting,
   promises and the graph from GitHub. Its header comment is the rule.
@@ -22,9 +23,10 @@ to you. Needs GitHub and the `gh` CLI.
 ## 1. The goal
 
 From the request: a milestone, a list of issues, or one PR. A milestone's
-issues: `gh issue list --milestone "<m>" --state all --json number`. A sprint
-milestone (`AGENTS.md`, "Sprint branches") is a sprint goal: pass `--sprint
-<milestone>`. For one PR, skip to step 6: its exhibit is the PR's
+issues: `gh issue list --milestone "<m>" --state all --limit 500 --json number`.
+A sprint milestone (`AGENTS.md`, "Sprint branches") is a sprint goal: pass
+`--sprint <milestone>`. `<slug>`: the milestone name in lower case, every run
+of other characters a `-`. For one PR, skip to step 6: its exhibit is the PR's
 `## Exhibit` section.
 
 ## 2. Derive
@@ -36,28 +38,29 @@ bun <dir>/scripts/progress.mjs --repo <o>/<r> --goal <slug> --issues <n,...> \
 bun <dir>/scripts/progress.mjs <same options> --body > .runs/exhibits/<slug>.body.md
 ```
 
-A session has no `--run`; `docket` passes its own. Copy `bottomLine`, the
-`Promised vs shown` lines and the graph as they are. Never edit a count, a
+A session has no `--run`; `docket` passes its own. From the `--body` output,
+copy the first line, the `Promised vs shown` lines and the graph as they are,
+under the headings of step 4. Never edit a count, a
 state or a status; if one looks wrong, say so under `## Needs you`.
 
 ## 3. Gather evidence
 
 For each issue done or ready, read its PR: the `## Exhibit` section, the
-review comment, `## Verification`. Pick, per user-visible claim, the main
+review comment, `## Verification`. An issue closed with no PR: say so. Pick, per user-visible claim, the main
 evidence for its kind of work (`docs/development.md`, "Kinds of work"):
 
 | Kind | Main evidence (required) | Supporting |
 | --- | --- | --- |
-| Feature, user-visible | the state the action changed: a stored row, an API response, a file written, an exit code, from the real app | screenshot, video |
+| Feature, user-visible | the state the action changed (a stored row, an API response, a file, an exit code) in the real app | screenshot, video |
 | Bug fix | the run that failed before and passes after, on the real surface | screenshots |
 | Refactoring | tests or golden outputs equal before and after | none |
-| Performance | before → after with command, run count, spread, and what bounds it | chart |
+| Performance | before → after: command, run count, spread, what bounds it | chart |
 | Investigation | the answer, with the commands or sources it rests on | none |
 | Spike | what was learned and the throwaway branch | demo |
 | Look-only (the claim is how it looks) | the screenshot, line marked `Look-only:` | before and after |
 
-A picture alone proves nothing except a `Look-only:` claim. A change a user
-cannot see goes under `## Not shown` with its main evidence.
+A picture alone proves only a `Look-only:` claim. A change no user sees goes
+under `## Not shown` with its main evidence.
 
 ## 4. Write the page
 
@@ -66,11 +69,12 @@ you`, `## Promised vs shown`, `## Show`, `## Numbers`, `## Progress`, `##
 Not shown`.
 
 - **Bottom line:** the derived line, then one or two sentences: what the
-  owner can now do or see.
+  owner can now do or see, or that nothing visible changed yet.
 - **Needs you:** one item per decision the bottom line counts: the call,
   `pick:` (yours), what it changes for users, the evidence for the pick,
   `risk:` (even when low), and how the owner answers: a message in the
-  session, a merge, or the label change for a parked issue. Never cut an
+  session, a merge, or for a parked issue the label change of
+  `docs/development.md` ("Picking work"). Never cut an
   item to save words.
 - **Promised vs shown:** the derived lines.
 - **Show:** per claim, its main evidence link first, then any picture. A
@@ -91,12 +95,11 @@ repository, also read `references/public.md`.
 bun <dir>/scripts/check-exhibit.mjs .runs/exhibits/<slug>-<YYYYMMDD-HHMM>.md
 ```
 
-Fix the page until it prints `exhibit ok`; if you cannot, post nothing and
-report the problems. Then print the page. Post it as a comment on the
-goal's progress issue (`Progress: <goal>`, label `onus:exhibit`) when one
-exists; a session never rewrites that issue's body, `docket` does. Read the
-comment back. No progress issue: the printed page and the saved file are
-the exhibit.
+The file's time is UTC. Fix the page until it prints `exhibit ok`, else post nothing and report the
+problems. Then print the page. When the goal has a progress issue
+(`Progress: <goal>`, label `onus:exhibit`), post the page as a comment and
+read it back; only `docket` rewrites that issue's body. Else the printed page
+and the saved file are the exhibit.
 
 ## 6. A PR's exhibit
 
@@ -107,7 +110,7 @@ For a change a user can see, the PR description gets `## Exhibit` with
 bun <dir>/scripts/check-exhibit.mjs --section <pr-description.md>
 ```
 
-`progress.mjs` does not count a PR as ready while its section fails.
+`progress.mjs` counts no PR as ready while its section fails.
 
 ## 7. Report
 
