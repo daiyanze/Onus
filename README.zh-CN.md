@@ -5,7 +5,7 @@
 **举证责任在 agent 一方。** 一套面向编码 agent 的开发方法：一个写手，一个
 能证明自己发现的独立审查者，以及会变成检查项的教训。
 
-它就是纯 Markdown：七个 Agent Skill、四份文档模板和两个检查脚本。没有运行时，
+它就是纯 Markdown：八个 Agent Skill、四份文档模板和三个检查脚本。没有运行时，
 也没有需要安装的控制器。Claude Code、Pi 和 Codex 读的是同一批文件。
 
 这套方法提炼自一个真实项目
@@ -92,7 +92,7 @@ flowchart TD
 
 你需要：一个 GitHub 上的仓库、`gh` CLI，以及任意一个受支持的 agent。
 
-**1. 把 skill 放进你的仓库。** 把 [`skills/`](skills) 下的七个文件夹复制到你项目的
+**1. 把 skill 放进你的仓库。** 把 [`skills/`](skills) 下的八个文件夹复制到你项目的
 `.claude/skills/` 中。[skills CLI](https://github.com/vercel-labs/skills)
 可以一次为多个 agent 完成这一步：
 
@@ -154,6 +154,7 @@ skill。`docket` 是例外，只有你点名它才会启动，因为长时间运
 | [`evidence-kit`](skills/evidence-kit/SKILL.md) | 生成 verify skill | 每个有用户可见界面的项目一次 |
 | [`brief`](skills/brief/SKILL.md) | 设计并拆成 issue | 一个目标需要不止一个 Pull Request |
 | [`petition`](skills/petition/SKILL.md) | 向 Onus 反馈方法问题 | 照着 skill 做却被它卡住了 |
+| [`exhibit`](skills/exhibit/SKILL.md) | 展示一个阶段的成果 | 一个目标或里程碑有了进展，你想看到它和证据 |
 
 如何调用：
 
@@ -292,6 +293,13 @@ _Review by an independent agent (<model>), at <full head SHA>._
 某份草稿时，它展示每一个字段，并给你一个预填好的 petition 表单链接；由你阅读后点
 Submit。它从不自己发帖。agent 可以自行启动它，因为最坏的结果也只是写了一个被 git
 忽略的文件。
+
+### `exhibit`：展示一个阶段的成果
+
+把一个目标、一个里程碑或一个 PR 变成一页你在手机上十分钟读完的内容：一句结论、
+等你做的决定、每条验收标准承诺了什么又展示了什么，以及每个说法的证据。计数、状态和
+承诺由脚本从 GitHub 算出，agent 只写叙述。一项检查会拒绝没有证据、或只有图片作证据
+的说法。
 
 ## 🧾 案例
 

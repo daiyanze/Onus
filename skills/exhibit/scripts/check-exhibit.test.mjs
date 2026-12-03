@@ -139,6 +139,10 @@ test("length: an exhibit citing every M1 criterion of the plan passes", () => {
 
 test("claim-no-evidence: a claim with no link", () => {
   failsWith("claim-no-evidence", page({ Show: "- Saving a draft works now" }));
+  // A promise not shown claims nothing, so it needs no link; any other status does.
+  assert.deepEqual(rules(page({ "Promised vs shown": "- #69 AC2 the graph renders on GitHub: not shown" })), []);
+  failsWith("claim-no-evidence", page({ "Promised vs shown": "- #69 AC2 the graph renders on GitHub: met (kind not judged)" }));
+  failsWith("claim-no-evidence", page({ Show: "- The graph: not shown" }));
 });
 
 test("claim-image-only: a picture alone, unless Look-only", () => {

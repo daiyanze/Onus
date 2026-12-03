@@ -4,7 +4,7 @@
 agents: one writer, an independent reviewer that proves what it finds, and
 lessons that turn into checks.
 
-It is plain Markdown: seven Agent Skills, four document templates and two
+It is plain Markdown: eight Agent Skills, four document templates and three
 check scripts. There is no runtime and no controller to install. Claude Code,
 Pi and Codex read the same files.
 
@@ -108,7 +108,7 @@ flowchart TD
 You need a repository on GitHub, the `gh` CLI, and one of the supported
 agents.
 
-**1. Put the skills in your repository.** Copy the seven folders under
+**1. Put the skills in your repository.** Copy the eight folders under
 [`skills/`](skills) into `.claude/skills/` in your project. The
 [skills CLI](https://github.com/vercel-labs/skills) can do it for several
 agents at once:
@@ -184,6 +184,7 @@ frontmatter tells Claude Code and Pi not to pick it on their own, and
 | [`evidence-kit`](skills/evidence-kit/SKILL.md) | make a verify skill | Once per project with something a user can see |
 | [`brief`](skills/brief/SKILL.md) | design and split into issues | A goal needs more than one pull request |
 | [`petition`](skills/petition/SKILL.md) | report a problem with Onus | A skill, followed as written, got in your way |
+| [`exhibit`](skills/exhibit/SKILL.md) | show what a stage produced | A goal or milestone has moved and you want to see it, with proof |
 
 How to call one:
 
@@ -355,6 +356,15 @@ lists earlier petitions by title only. When you ask to send a draft, it
 shows every field and gives you a prefilled link to the petition form;
 you read it and press Submit. It never posts anything. An agent may start it
 on its own, because the worst it can do is write a git-ignored file.
+
+### `exhibit`: show what a stage produced
+
+Turns a goal, a milestone or a PR into a page you read on a phone in ten
+minutes: a bottom line, the decisions waiting for you, each acceptance
+criterion promised against what was shown, and the evidence for each
+claim. Scripts write the counts, states and promises from GitHub; the agent
+writes only the narrative. A check refuses the page when a claim has no
+evidence, or only a picture.
 
 ## 🧾 Cases
 
