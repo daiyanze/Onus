@@ -59,7 +59,7 @@ The run does not wait for the owner's tests, or for the merge.
 
 | Sprint | Issues | It shows |
 | --- | --- | --- |
-| S01 Baseline numbers | #103, #104, #109, #110, #111, #116, #100, `sprint-branch` | `none`, `onus` and the old `onus` in one table: false done, cost per correct delivery, token ratio |
+| S01 Baseline numbers | Done: #103, #104, #116, #100, #148. Open: #109, #110, #111; the harness of `decisive-bench.md`: #162, #163, #164, #165, #166, #167, #168, #172 | Baseline v1 in one table (done, PR #159). Then the harness on fixtures: `verdict.mjs` prints each verdict, the four arms in a dry run, `t1-hard`'s suite passes, no key in a trial |
 | S02 Exhibit | #69, #70, #71, `sprint-close`; #66 if time remains | An exhibit of this sprint, made by the exhibit skill |
 | S03 Review bench and pstack | `t1-hard-pilot`, `decisive-run`, then #107, #108 as the verdict allows (`decisive-bench.md`) | Known bugs caught and false positives for three reviews; where pstack did better |
 | S04 Rules as scripts | #118, `rule-hooks`, `context-budgets`, #119 | The rule scripts on fixtures; fixed context tokens before and after |
@@ -88,8 +88,10 @@ changes the same `cross-examine` step 1 and does not wait for the
 verdict; the reviewer agent type and its tool allowlist go in #151 (S04),
 which owns the fixed context. The critic experiment is in "Later".
 
-In S01 the code of #109, #110, #111 and #116 is merged; each waits for
-bench rows that the baseline (#104) gives.
+In S01 the code of #109, #110 and #111 is merged. Baseline v1 cannot
+judge their bench lines (`decisive-bench.md`), so #109 and #111 close
+with `deferred-verification` and `decisive-run` (#170, S03) posts the
+verdict lines on them.
 
 M3 and M4 are cut into sprints when S08 closes. Three open issues wait
 for them, in no sprint: #62 and #60 (judged by roadmap 21) and #47 (the

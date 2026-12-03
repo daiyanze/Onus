@@ -255,9 +255,10 @@ Source B, the three checkpoints both arms ran (weighted tokens; weights
 | Item asked for | Result |
 | --- | --- |
 | Review share, `cp1` alone (the one trial with a reviewer) | reviewer 914,451 of 1,298,433 (70.4%); writer 383,982; `none` on `cp1` 55,174 |
-| Output, thinking and text apart | not measured: the result files hold no transcript and no reasoning count for Claude Code |
-| Cache write after a wait of more than 4 minutes | not measured: the endpoint reports a cache write of 0 in every trial |
-| Tools that reviewer agents called | not measured: the result files hold no transcript. R11-7b waits for source A |
+| Output, thinking and text apart (whole trial, not per role) | `none` 14,776 thinking, 4,353 text (77% thinking); `onus` 134,564 thinking, 27,999 text (83% thinking) |
+| Tool calls before the first edit | `none` 8, 5, 9; `onus` 13, 11, 16 (`cp1`, `cp2-buggy`, `cp2-clean`) |
+| Cache write after a wait of more than 4 minutes | 2 waits, both in `onus` on `cp1`, both the writer: 501 s and 408 s; cache write 0, cache read 36,480 and 61,312. The endpoint reports a cache write of 0 in every call, so this does not measure Claude Code's cache lifetime |
+| Tools that reviewer agents called | not measured: the result files keep no tool names. `role-tokens` (#165) stores them; until then R11-7b waits |
 
 Limits:
 
@@ -331,6 +332,10 @@ Kinds as in `roadmap.md`, Rules. "Waits" means: built only after
 - The audit script is `bench/lib/token-audit.mjs` (from `evidence-bundle`).
 - Source A of "Revision 11": the audit of the owner's own transcripts,
   with the reviewer tool list that R11-7b needs. Command in "Measured".
+  The bench gives the same list once `role-tokens` (#165) stores it.
+- Corrected 2026-12-03: the first version of "Measured" said the result
+  files hold no thinking split and no cache data. They do, under
+  `transcript`; the numbers are now in the table.
 - Conflicts of the "Revision 11" prompt with merged plans: its revision
   number (10, taken by the sprints revision in `roadmap.md`); its
   `shrink` order against the S04 dependencies of tiers and 10a (both

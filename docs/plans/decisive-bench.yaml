@@ -85,6 +85,10 @@ issues:
       session id, and fills `usage` from them. The result gets
       `reviewRan` (at least one model call by a `reviewer`) and
       `methodRan` (the main session loaded the arm's plan and run skills).
+      For each role the result also stores output split into thinking and
+      text (roadmap Metrics), and the names of the tools it called, with a
+      count each (no arguments, no text): `token-audit.md` R11-7b cuts
+      the reviewer's tool allowlist from this list.
       `report.mjs` prints the share of weighted tokens for each role
       under "Method arms". Touches `bench/` (protected path).
       Files: bench/lib/token-audit.mjs, bench/lib/runtimes.mjs, bench/run.mjs, bench/report.mjs, bench/test/token-audit.test.mjs
@@ -95,6 +99,7 @@ issues:
       - "A fake-runtime trial that is killed at the timeout has `usage.total` above 0 and a `tokensByRole` that is not `null`."
       - "A fixture result with a reviewer subagent has `reviewRan: true`; the same without it, and one whose only subagent prompt says `review the acceptance checks`, have `false`."
       - "A fixture transcript that loads `brief` and `docket` has `methodRan: true`; one that loads neither has `false`."
+      - "For the fixture transcript set, `tokensByRole.reviewer` has `output.thinking`, `output.text` and `tools` (tool name to count) as the test names, and the result file holds no tool argument."
 
   - id: t1-hard-suite
     title: "Private suite for t1-hard: a seeded ledger with six defects"
