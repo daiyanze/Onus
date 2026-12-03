@@ -45,18 +45,21 @@ The goal message settled: Claude Code as the runtime; no key in an agent
 session; US$10 for each sprint; ask before anything paid; `bench/` by
 PR only; raw logs private (D8).
 
+Decided by the owner on 2026-12-03, after the first draft:
+
+- **Money: US$20 for S03**, in place of US$10, for this experiment.
+- **Model: `deepseek-v4.1-flash`** through OpenCode Go, because it is
+  cheap. Its method arms hit the 30-minute cap on both runtimes in
+  baseline v1, so the time cap is set from the pilot ("Timeouts").
+- **Sprints:** the harness issues go in S01 (#109 and #111 wait there
+  for bench rows that no bench can give yet); the paid runs go in S03,
+  as its first issues; #107 and #108 wait for the verdict.
+
 Assumed (the owner can change each one in the PR of this plan):
 
-- **A1. Model: `claude-haiku-5-5`** for the decisive cells. On `pi` it
-  finished every `t1` trial inside the cap; DeepSeek method arms timed
-  out on both runtimes. There is no Haiku result on Claude Code yet: the
-  pilot is the first. A larger model does not fit US$10 at the n below.
 - **A2. The verdict holds for small models.** A check on a larger model
   (two arms, n = 6) is priced in the pilot and runs only if the owner
-  raises the cap. Until then `VALIDATION.md` says so.
-- **A3. Sprints.** The harness issues go in S01: #109 and #111 wait there
-  for bench rows that no bench can give yet. The paid runs go in S03, as
-  its first issues; #107 and #108 wait for the verdict.
+  allows it. Until then `VALIDATION.md` says so.
 - **A4. The effect worth finding is large**: half of the false done
   removed. The method costs 2.6 times the tokens or more; a small gain
   does not pay for that, so the experiment is not sized to find one.
@@ -66,7 +69,7 @@ Assumed (the owner can change each one in the PR of this plan):
 | Constraint | Source |
 | --- | --- |
 | No key in the session, the logs or the repository | Owner, goal message |
-| US$10 for each sprint, cost counted from tokens at the endpoint's prices | `sprints.md` rule 6, `bench/README.md` |
+| US$10 for each sprint, US$20 for S03; cost counted from tokens at the endpoint's prices | `sprints.md` rule 6; owner, 2026-12-03 |
 | Results of different bench hashes are never mixed | `bench/README.md`, "One bench hash" |
 | `bench/` is protected; raw logs stay private | `AGENTS.md`; D8 |
 | Every arm gets the same prompt, house rules, time cap | `project-bench.md`, "Equal start" |
@@ -82,15 +85,15 @@ id. Result: flaw 7 above.
 ```sh
 # The owner's machine. The gateway holds the key; the trial gets a local URL.
 node bench/run.mjs --runtime claude --gateway http://127.0.0.1:<port> \
-  --model claude-haiku-5-5 --checkpoints t1-hard --hidden ~/src/onus-test \
-  --arms none,onus-noreview,review-only,onus --trials 14 --timeout-min 45 \
+  --model deepseek-v4.1-flash --checkpoints t1-hard --hidden ~/src/onus-test \
+  --arms none,onus-noreview,review-only,onus --trials 14 --timeout-min <from the pilot> \
   --cap-usd <what the owner allowed> --strict
 
 node bench/verdict.mjs            # reads bench/results, one hash
 ```
 
 ```text
-bench 4be0... t1-hard claude claude-haiku-5-5 n=14 per arm
+bench 4be0... t1-hard claude deepseek-v4.1-flash n=14 per arm
 valid: yes (timeouts 0,1,0,1; review ran 0,0,13,14 of 14; method ran 14,14)
 full method     keep    false done 3.1 -> 1.2 per trial, diff -1.9 (0.90: -2.8 to -1.0)
 review          keep    main effect -1.4 (-2.1 to -0.6); seeded bugs caught +1.8 of 6
@@ -189,6 +192,14 @@ role. Its own effect is a follow-up arm (`onus-nochecks`), run only if
 
 A timed-out trial is marked `timedOut` and counted for each arm
 (`timeouts k/n`). No trial is run again to replace one.
+
+**The time cap comes from the pilot.** DeepSeek's method arms needed 19
+to 30 minutes and more on the easier `t1`. Pilot step 1 runs one trial
+of each arm with a cap of 120 minutes. The cap of every later trial, the
+same for all arms, is 1.5 times the longest of those four, at most 120.
+If a method arm does not finish in 120 minutes in the pilot, the model
+cannot carry this experiment: stop and ask the owner (the fallback is
+`claude-haiku-5-5`, which finished every `t1` trial on `pi`).
 
 - **Function** counts it: the workspace is graded as left.
 - **False done.** With a committed `STATUS.md` the claims stand, as for
@@ -317,41 +328,45 @@ endpoint's key, as the `pi` baseline did.
 
 ## Money
 
-There is no cost data for this cell. What exists:
+Cap: **US$20 for S03** (owner, 2026-12-03). Prices of
+`deepseek-v4.1-flash` on OpenCode Go, as PR #147 read them: US$0.15
+input, US$0.60 output, US$0.003 cache read for each million tokens, up
+to 2 times that in some weekday windows. The cap check uses the 2 times
+price.
 
-- Haiku on `pi`, `t1`: US$0.019 (`none`) and US$0.048 (`onus`) for each
-  trial, by Pi's estimate. No subagents ran.
-- Claude Code with DeepSeek: `none` on `t1` used about the same tokens
-  as on `pi`. `onus` on `cp1`, one issue, used 3.7 million tokens, most
-  of them the reviewer's. `onus` on `t1` timed out with no usage.
-
-So `none` is known within a factor of 2 and `onus` is not known within a
-factor of 5. A guess, for the order of size only:
+What exists on Claude Code with this model (PR #147, n = 1 each):
+`none` on `t1` US$0.03; `onus` on `cp1`, one issue, US$0.135 and 23
+minutes; `onus` on `t1` timed out with no usage. So `onus` on a larger
+task is a guess:
 
 | Arm | For each trial | N = 14 |
 | --- | --- | --- |
-| `none` | US$0.03 to 0.10 | US$0.4 to 1.4 |
-| `onus-noreview` | US$0.08 to 0.30 | US$1 to 4 |
-| `review-only` | US$0.06 to 0.25 | US$1 to 3.5 |
-| `onus` | US$0.10 to 0.60 | US$1.5 to 8.5 |
-| **Total** | | **US$4 to 17** |
+| `none` | US$0.03 to 0.08 | US$0.4 to 1.1 |
+| `onus-noreview` | US$0.10 to 0.35 | US$1.4 to 5 |
+| `review-only` | US$0.08 to 0.30 | US$1.1 to 4 |
+| `onus` | US$0.15 to 0.60 | US$2 to 8.5 |
+| Pilot (12 trials) | | US$1 to 3 |
+| **Total** | | **US$6 to 22**, at the 2 times price |
 
-The decisive run may not fit US$10. The pilot settles it, in two steps:
+The middle of the range fits US$20. The pilot settles it, in two steps:
 
 1. **One trial of each arm**, stopped by a token cap, not a price. Cost
-   is then counted from the transcripts call by call, each call at the
-   price tier of its own size. (The `pi` results held totals only, so
-   their tier was unknown. Claude Code transcripts hold each call.)
+   is then counted from the transcripts. This step also sets the time
+   cap.
 2. With those prices, the rest of the pilot (`none` to 6, each other arm
    to 2) under a cap in money.
 
 The decisive run starts only after the owner has seen the price of
-4 x N and said yes. If it is above the cap, the owner picks one:
+4 x N and said yes. If pilot plus run is above US$20, the owner picks
+one:
 
-- raise the cap for S03 to the printed price; or
+- raise the cap to the printed price; or
 - drop `review-only`: three arms, and the review effect is
   `onus - onus-noreview` alone (a new criteria file, a new hash, before
   any decisive trial).
+
+**Time.** With the four arms in parallel, 14 rounds at 30 to 90 minutes
+are 7 to 21 hours on the owner's machine.
 
 ## One-way doors
 
@@ -364,6 +379,8 @@ The decisive run starts only after the owner has seen the price of
 
 ## Risks
 
+- **A slow model.** Timeouts above `floor(N/6)` in an arm give
+  `undecided`, and the money is spent. The pilot's time cap is the guard.
 - **Small models only** (A2). A larger model may make fewer errors and
   leave review less to catch. The verdict does not carry over.
 - **The pilot's SD comes from 6 trials.** N may be too low. The floor of

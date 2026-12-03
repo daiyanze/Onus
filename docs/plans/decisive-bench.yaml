@@ -59,7 +59,8 @@ issues:
       `--cap-usd <n>`: before each trial, stop when the spend so far plus
       the dearest trial seen of that arm would pass the cap.
       `--cap-tokens <n>` stops the same way on raw tokens, for a first
-      trial with no price yet. The README says how
+      trial with no price yet. The price file and `lib/weights.mjs` get a
+      row for `deepseek-v4.1-flash` (its rows print `unweighted` today). The README says how
       the owner starts the gateway, in words only: no key, no real port
       of his machine. Touches `bench/` (protected path).
       Files: bench/run.mjs, bench/lib/runtimes.mjs, bench/lib/prices.mjs, bench/README.md, bench/test/run.test.mjs
@@ -68,6 +69,7 @@ issues:
     acceptance:
       - "`node bench/run.mjs --runtime claude --gateway https://example.com --dry-run` exits 1 and names loopback."
       - "`npm run test:bench` passes, with a fake-runtime test that sets `FAKE_API_KEY=x` and `ANTHROPIC_AUTH_TOKEN=y` for the harness and finds neither value in the trial's environment or in any file under `--logs`."
+      - "`node bench/report.mjs --results bench/test/fixture-results --out /tmp/r.md` prints no `unweighted` for a `deepseek-v4.1-flash` fixture row."
       - "A fake-runtime test with `--cap-usd` stops before the trial that could pass the cap, and prints what ran, what it cost and what was left."
 
   - id: role-tokens
@@ -169,10 +171,12 @@ issues:
     depends_on: [gateway-env, t1-hard-theme, verdict-script]
     what: |
       Record, "Validity gate" and "Money". The owner runs it; the agent
-      writes the command and reads the results. Model `claude-haiku-5-5`, 45 minutes. Step 1: one trial of each arm
-      under `--cap-tokens`; the cost of each is then counted from its
-      transcripts. Step 2: `none` to 6 trials and each other arm to 2,
-      under `--cap-usd` set from step 1 and what the owner allowed.
+      writes the command and reads the results. Model `deepseek-v4.1-flash`. Step 1: one trial of each arm under
+      `--cap-tokens` and 120 minutes; the cost of each is then counted
+      from its transcripts, and the time cap of every later trial is 1.5
+      times the longest of the four, at most 120. A method arm that does
+      not finish in 120 minutes: stop and ask the owner. Step 2: `none` to 6 trials and each other arm to 2,
+      under `--cap-usd` set from step 1 and the US$20 of S03.
       Pilot results go in `bench/results-pilot/`, never in
       `bench/results/`, and are never part of a verdict. Output, in the
       PR: the gate line, the cost of a trial for each arm at both price
@@ -184,7 +188,7 @@ issues:
       Not in this issue: the decisive run; any change to the criteria.
     acceptance:
       - "`node bench/verdict.mjs --pilot --results bench/results-pilot` prints `gate: pass` and a value of N from 8 to 16."
-      - "The PR has a table: arm, trials, minutes, tokens, cost counted call by call; `reviewRan` and `methodRan` for each trial; and the price of 4 × N."
+      - "The PR has a table: arm, trials, minutes, tokens, cost counted call by call; `reviewRan` and `methodRan` for each trial; the time cap; and the price of 4 × N at the 2 times price."
       - "`node bench/scrub.mjs bench/results-pilot` prints `no known token found`."
       - "The record's Money table holds the pilot's numbers in place of the estimates."
 
