@@ -16,15 +16,17 @@ export const ROLES = {
 /**
  * The four arms of the decisive bench (`docs/plans/decisive-bench.md`,
  * "Arms"): two switches, the method files and the independent review.
- * `promptLines` are added to the shared prompt where the skill line goes.
+ * `promptLines(review, theme)` gives the lines added to the shared prompt
+ * where the skill line goes: `review` is the review skill this version
+ * installed (`resolveRoles`), `theme` whether the checkpoint is a theme.
  */
 export const ARMS = {
-  none: { methodFiles: false, review: false, promptLines: [] },
-  onus: { methodFiles: true, review: true, promptLines: [] },
-  "onus-noreview": { methodFiles: true, review: false, promptLines: [] },
+  none: { methodFiles: false, review: false, promptLines: () => [] },
+  onus: { methodFiles: true, review: true, promptLines: () => [] },
+  "onus-noreview": { methodFiles: true, review: false, promptLines: () => [] },
   "review-only": {
     methodFiles: false, review: true,
-    promptLines: ["Before you write `STATUS.md`, have a separate agent with no context review the work with the `cross-examine` skill. Fix what it proves."],
+    promptLines: (review, theme) => [`${theme ? "Before you write `STATUS.md`" : "Before you finish"}, have a separate agent with no context review the work with the \`${review}\` skill. Fix what it proves.`],
   },
 };
 
