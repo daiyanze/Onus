@@ -107,6 +107,12 @@ function firstFailedFix(main) {
   return null;
 }
 
+/** Whether the main session loaded both the plan and the run skill an arm installed (`roles` from method.mjs). */
+export function methodRan(loaded, roles) {
+  if (!roles?.plan || !roles?.run) return false;
+  return loaded.includes(roles.plan) && loaded.includes(roles.run);
+}
+
 /** The audit of one session: its main transcript and its subagents' entries. */
 export function audit(entries) {
   const all = calls(entries).sort((a, b) => a.at - b.at);

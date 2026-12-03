@@ -14,7 +14,7 @@ import { trialCost } from "./lib/prices.mjs";
 import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
-import { auditFiles } from "./lib/token-audit.mjs";
+import { auditFiles, methodRan } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
 import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
@@ -276,12 +276,6 @@ async function trial(arm, checkpoint, t) {
   const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"})` : "";
   console.log(`${label}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
   return capCost;
-}
-
-/** The main session loaded both the plan and the run skill this arm installed. */
-function methodRan(loaded, roles) {
-  if (!roles?.plan || !roles?.run) return false;
-  return loaded.includes(roles.plan) && loaded.includes(roles.run);
 }
 
 /**
