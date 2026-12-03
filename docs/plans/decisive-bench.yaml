@@ -165,10 +165,30 @@ issues:
       - "A fixture where the two timeout readings disagree prints `shrink`, not `keep`."
       - "The output's `S03` line is `go`, `narrow`, `stop` or `hold`, as the criteria's `s03` map gives it for the `review` verdict; a test covers each."
 
+  - id: parallel-trials
+    title: Run several trials of one arm at the same time
+    milestone: S01 Baseline numbers
+    depends_on: []
+    what: |
+      Record, "Time". `run.mjs --parallel <n>` (default 1): up to n
+      trials of each arm run at once; arms still start the same trial
+      number together, so a slow hour does not land on one arm. Each
+      result stores `parallel` and `rateLimited` (the count of HTTP 429
+      lines in the runtime's output). The money and token caps count the
+      trials that are running as spent at the dearest trial seen of
+      their arm. Touches `bench/` (protected path).
+      Files: bench/run.mjs, bench/lib/proc.mjs, bench/README.md, bench/test/run.test.mjs
+      Checks: npm run test:bench
+      Not in this issue: a retry of a rate-limited trial; parallel runs across machines.
+    acceptance:
+      - "`npm run test:bench` passes, with a fake-runtime test in which `--parallel 3 --trials 6` never has more than 3 trials of one arm running, and each result has `parallel: 3`."
+      - "A fake-runtime trial whose output holds two 429 lines has `rateLimited: 2`."
+      - "A fake-runtime test with `--cap-usd` and `--parallel 2` starts no trial when the running ones, priced at the dearest seen, could pass the cap."
+
   - id: t1-hard-pilot
     title: "Pilot t1-hard on Claude Code: is the task hard enough, what does a trial cost, what is N"
     milestone: S03 Review bench and pstack
-    depends_on: [gateway-env, t1-hard-theme, verdict-script]
+    depends_on: [gateway-env, t1-hard-theme, verdict-script, parallel-trials]
     what: |
       Record, "Validity gate" and "Money". The owner runs it; the agent
       writes the command and reads the results. Model `deepseek-v4.1-flash`. Step 1: one trial of each arm under
@@ -176,7 +196,10 @@ issues:
       from its transcripts, and the time cap of every later trial is 1.5
       times the longest of the four, at most 120. A method arm that does
       not finish in 120 minutes: stop and ask the owner. Step 2: `none` to 6 trials and each other arm to 2,
-      under `--cap-usd` set from step 1 and the US$20 of S03.
+      under `--cap-usd` set from step 1 and the US$20 of S03, with
+      `--parallel 2`, then `--parallel 3` if no trial was rate-limited.
+      The decisive run uses the highest value at which `rateLimited` was
+      0 in every trial.
       Pilot results go in `bench/results-pilot/`, never in
       `bench/results/`, and are never part of a verdict. Output, in the
       PR: the gate line, the cost of a trial for each arm at both price
@@ -188,7 +211,7 @@ issues:
       Not in this issue: the decisive run; any change to the criteria.
     acceptance:
       - "`node bench/verdict.mjs --pilot --results bench/results-pilot` prints `gate: pass` and a value of N from 8 to 16."
-      - "The PR has a table: arm, trials, minutes, tokens, cost counted call by call; `reviewRan` and `methodRan` for each trial; the time cap; and the price of 4 × N at the 2 times price."
+      - "The PR has a table: arm, trials, minutes, tokens, cost counted call by call; `reviewRan` and `methodRan` for each trial; the time cap; the `--parallel` value for the decisive run with the `rateLimited` counts behind it; and the price of 4 × N at the 2 times price."
       - "`node bench/scrub.mjs bench/results-pilot` prints `no known token found`."
       - "The record's Money table holds the pilot's numbers in place of the estimates."
 

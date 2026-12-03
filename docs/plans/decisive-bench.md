@@ -366,7 +366,14 @@ one:
   any decisive trial).
 
 **Time.** With the four arms in parallel, 14 rounds at 30 to 90 minutes
-are 7 to 21 hours on the owner's machine.
+are 7 to 21 hours on the owner's machine. The time is the model's:
+DeepSeek's method arm ran about 220 turns on `t1` against 53 for `none`,
+and about 5 times slower than Haiku's. So trials of one arm also run at
+once (`--parallel`, issue `parallel-trials`; owner, 2026-12-03). The
+pilot tries 2, then 3, and the decisive run uses the highest value at
+which no trial was rate-limited: 3 would give about 2.5 to 7 hours. The
+value is fixed before the decisive run and stored in each result; it is
+the same for every arm.
 
 ## One-way doors
 
@@ -379,6 +386,9 @@ are 7 to 21 hours on the owner's machine.
 
 ## Risks
 
+- **Parallel trials share the endpoint.** A rate limit that slows one
+  arm more than another would look like an effect on timeouts. The
+  value is the same for all arms, and `rateLimited` is in each result.
 - **A slow model.** Timeouts above `floor(N/6)` in an arm give
   `undecided`, and the money is spent. The pilot's time cap is the guard.
 - **Small models only** (A2). A larger model may make fewer errors and
