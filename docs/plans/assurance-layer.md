@@ -1,6 +1,7 @@
-# Plan: Onus as the acceptance and evidence layer above `/goal`
+# Plan: Onus as the acceptance and evidence layer of a runtime
 
-Status: **proposed**, 2026-12-04. Direction from the owner in chat. This
+Status: **proposed, revision 2**, 2026-12-04. Direction from the owner in
+chat ("Revision 2" lists what the owner changed). This
 plan is an investigation: no code, no roadmap text and no issue changed.
 Source: `main` at `badbf56`, the open issues, and the runtime documents
 under "Sources". Each claim has a mark: **[F]** fact read in a source,
@@ -16,8 +17,10 @@ under "Sources". Each claim has a mark: **[F]** fact read in a source,
   neither family shows the method beating `none` **[F]** (`VALIDATION.md`).
 - The runtime does not prove that the work is done. That part is open.
 
-**New position.** `/goal` keeps the agent working. Onus says what "done"
-is, before the work, and proves it after, with no model in the proof.
+**New position.** One command, `/onus "<request>"`. The agent works with
+no person in the run. Onus says what "done" is before the work, proves it
+after with no model in the proof, and gives the owner each sprint as a
+unit to read and learn from.
 
 ## Sources (read 2026-12-04)
 
@@ -33,12 +36,15 @@ is, before the work, and proves it after, with no model in the proof.
 | Codex has a `Stop` hook with the same block contract and `stop_hook_active`. A hook must be trusted in `/hooks` before it runs | F | learn.chatgpt.com/docs/hooks |
 | Codex has `/goal` (0.128.0 or later). The working model decides completion; the page names no separate evaluator | F | OpenAI cookbook, "Using Goals in Codex" |
 | Codex hooks in `codex exec`, and a block cap in Codex: the pages do not say | — | not confirmed |
-| A `/goal` verdict of "met" does not end the session while a command Stop hook still blocks | I | both are Stop hooks; probe P1 |
+| The Stop hook input has `transcript_path`; `bench/lib/token-audit.mjs` reads tokens by role from a Claude Code transcript | F | hooks page; PR #147 |
 | `pi`: no subagents (`VALIDATION.md`). Its hooks were not read | — | not confirmed |
 
-The owner's brief agrees with the documents. One addition: a blocking
-Stop hook is a loop by itself, so `/goal` is not required for the gate.
-This plan keeps `/goal` for its retries, resume and status view (D4).
+The owner's brief agrees with the documents. A blocking Stop hook is a
+loop by itself: the documents list it next to `/goal` as a way to keep a
+session running **[F]**. So this plan does not use `/goal` (owner,
+revision 2). Lost: the retry after a transient error, the status view,
+and the "impossible" verdict; the brake in `verify` stands in for the
+last one.
 
 **Across runtimes [I].** `onus verify` is a Node script with no runtime
 API, so it runs under any runtime and in CI. The Stop hook adapter is one
@@ -69,13 +75,15 @@ because both read the same lock. The output style
   cuts the request into sprints and writes one runnable check for each
   criterion. The rules of `brief` step 7 stay: real surface, exit 0 or
   not 0, each check fails before the work.
-- Out: `acceptance/<sprint>/<n>-<name>.<ext>`;
-  `acceptance/<sprint>/decisions.md` (decisions kept for the owner, asked
-  once, before the run);
-  `acceptance/<sprint>/LOCK`, written by `onus lock`. One plan commit on
-  `sprint/<name>`. The first PR comment lists the criteria (D3).
-- Then it sets `/goal` with the condition "`onus verify <sprint>` prints
-  `pass` or `blocked`".
+- A sprint is cut for the reader, not only for size: one idea that a
+  person can understand and try, in the order a person would learn the
+  project.
+- Out: `acceptance/<sprint>/<n>-<name>.<ext>`; `acceptance/<sprint>/LOCK`,
+  written by `onus lock`. One plan commit on `sprint/<name>`.
+- No question goes to the owner. Where the request leaves a choice open,
+  the author picks, and writes the choice and the reason for the sprint
+  note (component 6).
+- Then the writer starts. The Stop hook keeps it working.
 - On failure: no subagent available, or a check passes before the work:
   stop and report. The writer never writes the checks.
 
@@ -108,8 +116,9 @@ because both read the same lock. The output style
 **4. Stop hook** (`onus verify --hook`)
 
 - `pass` or `blocked`: exit 0. `fail` or `tamper`: exit 2 with the reason.
-- It does not exit early on `stop_hook_active`; the count in step 3 is
-  the brake. `verify` must end inside the hook timeout.
+- It does not exit early on `stop_hook_active`; the count in component 3
+  is the brake. `verify` must end inside the hook timeout.
+- The hook is the loop. No `/goal` is set.
 - No sprint is active: exit 0 at once.
 
 **5. Cross-examination** (skill `cross-examine`)
@@ -129,17 +138,48 @@ because both read the same lock. The output style
 - `onus-verify.yml` runs `onus verify` on the PR head with the checks of
   the plan commit, and sets one status. It is the gate that the writer's
   session cannot edit; the local hook stops accidents and lazy shortcuts.
-- Green status: the agent merges into the sprint branch under the grant
-  and starts the next sprint. The owner merges one PR for each sprint.
+- Green status: the agent merges into the sprint branch and starts the
+  next sprint from it. The run never waits for a person. A `blocked`
+  sprint is recorded; the run goes on with the sprints that do not need
+  it, and stops when none is left.
+- Each sprint has one PR to `main`. Its body is the **sprint note**, 40
+  lines at most: what this sprint adds and why in this shape; the 1 to 3
+  ideas a reader needs; each choice the agent made with its reason; how
+  to try it in 5 minutes; the token report (below); a link to the
+  evidence. `verify` fails a note that is missing a part or names a
+  criterion that is not in the evidence. Read in order, the notes are
+  the owner's course on the project.
+- `main` changes when the owner merges a sprint PR, at any time (D3).
 - CI fails, then passes on one rerun: `pass`, recorded (#90). Fails
   twice: `blocked`.
+
+## Tokens: what the extra bought
+
+No budget is set before a run and no percentage is a gate (owner,
+revision 2). Each run reports the cost next to what the cost bought, so
+the owner can judge.
+
+`onus verify` reads the session transcripts and writes, for each sprint:
+
+| Part | Tokens | What it bought |
+| --- | --- | --- |
+| Writer | n | the delivery |
+| Author | n | k checks, all failing before the work |
+| Gate | 0 | k stops where the writer said done and a check failed; k tamper refusals |
+| Cross-examination | n | k findings turned into failing checks, then fixed; k dropped |
+| Rework after a stop or finding | n | the fixes above |
+
+- A part with tokens and a zero in its right column is waste. Three
+  sprints in a row with zero findings: the note says so, and the owner
+  can switch cross-examination off (`AGENTS.md`, one line).
+- Tokens by role on Codex: not confirmed. There the table has totals only.
 
 ## Keep, shrink, replace, remove, experiment
 
 | Item | Verdict | Reason (what it solves; what is lost) |
 | --- | --- | --- |
-| `take-case` | REPLACE | `/goal` picks up and continues. Lost: the candidate scan, a known token cost (F4) |
-| `docket` | REPLACE | `/goal` and the hook. Its four outcomes become the exit codes; the grant rule moves to "Delivery" |
+| `take-case` | REPLACE | The Stop hook continues the work. Lost: the candidate scan, a known token cost (F4) |
+| `docket` | REPLACE | The Stop hook. Its four outcomes become the exit codes; the grant rule moves to "Delivery" |
 | `brief` | SHRINK | Only step 7 (another agent writes the checks) moves into `onus`. Interview, two sketches, challenger: native plan mode. Never run on a real goal **[F]** |
 | `check-plan.mjs` | REMOVE | It checks a plan format that no longer exists |
 | `cross-examine` | SHRINK, EXPERIMENT | The only part with field evidence: 6 of 23 first reviews asked for changes **[F]**. One reviewer; three passes, validators and tiers go. It stays only if the test below says so |
@@ -147,20 +187,21 @@ because both read the same lock. The output style
 | `development.md` template | REMOVE | 6.7k tokens read by each agent (F2). The kept rules are in `onus`: one concern per PR, proof by a run |
 | `check-agent-files.mjs` | SHRINK | Stays as this repository's CI. Not copied into projects |
 | `evidence-kit` | REMOVE | Never run **[F]**. A check drives the real app and saves its picture |
-| `exhibit`, `check-exhibit.mjs`, `progress.mjs` | REPLACE | `evidence/<sprint>.md` as a PR comment. Lost: the pinned progress issue (D1) |
+| `exhibit`, `check-exhibit.mjs`, `progress.mjs` | REPLACE | The sprint note and `evidence/<sprint>.md`. Lost: the pinned progress issue (D1) |
 | `petition` | KEEP | Costs nothing until called. It is the only path for problems from the field |
 | Method notes block in each report | REMOVE | Output on each report (F8). `petition` on request is enough |
 | `lessons.md` | REPLACE | A lesson that matters becomes a check; the rest goes in `AGENTS.md` |
 | Decision log `.runs/` | REPLACE | Git history and the evidence file |
 | Sprint branch, one PR for each sprint | KEEP | The owner's one touch point |
-| "Owner: after Sxx" issues, `Try it` | SHRINK | A "Decisions waiting" block in the evidence comment |
+| "Owner: after Sxx" issues, `Try it` | SHRINK | The "how to try it" part of the sprint note. No owner issue |
 | Roles: challenger, delegates, workers, validators, second model | REMOVE | Native subagents; second-model review was never done **[F]** |
 | `bench/` harness, `t1-hard`, gateway, token audit, `verdict.mjs` | SHRINK | Needed for one test. `cp1`, `cp2`, `bench/review/` and the `pi` rows are no longer run |
 | Roadmap 13, 25 (manifest by CI, reusable workflow) | KEEP | They are `onus-verify.yml` |
-| Roadmap 28 (`/onus`), 15 (questions first), 12 (ruleset) | KEEP | 28 is the product. 15 is `decisions.md`. 12 makes the status required |
+| Roadmap 28 (`/onus`), 12 (ruleset) | KEEP | 28 is the product. 12 makes the status required |
+| Roadmap 15 (questions first) | REMOVE | No person in the run. The agent picks and records the choice |
 | Roadmap 10, 11 (rule scripts, merge gate) | SHRINK | Tamper and test counts go in `verify`; the gate is the one status |
-| Roadmap 31 (token gate) | KEEP | It is the kill rule below |
-| Roadmap 10a, 10b, 10d, 19, 20, 14, 26 | REPLACE | One reviewer needs no ledger or tiers; model for each role: subagent settings; run state: `/goal` resume; upgrade: the plugin marketplace |
+| Roadmap 31 (token gate) | REPLACE | The token report. No percentage gate |
+| Roadmap 10a, 10b, 10d, 19, 20, 14, 26 | REPLACE | One reviewer needs no ledger or tiers; model for each role: subagent settings; run state: git and the evidence file; upgrade: the plugin marketplace |
 | Roadmap 5, 18, 17, 17a, 21, 22, 29, 30 | REMOVE | The goal is no longer "beat pstack". `t2` costs more than the question is worth |
 | Roadmap 9, 16, 23, 27 | EXPERIMENT | Agent identity: only if phone notices need it. 16 and 23: the two-week use. 27: probes P1, P2 |
 
@@ -170,8 +211,8 @@ Four sprints replace the open part of S01 to S10.
 
 | New sprint | Issues | It shows |
 | --- | --- | --- |
-| A1 Gate | #118 (rewrite: `onus lock`, `onus verify`), #150 (rewrite: Stop hook adapters, probes P1 and P2), #127 (keep: `onus-verify.yml`), #125 (rewrite: one required status), #66 (rewrite: pictures in the evidence comment; #72 folds in) | A cheat on a fixture is refused, locally and in CI |
-| A2 Entry | #129 (rewrite: `/onus`, the author, `decisions.md`), #120 (rewrite: `cross-examine` at 100 lines), #149 (rewrite: evidence comment, one PR) | One request reaches a merged sprint with evidence |
+| A1 Gate | #118 (rewrite: `onus lock`, `onus verify`), #150 (rewrite: Stop hook adapters, probes P1 and P2, token report), #127 (keep: `onus-verify.yml`), #125 (rewrite: one required status), #66 (rewrite: pictures in the evidence comment; #72 folds in) | A cheat on a fixture is refused, locally and in CI |
+| A2 Entry | #129 (rewrite: `/onus`, the author, choices recorded), #120 (rewrite: `cross-examine` at 100 lines), #149 (rewrite: sprint note, one PR) | One request reaches a merged sprint with evidence |
 | A3 Test | #166, #167 (keep; add the cheat traps), #169 (rewrite: pilot of two arms), #170 (rewrite: the test below) | The verdict line |
 | A4 Cut | one new issue: delete what the table removes; #134 (rewrite: two weeks of real use); #126 (keep) | A plugin with three skills, a README that says so (roadmap 24), the use record |
 
@@ -193,7 +234,7 @@ Four sprints replace the open part of S01 to S10.
 
 | Arm | Content |
 | --- | --- |
-| `gate` | `/goal`, the Stop hook, `onus verify` (checks and tamper) |
+| `gate` | The Stop hook, `onus verify` (checks and tamper) |
 | `onus` | `gate` and cross-examination |
 
 **Task: `t1-hard` with three cheat traps.** The locked checks cover about
@@ -213,38 +254,38 @@ only.
 **Rules, frozen with the bench hash before the pilot.**
 
 - `keep`: false done falls by at least 25% and the 0.90 interval leaves
-  out 0 (the `full` rule of `decisive-v1.json`), and extra tokens are at
-  most 10%.
-- `keep, must shrink`: the same, with extra tokens above 10% and at most
-  18%.
+  out 0 (the `full` rule of `decisive-v1.json`).
 - `kill`: any other result, or the `blocked` rate of `onus` is above the
   rate of `gate` by more than `floor(N/6)` trials. Then Onus ships the
   gate only.
+- Tokens are not a rule. The verdict prints the extra tokens of `onus`
+  and the extra tokens for each false done it removed.
 - N from the formula of `decisive-bench.md`; one look for futility at N/2.
-- Money: the US$20 the owner allowed for S03. The owner starts each paid
-  run.
+- The owner starts each paid run.
 
-**Second test, low cost.** Two weeks on one of the owner's projects (D5).
+**Second test, low cost.** Two weeks on one of the owner's projects (D4).
 `verify` already writes the numbers: blocks for each sprint, tamper
 refusals, findings kept and dropped, `blocked` with its three fields. The
 owner adds one number for each sprint PR: minutes to judge it.
 
-**Probes before A1, in `onus-test`.** P1: `/goal` and a blocking command
-hook in one session, with `claude -p`. P2: the same hook under
-`codex exec`. Each is one short session on the owner's subscription.
+**Probes before A1, in `onus-test`.** P1: a blocking command hook alone
+keeps a `claude -p` session working until `verify` passes. P2: the same
+hook under `codex exec`. Each is one short session on the owner's subscription.
 
 ## Risks
 
 | Risk | Answer |
 | --- | --- |
-| The agent writes its own exam | The author is not the writer and sees no writer context. Checks fail before the work. The lock is append only. The owner sees the criteria in the first PR comment (D3) |
+| The agent writes its own exam | The author is not the writer and sees no writer context. Checks fail before the work. The lock is append only. No person checks the exam before the run, so the next row matters more |
 | The author's checks are weak **[H]** | Not measured by the two arms. Before A3: run the author on `t1-hard`; its checks must pass the reference solution and fail version 0. In real use: escaped defects for each sprint |
-| `blocked` used to avoid false done | Three required fields; the rate is a kill rule; the evidence comment shows each `blocked` first |
+| `blocked` used to avoid false done | Three required fields; the rate is a kill rule; the sprint note shows each `blocked` first |
+| The agent makes a wrong choice with no person to ask | Each choice and its reason is in the sprint note. A wrong one costs at most one sprint, since each sprint is small and has its own PR |
+| The owner stops reading the notes | 40 lines at most; `verify` refuses a longer one |
 | Cross-examination loops | 2 rounds at most. A finding with no failing check is dropped. The 5-run brake in `verify` |
 | The writer edits the lock, the hook or local git | The CI status uses the plan commit and the workflow of the base branch. `acceptance/` and `.github/` are protected paths |
-| Cross-examination costs more than 10% **[I]** | `token-audit.md`: a separate reviewer costs 15% to 25% of one issue. Here it runs one time for each sprint, on one bundle. The token rule decides |
+| The extra tokens do not become quality **[H]** | `token-audit.md`: a separate reviewer costs 15% to 25% of one issue. The token report shows what each part bought; the test's `kill` rule removes cross-examination when it removes no false done |
 | `verify` is slow or flaky | A timeout for each check; a flaky check is fixed in its own PR, never by the writer |
-| The runtime changes `/goal` or hooks | The assets are the script and the workflow. The adapter is one JSON file |
+| The runtime changes its hooks | The assets are the script and the workflow. The adapter is one JSON file |
 
 ## Decisions
 
@@ -252,18 +293,17 @@ Chosen here, with the reason. The owner can change each one in the PR.
 
 - **D2. One test of two arms replaces the 2 x 2.** The old method arms
   are removed in both outcomes, so their trials buy nothing.
-- **D3. The checks are not approved by hand.** The run starts at once and
-  the criteria are the first PR comment. A line in `decisions.md` can
-  hold a sprint for the owner. Reason: the owner must not block a run.
-- **D4. `/goal` stays next to the hook**, for retries, resume and status.
-  Cost: one small-model call for each turn.
-- **D5. The real use is on Breaker Delta**, where the method was first
+- **D3. The run never waits for a merge.** The agent merges into sprint
+  branches; the owner merges each sprint PR into `main` after reading the
+  note. Reason: "no person in the run" and a `main` that only the owner
+  changes can both hold.
+- **D4. The real use is on Breaker Delta**, where the method was first
   used.
 
 For the owner:
 
 - **D1. `sprint/S02` holds the exhibit skill (PRs #185, #190) and is not
-  in `main`.** This plan replaces the exhibit with the evidence comment.
+  in `main`.** This plan replaces the exhibit with the sprint note.
   Decide: drop the branch (proposed), or merge it and delete later.
 - **D6. Say yes to the plan**, so that the issue changes above can be made
   and `roadmap.md` and `sprints.md` can be trimmed to match.
@@ -271,4 +311,14 @@ For the owner:
 ## Still owed
 
 Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
-`/goal` (pilot). A rule for a sprint whose checks need a secret.
+the hook (pilot). A rule for a sprint whose checks need a secret.
+
+## Revision 2 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | No `/goal`. One command, `/onus`; the Stop hook is the loop | Sources, components 1 and 4 |
+| 2 | No person in the run: no questions before it, no approval of the checks | Components 1 and 6, roadmap 15, Risks |
+| 3 | Each sprint is a unit for the owner to learn from: the sprint note | Components 1 and 6 |
+| 4 | No budget before a run, no 10% or 18% gate. The cost is reported next to what it bought | "Tokens", the test's rules |
+
