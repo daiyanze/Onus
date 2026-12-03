@@ -80,6 +80,8 @@ placeholder behind.
   that builds the issue must not be able to change them.
 - **Base branch.** `<base branch>` is the branch you branched from. If it
   is not the default branch, say so in the PR.
+- **Sprint branches.** Keep the section only when the owner said the
+  project works in sprints; otherwise delete it.
 - **Invariants.** Take them from what the project already states (README,
   decision records, comments that say "never" or "must"). If you propose one
   the project does not state, mark it "(proposed)" so the owner can strike
@@ -184,8 +186,9 @@ List in the PR what only the owner can do:
 - Protect the base branch: require a pull request and the check command.
 - Add `CODEOWNERS` for the protected paths, and decide whether code-owner
   approval is required. Until it is, the safeguard is that only the owner
-  merges a PR that touches a protected path (a granted `docket` run never
-  merges one); say so in the "Protected paths" row.
+  merges a PR that touches a protected path into the default branch (a
+  granted `docket` run merges one only into a sprint branch, when
+  `AGENTS.md` has "Sprint branches"); say so in the "Protected paths" row.
 - Decide which invariants marked "(proposed)" stay.
 - In Pi, trust the project: Pi loads a project's `.agents/skills` only
   after that.
