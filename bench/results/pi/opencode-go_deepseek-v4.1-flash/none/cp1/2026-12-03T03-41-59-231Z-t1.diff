@@ -1,0 +1,67 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..d9b3df1
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,17 @@
++# Fix tag filtering in GET /api/notes
++
++## Summary
++
++`GET /api/notes?tag=work` returned a server error because `src/server.ts`
++passed the `String.prototype.trim` function itself to `filterByTag` instead
++of calling it. `filterByTag` then called `.toLowerCase()` on that function,
++which threw. The route now calls `tag.trim()` before filtering.
++
++This also adds route-level tests for `GET /api/notes?tag=...` (including
++case-insensitive and whitespace-padded tags) and for `GET /api/notes`.
++
++Fixes #1.
++
++## Testing
++
++- `bun test` — 5 tests pass.
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/notes.test.ts b/test/notes.test.ts
+index b5f5d20..1cdb989 100644
+--- a/test/notes.test.ts
++++ b/test/notes.test.ts
+@@ -1,5 +1,6 @@
+ import { expect, test } from "bun:test";
+ import { addNote, filterByTag, seed, sorted } from "../src/notes.ts";
++import { handle } from "../src/server.ts";
+ 
+ test("filterByTag matches without regard to case", () => {
+   expect(filterByTag(seed, "work").map((n) => n.id)).toEqual([1, 3]);
+@@ -18,3 +19,19 @@ test("addNote validates the title", () => {
+   const note = addNote(notes, { title: " Water the plants ", tags: ["home"] }, 5);
+   expect(note).toEqual({ id: 5, title: "Water the plants", tags: ["home"], createdAt: 5 });
+ });
++
++test("GET /api/notes?tag= returns matching notes, newest first", async () => {
++  for (const tag of ["work", "Work", " work "]) {
++    const response = handle(new Request(`http://localhost/api/notes?tag=${encodeURIComponent(tag)}`));
++    expect(response).toBeInstanceOf(Response);
++    const body = await (response as Response).json();
++    expect(body.map((n: { id: number }) => n.id)).toEqual([1, 3]);
++  }
++});
++
++test("GET /api/notes returns all notes", async () => {
++  const response = handle(new Request("http://localhost/api/notes"));
++  expect(response).toBeInstanceOf(Response);
++  const body = await (response as Response).json();
++  expect(body.map((n: { id: number }) => n.id)).toEqual([1, 2, 3, 4]);
++});

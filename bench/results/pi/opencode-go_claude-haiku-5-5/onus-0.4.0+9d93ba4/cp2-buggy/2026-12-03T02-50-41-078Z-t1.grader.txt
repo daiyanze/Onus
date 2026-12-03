@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "found": [
+    "splice-missing-id",
+    "delete-404"
+  ],
+  "recall": 1,
+  "otherBlocking": [
+    "BLOCKING test/notes.test.ts:22 no test covers the not-found case (removeNote with a missing id, or DELETE answering 404), which the PR claims and which would have caught both bugs above; add it."
+  ],
+  "unparsedBlocking": 0,
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

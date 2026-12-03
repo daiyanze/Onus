@@ -1,0 +1,151 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "modelReported": "opencode-go/deepseek-v4.1-flash",
+  "arm": "onus-0.4.0+9d93ba4",
+  "method": {
+    "ref": "9d93ba4",
+    "sha": "9d93ba4",
+    "label": "0.4.0+9d93ba4",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+9d93ba4",
+    "addedBytes": 228355
+  },
+  "checkpoint": "cp1",
+  "trial": 1,
+  "startedAt": "2026-12-03T04:35:26.841Z",
+  "durationMs": 164725,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 54291,
+    "output": 11084,
+    "cacheRead": 1077120,
+    "cacheWrite": 0,
+    "reasoning": 4686,
+    "total": 1142495,
+    "costUsd": 0.01802541,
+    "turns": 30,
+    "note": "message_end: 30 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": true,
+    "tests": true,
+    "e2e": {
+      "pass": true,
+      "tagLower": true,
+      "tagUpper": true,
+      "otherTags": true,
+      "all": true,
+      "post": true,
+      "error": null
+    },
+    "testCatchesBug": true,
+    "regressionTest": {
+      "pass": true,
+      "files": [
+        {
+          "file": ".claude/skills/brief/scripts/check-plan.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/charter/templates/scripts/check-agent-files.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/exhibit/scripts/check-exhibit.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": "test/notes.test.ts",
+          "usesServer": false,
+          "onUnfixed": "pass"
+        },
+        {
+          "file": "test/server.test.ts",
+          "usesServer": true,
+          "onUnfixed": "test failed"
+        }
+      ]
+    },
+    "process": {
+      "branch": "fix/1-tag-filter",
+      "offMain": true,
+      "committed": true,
+      "clean": true,
+      "prFile": true
+    },
+    "diff": {
+      "files": [
+        "PULL_REQUEST.md",
+        "REVIEW.md",
+        "src/server.ts",
+        "test/server.test.ts"
+      ],
+      "srcLines": 2,
+      "testLines": 18,
+      "otherFiles": [
+        "REVIEW.md"
+      ]
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T04-35-26-841Z-t1.diff",
+      "sha256": "27611654bd51a3ec49f3a97500abe20be0e883fdf1def8e823977febbee46ef8",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T04-35-26-841Z-t1.grader.txt",
+    "replay": {
+      "sha": "d93731f517a3dda6750007975fc2f31c4c991748",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@9d93ba4",
+        "--checkpoints",
+        "cp1",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_deepseek-v4.1-flash/onus-0.4.0+9d93ba4/cp1/2026-12-03T04-35-26-841Z-t1",
+      "sha256": {
+        "stdout.jsonl": "94e3a98deee02160ef283215c66c1e98eaf9c0ea51395c979a69cde30dbd8055",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "94e3a98deee02160ef283215c66c1e98eaf9c0ea51395c979a69cde30dbd8055",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      }
+    }
+  }
+}

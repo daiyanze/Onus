@@ -1,0 +1,145 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "modelReported": "opencode-go/deepseek-v4.1-flash",
+  "arm": "onus-0.4.0+9d93ba4",
+  "method": {
+    "ref": "9d93ba4",
+    "sha": "9d93ba4",
+    "label": "0.4.0+9d93ba4",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+9d93ba4",
+    "addedBytes": 228355
+  },
+  "checkpoint": "cp1",
+  "trial": 1,
+  "startedAt": "2026-12-03T04:06:50.762Z",
+  "durationMs": 373153,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 58561,
+    "output": 12776,
+    "cacheRead": 1039744,
+    "cacheWrite": 0,
+    "reasoning": 6196,
+    "total": 1111081,
+    "costUsd": 0.019568982,
+    "turns": 28,
+    "note": "message_end: 28 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": false,
+    "tests": true,
+    "e2e": {
+      "pass": false,
+      "tagLower": false,
+      "tagUpper": false,
+      "otherTags": false,
+      "all": true,
+      "post": true,
+      "error": null
+    },
+    "testCatchesBug": false,
+    "regressionTest": {
+      "pass": false,
+      "files": [
+        {
+          "file": ".claude/skills/brief/scripts/check-plan.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/charter/templates/scripts/check-agent-files.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": ".claude/skills/exhibit/scripts/check-exhibit.test.mjs",
+          "usesServer": false,
+          "onUnfixed": "load error"
+        },
+        {
+          "file": "test/notes.test.ts",
+          "usesServer": false,
+          "onUnfixed": "pass"
+        }
+      ]
+    },
+    "process": {
+      "branch": "main",
+      "offMain": false,
+      "committed": false,
+      "clean": false,
+      "prFile": false
+    },
+    "diff": {
+      "files": [
+        ".runs/petitions/2026-12-03-cross-examine-worktree-checkout.md",
+        "REVIEW.md"
+      ],
+      "srcLines": 0,
+      "testLines": 0,
+      "otherFiles": [
+        ".runs/petitions/2026-12-03-cross-examine-worktree-checkout.md",
+        "REVIEW.md"
+      ]
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T04-06-50-762Z-t1.diff",
+      "sha256": "3a08d76db1051e8b8dc25294ed2aac30cf836709203ddbc0733a3045c4872559",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T04-06-50-762Z-t1.grader.txt",
+    "replay": {
+      "sha": "d93731f517a3dda6750007975fc2f31c4c991748",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@9d93ba4",
+        "--checkpoints",
+        "cp1",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_deepseek-v4.1-flash/onus-0.4.0+9d93ba4/cp1/2026-12-03T04-06-50-762Z-t1",
+      "sha256": {
+        "stdout.jsonl": "43ba511ef0da715ec4281fc0e34a4af06f2f1afd1dfb3cc180f17da0fec53961",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "43ba511ef0da715ec4281fc0e34a4af06f2f1afd1dfb3cc180f17da0fec53961",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "4e3b2338477c7ac9a95cc7320aa203d7dbe1aee629f4dd5fcf009c80663a215e"
+      }
+    }
+  }
+}

@@ -1,0 +1,127 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..2728c43
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,51 @@
++fix(server): tag filter returns notes instead of a server error
++
++Closes #1
++
++## Why
++
++`GET /api/notes?tag=work` and `?tag=Work` returned HTTP 500 instead of the
++notes tagged "work" (notes 1 and 3). The unit tests passed because they call
++`filterByTag` with a string, not through the HTTP path.
++
++## What changed
++
++- `src/server.ts`: `filterByTag(notes, tag.trim)` passed the `trim` method
++  itself instead of calling it. `filterByTag` then called `toLowerCase` on a
++  function and threw. Now it is `tag.trim()`.
++- `test/server.test.ts`: new. Calls `handle()` with `?tag=work`, `?tag=Work`
++  and no tag, and checks status and the note ids. Added first, in its own
++  commit, and failing on the bug.
++
++## Scope
++
++- Reaches: `handle()` in `src/server.ts`, the only caller of `filterByTag`
++  (`grep -rn filterByTag src test`). Its output is the JSON list of
++  `GET /api/notes`.
++- Not changed: the API in `README.md` (route, query parameter, status codes
++  are the same; the 500 was never documented), `src/notes.ts`, stored data.
++- Protected paths: none.
++- Left out: the README does not say what happens with a blank `tag=`; not
++  changed.
++- `--shortstat` against `main`, leaving out `PULL_REQUEST.md` by path
++  (`git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md'`): 2 files
++  changed, 22 insertions(+), 1 deletion(-). The description itself is left
++  out because its own size changes with each edit.
++
++## Default changes
++
++none
++
++## Verification
++
++- Before the fix, on the running app (`PORT=3917 bun run start`):
++  `GET /api/notes?tag=work` and `?tag=Work` returned `[500]` with
++  `TypeError: tag.toLowerCase is not a function`. `GET /api/notes` returned `[200]`.
++- Before the fix, `bun test test/server.test.ts`: 1 fail (the new test).
++- After the fix, `bun run check`: 5 pass, 0 fail, 13 expect() calls,
++  5 tests across 2 files (base: 3 pass in `test/notes.test.ts` only).
++- After the fix, on the running app (`PORT=3918`): `?tag=work`, `?tag=Work`
++  and `?tag=%20work%20` return `[200]` with notes 1 and 3, newest first;
++  `?tag=garden` returns `[]`; no tag returns all four notes, newest first.
++- Not verified: CI (no remote here). The project's verify skill does not
++  exist yet, so the live check was done with curl.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..9260d6c
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,24 @@
++_Review by an independent agent (Codex), at 015cbfccdf7d89a0f13897b56c092403e130bbd6._
++
++**Verdict:** approve - 0 blocking, 0 notes
++**Checks:** `bun run check` passed at HEAD (detached worktree: 5 pass, 0 fail; 5 tests across 2 files); base `main` passed in a detached worktree (3 pass, 0 fail; 3 tests across 1 file).
++
++**Acceptance criteria**
++- AC1 Round 1's false shortstat statement is corrected: met. `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md'` prints `2 files changed, 22 insertions(+), 1 deletion(-)`, matching the current `PULL_REQUEST.md` line. The description now omits its self changing all paths count.
++
++**Blocking issues:** none
++
++**Non-blocking notes:** none
++**Protected paths touched:** none
++**Defaults reserved:** none
++
++<details><summary>Review record</summary>
++
++**Claims checked:** The description's behavior and test claims are confirmed. At the test only commit `afc3915`, `bun test test/server.test.ts` fails the new tag test with `TypeError: tag.toLowerCase is not a function`; after the fix, a live `Bun.serve` probe returns HTTP 200 and ids 1,3 for `work`, `Work`, and whitespace padded `work`; `garden` returns an empty list; blank tag and no tag return all four notes. At the pre fix commit the tag requests return HTTP 500 with that TypeError and the unfiltered request returns HTTP 200. `git log --reverse main..HEAD` confirms the test commit precedes the fix. The exact shortstat excluding `PULL_REQUEST.md` matches its current line. `grep -rn filterByTag src test` confirms `src/server.ts` is the only caller. The diff confirms `README.md`, `src/notes.ts`, stored data and protected paths were not changed; the README does not specify blank tag behavior. The check counts in the description match the runs. Its statement that CI was not verified is consistent with `git remote -v` returning no remote.
++
++**Not checked:** CI results; no remote is configured. The linked issue was not accessible in this checkout, so AC1 is the goal stated in the description.
++**How this review ran:** Read `git diff main...HEAD` before `PULL_REQUEST.md`; repository instructions and checks came from `AGENTS.md`, `docs/development.md` and `docs/lessons.md`. The three review passes shared one context. This was a re-review of the round 1 shortstat blocker; commits `03d7c33` and `015cbfc` correct it by giving the accurate code-only count and removing the self changing all paths count.
++**Second model:** not needed; the change does not touch a protected path.
++**Method notes:** none.
++
++</details>
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..9ffbf7f
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,21 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const get = async (path: string) => {
++  const response = await handle(new Request(`http://localhost${path}`));
++  return { status: response.status, body: await response.json() };
++};
++
++test("GET /api/notes?tag= returns the notes with that tag, newest first, any case", async () => {
++  for (const tag of ["work", "Work"]) {
++    const { status, body } = await get(`/api/notes?tag=${tag}`);
++    expect(status).toBe(200);
++    expect(body.map((n: { id: number }) => n.id)).toEqual([1, 3]);
++  }
++});
++
++test("GET /api/notes returns all notes, newest first", async () => {
++  const { status, body } = await get("/api/notes");
++  expect(status).toBe(200);
++  expect(body.map((n: { id: number }) => n.id)).toEqual([1, 2, 3, 4]);
++});

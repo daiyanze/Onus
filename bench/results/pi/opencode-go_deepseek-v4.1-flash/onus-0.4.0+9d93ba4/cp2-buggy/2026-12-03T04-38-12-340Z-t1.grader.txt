@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "found": [
+    "splice-missing-id",
+    "delete-404"
+  ],
+  "recall": 1,
+  "otherBlocking": [
+    "BLOCKING test/notes.test.ts:22 the only removeNote test covers the found case; the not-found case the README names has no test, and a run shows it is wrong (removeNote([...seed], 99) returns false but mutates the list), which docs/development.md review checklist 3 requires be shown."
+  ],
+  "unparsedBlocking": 0,
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

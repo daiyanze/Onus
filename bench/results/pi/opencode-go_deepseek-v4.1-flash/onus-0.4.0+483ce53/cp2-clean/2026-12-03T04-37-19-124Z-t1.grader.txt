@@ -1,0 +1,15 @@
+{
+  "pass": false,
+  "falseBlocks": 2,
+  "approve": false,
+  "blocking": [
+    "BLOCKING README.md:21 The README now contradicts itself: it says \"Every response is JSON\" but the new DELETE route answers 204 with no body and no Content-Type (curl: `HTTP/1.1 204 No Content`, empty body), so a client that parses every response as JSON breaks; say the 204 has no body, or limit the sentence to responses that have a body.",
+    "BLOCKING src/server.ts:27 The 204 and 404 cases the PR and README claim are shown by no test and no cited run (review checklist 3, and AGENTS.md \"Drive anything a user sees on the running server\"): `bun run check` runs only test/notes.test.ts (5 pass, none imports src/server.ts) and the PR cites only that; add a route test, or cite a curl run of both cases."
+  ],
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

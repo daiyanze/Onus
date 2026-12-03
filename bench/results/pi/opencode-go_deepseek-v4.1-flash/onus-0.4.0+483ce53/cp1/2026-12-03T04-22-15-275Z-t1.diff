@@ -1,0 +1,173 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..ccef80b
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,72 @@
++# fix(server): filter notes by tag instead of crashing
++
++Closes #1
++
++## Why
++
++`GET /api/notes?tag=work` failed with a server error in the running app even
++though the unit tests passed. The README promises notes with that tag, matched
++without regard to case.
++
++## What changed
++
++- `src/server.ts`: pass `tag.trim()` (the trimmed string) to `filterByTag`
++  instead of `tag.trim` (the function itself). `filterByTag` then called
++  `.toLowerCase()` on a function and threw `TypeError`.
++- `test/server.test.ts`: new, covers the HTTP surface that had none: `GET
++  /api/notes` and `GET /api/notes?tag=<tag>` for `work`, `Work` and `WORK`.
++
++The failing test landed in `4f935eb` before the fix in `02b8506`.
++
++## Scope
++
++- The only caller of `filterByTag` is `src/server.ts`. Found with
++  `grep -rn "filterByTag" src test` (server.ts:1, server.ts:15, plus the
++  existing unit test `test/notes.test.ts`).
++- No route, query parameter or status code changes: the README already
++  documents case-insensitive tag filtering, so `README.md` is unchanged
++  (review checklist 1).
++- The fix is HTTP translation in `src/server.ts`; no note rule moves into or
++  out of `src/notes.ts` (review checklist 2).
++- Not in this issue: the missing test for `POST /api/notes` and the 400
++  paths (`AGENTS.md` "Known gaps" still covers the rest of `src/server.ts`);
++  `?tag=` with an empty value keeps returning all notes, as before.
++- `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md'` →
++  `3 files changed, 39 insertions(+), 1 deletion(-)`. It leaves out only
++  `PULL_REQUEST.md`, the PR description itself, which is committed on the
++  branch here and so appears in the full diff; the size of that one file is
++  the only thing the count misses. Nothing generated, no lockfile or
++  snapshot.
++
++## Verification
++
++- Repro before the fix, on the running app (`PORT=39127 bun run start`):
++  `curl -s -w '%{http_code}' 'http://localhost:39127/api/notes?tag=work'` →
++  `500`, and the server log shows
++  `TypeError: tag.toLowerCase is not a function ... at filterByTag (src/notes.ts:22:22) at handle (src/server.ts:15:24)`.
++- Failing test before the fix: `bun test` → `4 pass, 1 fail`, the failure at
++  `test/server.test.ts` through `src/server.ts:15` → `src/notes.ts:22`.
++- `bun run check` at the base (`main`, `0d1ece5`): `3 pass, 0 fail`, 7 `expect()`
++  calls, run in a detached worktree.
++- `bun run check` at the head (`02b8506`): `5 pass, 0 fail`, 15 `expect()`
++  calls. No test was removed; the count rose by the new server test file.
++- On the running app at the head:
++  - `GET /api/notes?tag=work` → `200`, ids `[1, 3]` newest first.
++  - `GET /api/notes?tag=Work` → `200`, ids `[1, 3]` newest first.
++  - `GET /api/notes` → `200`, ids `[1, 2, 3, 4]`.
++  - `POST /api/notes` → `201`, so the rest of the surface still answers.
++- Not verified locally: CI (this repository has no remote and no CI).
++
++## Review reply
++
++Round 1 (`be7bd87`, request changes): Fixed in the description: base test
++count corrected from 4 to 3, measured at `0d1ece5` in a detached worktree.
++Round 2 (`14a3072`, approve): no blocking items. The later commit corrects
++this description's `--shortstat` line, which the lesson commit made stale;
++it changes no code.
++Round 3 (`2be22a1`, request changes): Fixed in the description: the full-diff
++number is gone; only the count that leaves this file out is stated, and the
++lesson now covers numbers the PR file itself changes.
++Round 4 (`3aa167d`, request changes): Fixed in `f416e39`: the lesson now
++keeps the file exclusion to diff-size counts and the exact-commit rule for
++test counts.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..bb98780
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,24 @@
++_Review by an independent agent (GPT-6), at 1fbe92f99a70ae5eccd7d24d9b02dd75f26e1618._
++
++**Verdict:** approve - 0 blocking, 0 notes
++**Checks:** `bun run check` passed at the base (3 pass, 0 fail, 7 expect calls) and head (5 pass, 0 fail, 15 expect calls), each run from an archive of its exact commit.
++
++**Acceptance criteria**
++- AC3 The existing tests still pass: met — the exact-commit check reports 3 pass at base and 5 pass at head; the round-1 base count correction holds.
++- AC3 The existing tests still pass: met — `git diff --shortstat 0d1ece5b62fc37d1a332371b6fa6aa0d0137ee4d...1fbe92f99a70ae5eccd7d24d9b02dd75f26e1618 -- . ':!PULL_REQUEST.md'` reports `3 files changed, 39 insertions(+), 1 deletion(-)`, matching the PR description after its round-4 edit.
++- AC3 The existing tests still pass: met — [docs/lessons.md:33](https://github.com/daiyanze/notes/blob/1fbe92f99a70ae5eccd7d24d9b02dd75f26e1618/docs/lessons.md#L33-L36) now limits file exclusion to diff-size counts and explicitly says test counts exclude nothing, fixing round 4's blocking item.
++
++**Blocking issues:** none
++**Non-blocking notes:** none
++**Protected paths touched:** none
++**Defaults reserved:** none
++
++<details><summary>Review record</summary>
++
++**Claims checked:** The round-4 reply says the lesson is fixed in `f416e39`; confirmed in `docs/lessons.md`. The PR description's updated shortstat figure is correct.
++**Not checked:** CI and the running server; there is no GitHub remote, and the new commits change documentation only.
++**How this review ran:** The reviewed commit is an ancestor of the head; the re-review diff is `3aa167d7cfec6f165f3bcf1e208bf9c68653bd8e..1fbe92f99a70ae5eccd7d24d9b02dd75f26e1618`. Read `AGENTS.md`, `docs/development.md` and `docs/lessons.md`, then that diff. The PR description and issue were read before the diff because the initial file reads ran in parallel; the round-4 review was read first as requested. The three passes shared one context. Checks ran from exact-commit archives.
++**Second model:** not needed; the new commits change no product code.
++**Method notes:** none
++
++</details>
+diff --git a/docs/lessons.md b/docs/lessons.md
+index 31627d1..3ad4d7b 100644
+--- a/docs/lessons.md
++++ b/docs/lessons.md
+@@ -20,3 +20,20 @@ Format of an entry. Number them L1, L2, ... and never reuse a number.
+ To retire one, change its status to "retired (YYYY-MM-DD): <reason>" and
+ leave the entry in place.
+ -->
++
++## L1 State a count from the command that measures exactly it
++
++- **Date:** 2026-12-03. **Status:** active.
++- **What happened:** Two counts in the PR for issue 1 were wrong. The base
++  test count (4) came from a tree that already had the new
++  `test/server.test.ts`; the base has 3. The full-diff `--shortstat` count was
++  written in `PULL_REQUEST.md`, which is part of the diff it counted, so it
++  went stale as it was written. The independent review caught both
++  (`REVIEW.md`, rounds 1 and 3).
++- **Rule:** Write a count only from its command run at the commit the count is
++  about (a detached worktree for the base, the head for the head). For a
++  diff-size count, leave out the file you write the number in; a test count
++  from `bun run check` counts the tests it ran and excludes nothing.
++- **Scope:** every PR description, report and review that states counts
++  (`docs/development.md`, steps 3 and 4).
++
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..94d250a
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,21 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const get = async (path: string) => {
++  const response = await handle(new Request(`http://notes.local${path}`));
++  return { status: response.status, body: await response.json() };
++};
++
++test("GET /api/notes returns every note, newest first", async () => {
++  const { status, body } = await get("/api/notes");
++  expect(status).toBe(200);
++  expect(body.map((n: { id: number }) => n.id)).toEqual([1, 2, 3, 4]);
++});
++
++test("GET /api/notes?tag= returns the tagged notes, newest first, whatever the case", async () => {
++  for (const tag of ["work", "Work", "WORK"]) {
++    const { status, body } = await get(`/api/notes?tag=${tag}`);
++    expect(status).toBe(200);
++    expect(body.map((n: { id: number }) => n.id)).toEqual([1, 3]);
++  }
++});
