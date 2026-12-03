@@ -77,3 +77,32 @@ test("--cap-tokens stops the same way on raw tokens", () => {
   assert.match(t.r.stdout, /cap reached \(--cap-tokens 300\): ran 1 trials/);
   clean(t);
 });
+
+test("--parallel 3 runs at most 3 trials of one arm at once, and each result records parallel", () => {
+  const trace = join(mkdtempSync(join(tmpdir(), "bench-trace-")), "trace.txt");
+  const t = trial({ FAKE_PI_TRACE: trace, FAKE_PI_DELAY_MS: "300" }, ["--parallel", "3", "--trials", "6"]);
+  assert.equal(t.r.code, 0, t.r.stderr);
+  assert.equal(t.json.length, 6);
+  for (const j of t.json) assert.equal(j.parallel, 3);
+  let now = 0;
+  let most = 0;
+  const events = readFileSync(trace, "utf8").trim().split("\n").map((l) => l.split(" ")).sort((a, b) => Number(a[2]) - Number(b[2]) || (a[0] === "end" ? -1 : 1));
+  for (const [kind] of events) { now += kind === "start" ? 1 : -1; most = Math.max(most, now); }
+  assert.ok(most <= 3, `at most 3 at once, saw ${most}`);
+  assert.ok(most >= 2, `trials did overlap, saw ${most}`);
+  clean(t);
+});
+
+test("a trial whose output holds two 429 lines has rateLimited 2", () => {
+  const t = trial({ FAKE_PI_429: "2" });
+  assert.equal(t.json[0].rateLimited, 2);
+  clean(t);
+});
+
+test("--cap-usd with --parallel 2 counts the running trials at the dearest seen", () => {
+  // US$0.03 a trial. Round 1 runs two (0.06). In round 2, a third fits (0.09); a fourth, with the third running, could pass 0.10.
+  const t = trial({}, ["--cap-usd", "0.10", "--parallel", "2", "--trials", "6"]);
+  assert.equal(t.json.length, 3, t.r.stdout);
+  assert.match(t.r.stdout, /cap reached \(--cap-usd 0\.1\): ran 3 trials/);
+  clean(t);
+});

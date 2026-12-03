@@ -35,6 +35,8 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
   --cap-usd <n>         before each trial, stop when the spend so far plus the dearest trial
                         seen of that arm could pass n US$ (counted at the provider's peak price)
   --cap-tokens <n>      the same on raw tokens, for a first trial with no price yet
+  --parallel <n>        up to n trials of each arm at once; arms start the same trial
+                        numbers together; default 1
   --timeout-min <n>     per trial; default 30
   --logs <dir>          raw runtime output; default ~/.onus-bench/logs (never in the repo)
   --results <dir>       where result files go; default bench/results
@@ -47,7 +49,7 @@ const { values: o } = parseArgs({
     runtime: { type: "string" }, arms: { type: "string", default: "none,onus" },
     checkpoints: { type: "string", default: CHECKPOINTS.join(",") }, trials: { type: "string", default: "1" },
     model: { type: "string" }, hidden: { type: "string" }, "budget-usd": { type: "string" }, "timeout-min": { type: "string", default: "30" },
-    gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" },
+    gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" }, parallel: { type: "string", default: "1" },
     logs: { type: "string", default: join(homedir(), ".onus-bench/logs") },
     results: { type: "string", default: join(BENCH, "results") },
     strict: { type: "boolean" }, keep: { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" },
@@ -72,6 +74,7 @@ for (const c of checkpoints.filter((c) => isTheme(c) && hidden)) {
 const toRun = checkpoints.filter((c) => !skipped.includes(c));
 if (toRun.length === 0) process.exit(0);
 const trials = Number(o.trials);
+const parallel = Math.max(1, Math.floor(Number(o.parallel)) || 1);
 const hash = benchHash();
 const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
 
@@ -88,24 +91,41 @@ let failures = 0;
 const spent = { usd: 0, tokens: 0, ran: 0 };
 const dearest = new Map();
 const caps = { usd: o["cap-usd"] ? Number(o["cap-usd"]) : null, tokens: o["cap-tokens"] ? Number(o["cap-tokens"]) : null };
+// Trials started and not finished, priced at the dearest trial seen of their arm (--parallel).
+const running = { usd: 0, tokens: 0 };
+const total = trials * toRun.length * arms.length;
+let started = 0;
 try {
-  run: for (let t = 1; t <= trials; t++) {
+  // Trials go in rounds of `parallel` trial numbers; in a round every arm starts the same numbers, so a slow hour
+  // does not land on one arm, and no arm has more than `parallel` trials running.
+  run: for (let first = 1; first <= trials; first += parallel) {
     for (const checkpoint of toRun) {
-      for (const arm of arms) {
-        const stop = capReached(arm);
-        if (stop) {
-          const left = (trials - t + 1) * toRun.length * arms.length - (toRun.indexOf(checkpoint) * arms.length + arms.indexOf(arm));
-          console.log(`cap reached (${stop}): ran ${spent.ran} trials, cost $${spent.usd.toFixed(3)} at the peak price, ${spent.tokens} raw tokens; ${left} trials left, not run`);
-          break run;
+      const round = [];
+      let stop = null;
+      for (let t = first; t < first + parallel && t <= trials && !stop; t++) {
+        for (const arm of arms) {
+          stop = capReached(arm);
+          if (stop) break;
+          const guess = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+          running.usd += guess.usd;
+          running.tokens += guess.tokens;
+          started++;
+          round.push(trial(arm, checkpoint, t).then((cost) => {
+            running.usd -= guess.usd;
+            running.tokens -= guess.tokens;
+            if (!cost) return;
+            spent.ran++;
+            spent.usd += cost.usd;
+            spent.tokens += cost.tokens;
+            const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
+            dearest.set(arm.name, { usd: Math.max(d.usd, cost.usd), tokens: Math.max(d.tokens, cost.tokens) });
+          }));
         }
-        const cost = await trial(arm, checkpoint, t);
-        if (cost) {
-          spent.ran++;
-          spent.usd += cost.usd;
-          spent.tokens += cost.tokens;
-          const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
-          dearest.set(arm.name, { usd: Math.max(d.usd, cost.usd), tokens: Math.max(d.tokens, cost.tokens) });
-        }
+      }
+      await Promise.all(round);
+      if (stop) {
+        console.log(`cap reached (${stop}): ran ${spent.ran} trials, cost $${spent.usd.toFixed(3)} at the peak price, ${spent.tokens} raw tokens; ${total - started} trials left, not run`);
+        break run;
       }
     }
   }
@@ -184,6 +204,9 @@ async function trial(arm, checkpoint, t) {
     model: o.model ?? null,
     modelReported: rt.reportedModel(r.stdout),
     gateway: gateway ? true : undefined,
+    parallel,
+    // HTTP 429 lines in the runtime's output: a rate limit that may slow one arm more than another.
+    rateLimited: `${r.stdout}\n${r.stderr}`.split("\n").filter((l) => /\b429\b/.test(l)).length,
     arm: arm.name,
     // `none` keeps `method: null`; every other arm names its kind and its two switches.
     method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
@@ -224,8 +247,8 @@ async function trial(arm, checkpoint, t) {
 /** The cap the next trial of `arm` could pass, or null. Its cost is guessed as the dearest trial seen of that arm. */
 function capReached(arm) {
   const d = dearest.get(arm.name) ?? { usd: 0, tokens: 0 };
-  if (caps.usd !== null && spent.usd + d.usd > caps.usd) return `--cap-usd ${caps.usd}`;
-  if (caps.tokens !== null && spent.tokens + d.tokens > caps.tokens) return `--cap-tokens ${caps.tokens}`;
+  if (caps.usd !== null && spent.usd + running.usd + d.usd > caps.usd) return `--cap-usd ${caps.usd}`;
+  if (caps.tokens !== null && spent.tokens + running.tokens + d.tokens > caps.tokens) return `--cap-tokens ${caps.tokens}`;
   return null;
 }
 

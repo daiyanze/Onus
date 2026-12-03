@@ -179,6 +179,15 @@ plus the dearest trial seen of that arm, at the peak price, could pass
 with no price yet. At a cap the run prints what ran, what it cost and
 how many trials were left.
 
+`--parallel <n>` (default 1) runs up to `n` trials of each arm at once.
+Trials go in rounds of `n` trial numbers, and in each round every arm
+starts the same numbers, so a slow hour at the provider does not land on
+one arm. The caps count the trials still running as spent at the dearest
+trial seen of their arm. Each result stores `parallel` and `rateLimited`,
+the number of lines with an HTTP 429 in the runtime's output: a rate limit
+can slow one arm more than another, so compare it across arms before
+reading a timeout count.
+
 ## Tokens
 
 Each runtime reports its own numbers. Compare arms within one runtime and
