@@ -1,7 +1,7 @@
 // Run with `node --test` (needs the `yaml` package) or `bun test`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -303,4 +303,22 @@ test("as a program: an option it does not know is an error, not a pass", () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /usage/);
   assert.equal(run(script, ["--root", join(good, "missing")]).status, 2);
+});
+
+test("the method: a copy at version 2, without the `## Exhibit` rule, fails against the charter's template", () => {
+  const shipped = fileURLToPath(new URL("../docs/development.md", import.meta.url));
+  assert.equal(methodVersion(shipped), 3);
+  const text = readFileSync(shipped, "utf8");
+  assert.match(text, /`## Exhibit`/);
+  const root = mkdtempSync(join(tmpdir(), "method-v2-"));
+  const templateDir = join(root, ".claude", "skills", "charter", "templates", "docs");
+  mkdirSync(templateDir, { recursive: true });
+  mkdirSync(join(root, "docs"));
+  writeFileSync(join(templateDir, "development.md"), text);
+  const older = text.replace("onus-method-version: 3", "onus-method-version: 2").replace(/ A change a user can see adds `## Exhibit`,\n.*\n/, "\n");
+  assert.doesNotMatch(older, /## Exhibit/);
+  writeFileSync(join(root, "docs", "development.md"), older);
+  assert.match(methodProblems(root).join(), /has method version 2, the charter skill's is 3/);
+  writeFileSync(join(root, "docs", "development.md"), text);
+  assert.deepEqual(methodProblems(root), []);
 });

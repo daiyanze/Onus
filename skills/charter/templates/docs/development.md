@@ -1,5 +1,5 @@
 # How changes are made
-<!-- onus-method-version: 2 -->
+<!-- onus-method-version: 3 -->
 
 The method every coding agent (Claude Code, Pi, Codex, ...) and every human
 follows in this repository. `AGENTS.md` holds the rules; this file holds the
@@ -133,7 +133,8 @@ this section otherwise.>
    Kinds the owner decides (`AGENTS.md`, "Defaults the owner decides") come
    first, marked `reserved`. Setting a default the issue needs but does not
    fix is part of the work; changing one the issue does not need is not. Claims such as "behaviour unchanged"
-   come with the test that shows it.
+   come with the test that shows it. A change a user can see adds `## Exhibit`,
+   written and checked by the `exhibit` skill (step 6).
 6. **Review.** A separate agent with no context from the writing session
    reviews the PR with the `cross-examine` skill. Only blocking issues send
    a PR back; notes may be fixed or left. The writer fixes blocking issues

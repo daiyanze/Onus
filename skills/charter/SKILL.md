@@ -127,9 +127,9 @@ Look at what exists, then do the one that fits:
 - **Only `.agents/skills` exists.** The other way round:
   `mkdir -p .claude && ln -s ../.agents/skills .claude/skills`.
 - **Onus came as a plugin** (this file is not under the repository, and
-  the Onus skills are in neither folder). Copy the seven skill folders next to
+  the Onus skills are in neither folder). Copy the eight skill folders next to
   this one (`charter`, `take-case`, `docket`, `cross-examine`,
-  `evidence-kit`, `brief`, `petition`) into `.claude/skills/`, creating it if needed,
+  `evidence-kit`, `brief`, `petition`, `exhibit`) into `.claude/skills/`, creating it if needed,
   then apply the case above that now fits. The repository must hold the
   skills itself: Pi, Codex, CI's check and every other collaborator read
   them from there, not from your plugin. Tell the owner that Claude Code
