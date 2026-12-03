@@ -468,15 +468,17 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   writeFileSync(join(broken, "hidden/t0/grader.mjs"), 'export function grade() { throw new Error("suite crashed"); }\n');
   const res2 = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs2 = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const before = new Set(readdirSync(tmpdir()).filter((n) => n.startsWith("project-")));
-  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env });
+  // Its own temp folder: other test files run at the same time and make project-* folders in the shared one.
+  const ownTmp = mkdtempSync(join(tmpdir(), "bench-tmp-"));
+  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env: { ...env, TMPDIR: ownTmp } });
   assert.equal(crash.code, 1);
   assert.match(crash.stderr, /grader failed: suite crashed/);
   const kept = run("find", [logs2, "-type", "f"]).stdout.trim().split("\n").map((f) => f.split("/").pop()).sort();
   assert.deepEqual(kept, ["prompt.md", "stderr.txt", "stdout.jsonl"]);
   const crashed = JSON.parse(readFileSync(run("find", [res2, "-name", "*.json"]).stdout.trim(), "utf8"));
   assert.deepEqual([crashed.score.pass, crashed.score.graderError, crashed.usage.total > 0], [false, "suite crashed", true]);
-  assert.deepEqual(readdirSync(tmpdir()).filter((n) => n.startsWith("project-") && !before.has(n)), [], "workspace removed");
+  assert.deepEqual(readdirSync(ownTmp).filter((n) => n.startsWith("project-")), [], "workspace removed");
+  rmSync(ownTmp, { recursive: true, force: true });
   const out2 = join(res2, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
   assert.match(readFileSync(out2, "utf8"), /\| t0 \| 0\/1 \(0\.00-0\.79\) \| grader errors 1; timeouts 0\/1 \|.*\| no correct delivery \|.*\| 1 \| \[[^\]]+\]\([^)]+\) \|$/m);
