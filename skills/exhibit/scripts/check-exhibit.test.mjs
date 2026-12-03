@@ -120,7 +120,11 @@ test("length: 20 Needs you items still pass", () => {
 
 test("length: an exhibit citing every M1 criterion of the plan passes", () => {
   const plan = readFileSync(planFile, "utf8");
-  const m1 = plan.split("\n  - id: ").slice(1).filter((block) => block.includes("milestone: M1 Seen"));
+  // M1's issues not yet built moved to the sprint S02 (docs/plans/sprints.md).
+  const m1 = plan
+    .split("\n  - id: ")
+    .slice(1)
+    .filter((block) => /milestone: (M1 Seen|S02 Exhibit)\n/.test(block));
   const lines = [];
   m1.forEach((block, i) => {
     const criteria = block.split("    acceptance:\n")[1].split("\n").filter((l) => l.startsWith("      - "));

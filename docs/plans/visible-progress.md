@@ -422,6 +422,11 @@ posted and each `Needs you` item with the channel it was answered through
 is added. M3 is decided the same way after M2, with the track record's
 first-review rate added.
 
+**Since S02 (`sprints.md`, 2026-12-03):** sprints replace this go-or-stop.
+The run asks the owner nothing; the two counts are one optional item in
+the `Owner: after <milestone>` issue (`sprint-close`, #149), and `docket`
+step 6 only lists the exhibits and the `Needs you` channels (#71).
+
 ## Corrections in revision 4
 
 | # | Defect in revision 3 | Correction |
