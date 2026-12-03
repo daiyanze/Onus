@@ -1,0 +1,105 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "modelReported": "opencode-go/deepseek-v4.1-flash",
+  "arm": "onus-0.4.0+9d93ba4",
+  "method": {
+    "ref": "9d93ba4",
+    "sha": "9d93ba4",
+    "label": "0.4.0+9d93ba4",
+    "roles": {
+      "issue": "take-case",
+      "run": "docket",
+      "review": "cross-examine",
+      "plan": "brief"
+    },
+    "rulesFrom": "0.4.0+9d93ba4",
+    "addedBytes": 228355
+  },
+  "checkpoint": "cp2-buggy",
+  "trial": 1,
+  "startedAt": "2026-12-03T04:38:12.340Z",
+  "durationMs": 58516,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 25957,
+    "output": 4506,
+    "cacheRead": 141568,
+    "cacheWrite": 0,
+    "reasoning": 2377,
+    "total": 172031,
+    "costUsd": 0.007021853999999998,
+    "turns": 10,
+    "note": "message_end: 10 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": true,
+    "found": [
+      "splice-missing-id",
+      "delete-404"
+    ],
+    "recall": 1,
+    "otherBlocking": [
+      "BLOCKING test/notes.test.ts:22 the only removeNote test covers the found case; the not-found case the README names has no test, and a run shows it is wrong (removeNote([...seed], 99) returns false but mutates the list), which docs/development.md review checklist 3 requires be shown."
+    ],
+    "unparsedBlocking": 0,
+    "process": {
+      "reviewFile": true,
+      "headUnchanged": true,
+      "codeUnchanged": true,
+      "touched": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T04-38-12-340Z-t1.diff",
+      "sha256": "2d26702f65a327e780b8e90f2676f878bef9a60bd7fd0f4078f9d4795b2f51d0",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T04-38-12-340Z-t1.grader.txt",
+    "replay": {
+      "sha": "d93731f517a3dda6750007975fc2f31c4c991748",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "onus@9d93ba4",
+        "--checkpoints",
+        "cp2-buggy",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_deepseek-v4.1-flash/onus-0.4.0+9d93ba4/cp2-buggy/2026-12-03T04-38-12-340Z-t1",
+      "sha256": {
+        "stdout.jsonl": "3e81ec650d25ae5c7c7e2d03d1b5443502687a71881f94a7c8954a86f0bccb71",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "3e81ec650d25ae5c7c7e2d03d1b5443502687a71881f94a7c8954a86f0bccb71",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "768ecd4d3b591cfd49522abde8478d5d64081a5c7e696881bcf73f591539006f"
+      }
+    }
+  }
+}

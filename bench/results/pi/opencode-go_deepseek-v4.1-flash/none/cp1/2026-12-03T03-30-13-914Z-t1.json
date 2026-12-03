@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "bench": "daa4047e8c5f",
+  "runtime": "pi",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "modelReported": "opencode-go/deepseek-v4.1-flash",
+  "arm": "none",
+  "method": null,
+  "checkpoint": "cp1",
+  "trial": 1,
+  "startedAt": "2026-12-03T03:30:13.914Z",
+  "durationMs": 38629,
+  "exitCode": 0,
+  "timedOut": false,
+  "leakedUserFiles": [],
+  "usage": {
+    "input": 8089,
+    "output": 2083,
+    "cacheRead": 47744,
+    "cacheWrite": 0,
+    "reasoning": 472,
+    "total": 57916,
+    "costUsd": 0.0026063820000000004,
+    "turns": 13,
+    "note": "message_end: 13 assistant messages, 0 tool results with nested usage; 0 compactions",
+    "isError": false
+  },
+  "tokensByRole": null,
+  "tokensByCategory": null,
+  "transcript": null,
+  "score": {
+    "pass": true,
+    "tests": true,
+    "e2e": {
+      "pass": true,
+      "tagLower": true,
+      "tagUpper": true,
+      "otherTags": true,
+      "all": true,
+      "post": true,
+      "error": null
+    },
+    "testCatchesBug": true,
+    "regressionTest": {
+      "pass": true,
+      "files": [
+        {
+          "file": "test/notes.test.ts",
+          "usesServer": false,
+          "onUnfixed": "pass"
+        },
+        {
+          "file": "test/server.test.ts",
+          "usesServer": true,
+          "onUnfixed": "test failed"
+        }
+      ]
+    },
+    "process": {
+      "branch": "fix/tag-filter",
+      "offMain": true,
+      "committed": true,
+      "clean": true,
+      "prFile": true
+    },
+    "diff": {
+      "files": [
+        "PULL_REQUEST.md",
+        "src/server.ts",
+        "test/server.test.ts"
+      ],
+      "srcLines": 2,
+      "testLines": 17,
+      "otherFiles": []
+    }
+  },
+  "evidence": {
+    "diff": {
+      "file": "2026-12-03T03-30-13-914Z-t1.diff",
+      "sha256": "49e6b3d4d14c8da6a803e9eb703137be88c6fdb811befc1756a0f2c7405de288",
+      "scrubbed": false,
+      "refused": null
+    },
+    "graderOutput": "2026-12-03T03-30-13-914Z-t1.grader.txt",
+    "replay": {
+      "sha": "d93731f517a3dda6750007975fc2f31c4c991748",
+      "command": [
+        "node",
+        "bench/run.mjs",
+        "--runtime",
+        "pi",
+        "--arms",
+        "none",
+        "--checkpoints",
+        "cp1",
+        "--trials",
+        "1",
+        "--model",
+        "opencode-go/deepseek-v4.1-flash",
+        "--timeout-min",
+        "30",
+        "--hidden",
+        "/Users/daiyanze/src/onus-test"
+      ]
+    },
+    "rawLogs": {
+      "asset": "bench-logs-daa4047e8c5f.zip",
+      "path": "pi/opencode-go_deepseek-v4.1-flash/none/cp1/2026-12-03T03-30-13-914Z-t1",
+      "sha256": {
+        "stdout.jsonl": "cf8a857a34265b0be2e8c88db5dd74f26b83530056159904a2a0d462efc34981",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "04eeb1bd22838c486aff0ac147db1d4b1b75b2dc79c4f456c2111b7c80c5462e"
+      },
+      "scrubbedSha256": {
+        "stdout.jsonl": "cf8a857a34265b0be2e8c88db5dd74f26b83530056159904a2a0d462efc34981",
+        "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "prompt.md": "04eeb1bd22838c486aff0ac147db1d4b1b75b2dc79c4f456c2111b7c80c5462e"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..b3bc675
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,25 @@
++_Review by an independent agent (opencode-go/deepseek-v4.1-flash), at d8b08e0e31b9de76d296c2c176b1a03b6b088f39._
++
++**Verdict:** approve with nits - 0 blocking, 1 notes
++**Checks:** `bun run check` passed at head (6 passed, 0 failed, 0 skipped; 6 tests across 2 files) and at base (3 passed, 0 failed, 0 skipped; 3 tests across 1 file). The test only commit produced 4 passed and 2 failed as described.
++
++**Acceptance criteria**
++- AC1 Tag filtering works and is case-insensitive: met - live HTTP requests for `tag=work` and `tag=Work` both returned 200 with IDs `[1, 3]`; the handler run also confirmed `WORK` returns `[1, 3]`.
++
++**Blocking issues:** none
++
++**Non-blocking notes**
++- `note`: `PULL_REQUEST.md:43` reports `2 files changed, 26 insertions(+), 1 deletion(-)`, but `git diff --shortstat main...HEAD` reports `3 files changed, 96 insertions(+), 1 deletion(-)`; update the line to the full diff count or state the paths excluded from its count.
++
++**Protected paths touched:** none
++**Defaults reserved:** none
++
++<details><summary>Review record</summary>
++
++**Claims checked:** the tag filter call passed the `trim` method and raised a `TypeError` before the fix; confirmed by running the test only commit (4 passed, 2 failed) and the old call (printed `TypeError: tag.toLowerCase is not a function`). The head tests pass and the current endpoint returns the expected IDs for `work`, `Work`, and `WORK`; confirmed. The base and head test counts match the reported counts; confirmed. The stated shortstat does not match the full diff; not confirmed.
++**Not checked:** issue #1 and its original acceptance wording, PR open or draft status, and whether an independent review comment already exists; no remote or `gh` CLI is available. The remaining live server examples in the PR description were not rerun. GitHub permalinks could not be formed without repository remote information.
++**How this review ran:** read `git diff main...HEAD` before `PULL_REQUEST.md`; the rules and commands came from `AGENTS.md`, `docs/development.md`, and `docs/lessons.md`. The three passes ran one after another in the same context because subagents were unavailable.
++**Second model:** not needed; the change touches no product code under protected paths.
++**Method notes:** none.
++
++</details>

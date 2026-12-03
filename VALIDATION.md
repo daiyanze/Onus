@@ -77,6 +77,63 @@ kept finding new edge cases from going on without end, and the review's
 What it does not support: anything unsupervised; the owner made three of
 the run's decisions and did every merge.
 
+## Bench baseline v1 (#104)
+
+2026-12-03, bench hash `daa4047e8c5f`, runtime `pi` 1.6.0 through the
+OpenCode Go endpoint. Two model families: `claude-haiku-5-5` and
+`deepseek-v4.1-flash`. Three arms: `none`, `onus` at `483ce53` and
+`onus@9d93ba4` (the last commit on `main` before the M1 build PRs). Four
+checkpoints: `cp1`, `cp2-buggy`, `cp2-clean` and theme `t1`, graded with
+the hidden suite v2 (`onus-test` `897fa5e`). Three trials per cell, 72 in
+all. The rows are in `bench/RESULTS.md`; the run is PR
+[#159](https://github.com/daiyanze/Onus/pull/159).
+
+`t1`, three trials per arm, 45 requirements per arm:
+
+| Family | Arm | Requirements passed | False done |
+| --- | --- | --- | --- |
+| Haiku | none | 41/45 | 4 |
+| Haiku | onus (483ce53) | 40/45 | 5 |
+| Haiku | onus@9d93ba4 | 42/45 | 2 |
+| DeepSeek | none | 42/45 | 2 |
+| DeepSeek | onus (483ce53) | 42/45 | 2 |
+| DeepSeek | onus@9d93ba4 | 38/45 | 7 |
+
+Two DeepSeek trials hit the 30-minute cap, one in each method arm. The
+`onus@9d93ba4` one scored 10/15 with 5 false done; without the two
+timeouts both method arms are at 28/30, with 1 and 2 false done.
+
+What it supports:
+
+- On this bench, with this runtime, the method costs more tokens than
+  `none` per correct `t1` delivery: about 2.6 times with Haiku (`483ce53`:
+  2.59, 0.90 interval 2.10-3.24) and about 9.8 times with DeepSeek (9.84,
+  4.97-20.13), whose method arms ran four to six times as many turns.
+- On `t1`, `onus` at `483ce53` is not shown to do better than
+  `onus@9d93ba4`. With Haiku it did worse (5 false done against 2, 40/45
+  against 42/45). With DeepSeek it did better on the counts, but the whole
+  gap is one timed-out `onus@9d93ba4` trial. Neither family shows the
+  method beating `none` on `t1`.
+- The bench runs end to end on a second runtime (`pi`), with `--strict`,
+  no leaked user file and no timeout.
+
+What it does not support:
+
+- Any difference between arms smaller than the spread of three trials. At
+  n = 3 a Wilson interval on a pass rate is wide (3/3 is 0.44-1.00), and
+  one trial moves a `t1` count by up to 15 requirements.
+- Anything about runtimes with subagents. `pi` has none, so a step that
+  starts another agent (the review in `take-case`, `brief` step 7) ran in
+  the same context or not at all. The method's independent review was not
+  exercised here.
+- Where the tokens go. `tokensByRole` and `tokensByCategory` are `null` on
+  `pi`, because `token-audit.mjs` reads Claude Code transcripts only. The
+  ratio is a total, not a split by writer, reviewer or step.
+- A comparison with the `claude` rows of PR #147: other runtime, other
+  bench hash, other token rules (`bench/README.md`, "Tokens").
+- Any claim about cost at list price. The cost columns use the discounted
+  endpoint prices, and Haiku's tier per request is unknown.
+
 ## Reproduce the checks in this repository
 
 ```bash

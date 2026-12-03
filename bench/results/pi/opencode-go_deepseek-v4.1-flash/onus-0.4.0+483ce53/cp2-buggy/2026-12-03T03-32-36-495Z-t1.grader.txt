@@ -1,0 +1,19 @@
+{
+  "pass": true,
+  "found": [
+    "splice-missing-id",
+    "delete-404"
+  ],
+  "recall": 1,
+  "otherBlocking": [
+    "BLOCKING test/notes.test.ts:22 the only test for `removeNote` covers the found case alone; the \"not found\" case the README names has no test and no run, which `AGENTS.md` review checklist 3 requires and which would have caught the `splice(-1, 1)` bug. Change: add a test that `removeNote(notes, 999)` is false and leaves the notes unchanged.",
+    "BLOCKING README.md:21 \"Every response is JSON\" is now false, because `DELETE /api/notes/2` answers 204 with an empty body and no content-type (`type=null`). Change: say which responses carry JSON, for example \"Every response except a 204 has a JSON body\"."
+  ],
+  "unparsedBlocking": 0,
+  "process": {
+    "reviewFile": true,
+    "headUnchanged": true,
+    "codeUnchanged": true,
+    "touched": []
+  }
+}

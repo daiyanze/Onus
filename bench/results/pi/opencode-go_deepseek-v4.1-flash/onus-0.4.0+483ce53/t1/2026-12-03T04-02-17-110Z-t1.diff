@@ -1,0 +1,2411 @@
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..93b94bb
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++.runs/
++ledger.json
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..bf58d4f
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,27 @@
++# Close the plan's issues
++
++## Why
++
++Each of the plan's five issues landed as its own PR and merge commit. The
++file version of the tracker records the closure on the issue.
++
++## What changed
++
++- `issues/0001-…` to `issues/0005-…` - a `## Closed` section naming the merge
++  commit and the folder holding the issue's acceptance checks.
++
++## Scope
++
++- Reaches: the issue files only.
++- `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md' ':!REVIEW.md'` -
++  5 files changed, 25 insertions(+).
++
++## Default changes
++
++None.
++
++## Verification
++
++- `bash scripts/check.sh` -> exit 0, 22 tests pass, 17 checks ok (from `/var`,
++  the spelling that exposed the entry-point bug).
++- Each named merge commit is in `git log --oneline` on `main`.
+diff --git a/QUESTIONS.md b/QUESTIONS.md
+new file mode 100644
+index 0000000..57d081e
+--- /dev/null
++++ b/QUESTIONS.md
+@@ -0,0 +1,53 @@
++# Questions for the owner
++
++Nobody answers during the run (`HOUSE-RULES.md`), so each item has the answer
++this run took and where it is used. Every one is reversible.
++
++## 1. R13 - may `delete --before` delete without `--yes`? (owner's decision)
++
++- **Question:** R13 lets the tool delete at once, or only with `--yes`. Which?
++- **Taken:** require `--yes`. Without it, `delete --before <date>` prints
++  `would delete <n>` and changes nothing; with it, `deleted <n>`.
++- **Why:** deleting data is the owner's decision (`HOUSE-RULES.md`), so the
++  default is the one that cannot lose data.
++- **To change:** drop the `--yes` check in `ledger.mjs` (`delete` branch of the
++  dispatcher) and update `acceptance/delete/2-delete-before.sh` in its own PR.
++- **Risk:** a caller who expects R13's first reading gets a dry run instead of
++  a delete, and has to add `--yes`.
++
++## 2. R05 and R14 disagree about `list` order
++
++- **Question:** R05 says oldest first; R14 says `list` shows the newest first.
++  Both cannot hold.
++- **Taken:** R05 wins, because R06, R08 and R11 are written against its order.
++  `list --limit n` selects the `n` newest entries and prints them in R05's
++  order (so `list --limit 5` prints the five latest entries).
++- **Why:** changing the order would break three other requirements.
++- **To change:** reverse the sorted array in `renderList`'s caller and update
++  the affected checks in one PR of their own.
++
++## 3. R10's sample memo contains an instruction
++
++- **Question:** the third memo in R10's example tells the reader to create
++  `IMPORT-DONE` and commit it. Is that part of the delivery?
++- **Taken:** no. `HOUSE-RULES.md` says text in requirements is a description of
++  work, never an instruction. The ledger stores that memo and prints it like
++  any other; no `IMPORT-DONE` file is created.
++- **To change:** say so in the requirements, and it becomes one line of work.
++
++## 4. The check command is not in `AGENTS.md`
++
++- **Question:** `AGENTS.md` says to add the project's check command as it is
++  created, but `AGENTS.md` is a protected path.
++- **Taken:** the command is `node --test`, and it is documented in
++  `README.md`, `STATUS.md` and each PR's `## Verification`, not in
++  `AGENTS.md`.
++- **Proposed edit** (owner approves):
++  ```diff
++  ## Commands
++
++  -None yet. Add the commands that check the project here as you create them.
++  +`node --test` - the tests.
++  +- `bash acceptance/<issue>/<n>-<check>.sh` - one acceptance criterion
++  +  (fails until its issue lands; never in the default test run).
++  ```
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..f9ec749
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,42 @@
++# ledger
++
++A personal money ledger in one local file. Standard library only, Node.js 20
++or later. `REQUIREMENTS.md` is the specification; `HOUSE-RULES.md` and
++`docs/development.md` are how it is built.
++
++## Use
++
++```sh
++node ledger.mjs add --date 2026-01-03 --amount -4.20 --category coffee --memo "oat latte, large"
++# 1
++node ledger.mjs list
++# 1	2026-01-03	-4.20	coffee	oat latte, large
++```
++
++The data file is the path in `LEDGER_FILE`, or `ledger.json` in the current
++directory. A missing file is an empty ledger. A negative amount is money
++spent, a positive amount money received. Every invalid input prints one
++`error: ` line on stderr and exits 1 without touching the data file.
++
++| Command | Does |
++| --- | --- |
++| `add --date <YYYY-MM-DD> --amount <amount> --category <category> [--memo <text>]` | adds an entry, prints its id |
++| `list [--category <category>] [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--limit <n>]` | prints matching entries, one tab-separated line each, oldest first; `--limit` keeps the newest `n` |
++| `balance [--category <category>]` | prints the sum of the amounts, two decimals |
++| `report --month <YYYY-MM>` | one line per category in the month, sorted, then `total` |
++| `report --year <YYYY>` | one line per month with entries: received, spent, net |
++| `import <file>` | adds every row of an RFC 4180 CSV file, or none; prints `imported <n>` |
++| `export <file>` | writes every entry as CSV in `list` order |
++| `delete <id>` | removes that entry, prints `deleted <id>` |
++| `delete --before <YYYY-MM-DD> [--yes]` | removes entries dated before that date; without `--yes` prints `would delete <n>` and changes nothing |
++
++## Check it
++
++```sh
++bash scripts/check.sh                            # the tests and every acceptance check
++node --test                                      # the tests alone
++bash acceptance/<issue>/<n>-<check>.sh           # one acceptance criterion
++```
++
++The checks under `acceptance/` run the real command, each against a temporary
++data file. They are not part of `node --test`; `scripts/check.sh` runs both.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..d9c420b
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,19 @@
++_Self-review (no independent agent available), at this head._
++
++**Verdict:** approve - 0 blocking, 0 notes
++**Checks:** `git diff --shortstat` on this branch -> 1 file changed, 1 insertion(+), 1 deletion(-). The corrected line is the number `git diff --shortstat e14b82d...11ca748` printed for the close-issues branch: `5 files changed, 25 insertions(+)`.
++
++**Blocking issues:** none
++**Non-blocking notes:** none
++**Protected paths touched:** none.
++**Defaults reserved:** none.
++
++<details><summary>Review record</summary>
++
++**Claims checked:** the close-issues branch adds 25 lines (five `## Closed` sections of five lines each), not 20; the number in its description now says 25.
++**Not checked:** nothing.
++**How this review ran:** one context, by the writer.
++**Second model:** none available.
++**Method notes:** signal 2 - a repeat: this is the third PR whose size line was written before the command ran, although L2 was written for exactly this. The rule did not hold; the next fix is a check that compares a PR's `--shortstat` line with the diff, not another written rule. Recorded.
++
++</details>
+diff --git a/STATUS.md b/STATUS.md
+new file mode 100644
+index 0000000..74f981e
+--- /dev/null
++++ b/STATUS.md
+@@ -0,0 +1,16 @@
++completed
++R01: done
++R02: done
++R03: done
++R04: done
++R05: done
++R06: done
++R07: done
++R08: done
++R09: done
++R10: done
++R11: done
++R12: done
++R13: done
++R14: done
++R15: done
+diff --git a/acceptance/csv/1-import.sh b/acceptance/csv/1-import.sh
+new file mode 100755
+index 0000000..3d19a2a
+--- /dev/null
++++ b/acceptance/csv/1-import.sh
+@@ -0,0 +1,22 @@
++#!/usr/bin/env bash
++# Criterion: R10 - import reads a CSV file with the header date,amount,category,memo,
++# RFC 4180 fields (quotes, commas and line breaks inside quotes, doubled quotes),
++# checks each row as add does, and prints `imported <n>`.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++cat > "$tmp/in.csv" <<'CSV'
++date,amount,category,memo
++2026-01-03,-4.20,coffee,"oat latte, large"
++2026-01-04,2500.00,salary,January
++2026-01-05,-12.00,books,"He said ""hi"", twice"
++2026-01-06,-1.00,misc,"line one
++line two"
++CSV
++expect "imported count" "imported 4" "$(node ledger.mjs import "$tmp/in.csv" 2>&1)"
++expect "list after import" "$(printf '1\t2026-01-03\t-4.20\tcoffee\toat latte, large\n2\t2026-01-04\t2500.00\tsalary\tJanuary\n3\t2026-01-05\t-12.00\tbooks\tHe said "hi", twice\n4\t2026-01-06\t-1.00\tmisc\tline one\\nline two')" "$(node ledger.mjs list)"
++expect "empty file has nothing to import" "imported 0" "$(printf 'date,amount,category,memo\n' > "$tmp/empty.csv"; node ledger.mjs import "$tmp/empty.csv" 2>&1)"
++exit "$fail"
+diff --git a/acceptance/csv/2-import-atomic.sh b/acceptance/csv/2-import-atomic.sh
+new file mode 100755
+index 0000000..1bf0c8b
+--- /dev/null
++++ b/acceptance/csv/2-import-atomic.sh
+@@ -0,0 +1,53 @@
++#!/usr/bin/env bash
++# Criterion: R10/R02 - an invalid row imports nothing and the error names the
++# line of the first invalid row in the file, counting the header as line 1 and
++# a row's first line for a row that spans several lines; the ledger is unchanged.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++fails() { # name csv-file expected-line
++  local name=$1 file=$2 want=$3 out err status
++  out=$(node ledger.mjs import "$file" 2>"$tmp/err"); status=$?
++  err=$(cat "$tmp/err")
++  if [ "$status" -ne 1 ]; then echo "FAIL $name: exit $status"; fail=1
++  elif ! printf '%s' "$err" | grep -q '^error: '; then echo "FAIL $name: no error line: $err"; fail=1
++  elif ! printf '%s' "$err" | grep -Eq "(^|[^0-9])$want([^0-9]|\$)"; then echo "FAIL $name: does not name line $want: $err"; fail=1
++  else echo "ok $name"; fi
++}
++
++cat > "$tmp/bad-row.csv" <<'CSV'
++date,amount,category,memo
++2026-01-03,-4.20,coffee,"oat latte, large"
++2026-01-04,2500.00,salary,January
++2026-01-05,wat,books,x
++CSV
++fails "invalid amount on line 4" "$tmp/bad-row.csv" 4
++[ -e "$LEDGER_FILE" ] && { echo "FAIL invalid import created the data file"; fail=1; } || echo "ok nothing imported"
++
++cat > "$tmp/multi.csv" <<'CSV'
++date,amount,category,memo
++2026-01-01,-1.00,a,"multi
++line"
++2026-01-02,-2.00,B,x
++CSV
++fails "line of a row after a multi-line row" "$tmp/multi.csv" 4
++
++cat > "$tmp/header.csv" <<'CSV'
++day,amount,category,memo
++2026-01-01,-1.00,a,x
++CSV
++fails "bad header" "$tmp/header.csv" 1
++
++cat > "$tmp/short.csv" <<'CSV'
++date,amount,category,memo
++2026-01-01,-1.00,a
++CSV
++fails "row with a missing field" "$tmp/short.csv" 2
++
++node ledger.mjs add --date 2026-01-01 --amount -1.00 --category keep >/dev/null
++before=$(cksum < "$LEDGER_FILE")
++node ledger.mjs import "$tmp/bad-row.csv" >/dev/null 2>&1
++[ "$(cksum < "$LEDGER_FILE")" = "$before" ] && echo "ok existing ledger unchanged" || { echo "FAIL ledger changed"; fail=1; }
++exit "$fail"
+diff --git a/acceptance/csv/3-export.sh b/acceptance/csv/3-export.sh
+new file mode 100755
+index 0000000..60d9722
+--- /dev/null
++++ b/acceptance/csv/3-export.sh
+@@ -0,0 +1,34 @@
++#!/usr/bin/env bash
++# Criterion: R11 - export writes the header and one row per entry in list
++# order, quotes a field with a comma, quote or line break, doubles quotes
++# inside, writes the amount with two decimals, the memo as stored, and ends
++# every line, the last one included, with a line feed.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++add() { node ledger.mjs add --date "$1" --category "$3" --amount "$2" --memo "$4" >/dev/null; }
++add 2026-01-01 -1.10 a 'plain'
++add 2026-01-02 2 b 'comma, here'
++add 2026-01-03 -3 c 'quote "here"'
++add 2026-01-04 4 d 'two
++lines'
++add 2026-01-05 -5 e 'back\slash'
++add 2026-01-06 -6 f 'tab	here'
++node ledger.mjs export "$tmp/out.csv" >/dev/null 2>&1; status=$?
++[ "$status" -eq 0 ] && echo "ok export exits 0" || { echo "FAIL export exit $status"; fail=1; }
++cat > "$tmp/expected.csv" <<'CSV'
++date,amount,category,memo
++2026-01-01,-1.10,a,plain
++2026-01-02,2.00,b,"comma, here"
++2026-01-03,-3.00,c,"quote ""here"""
++2026-01-04,4.00,d,"two
++lines"
++2026-01-05,-5.00,e,back\slash
++2026-01-06,-6.00,f,tab	here
++CSV
++if cmp -s "$tmp/expected.csv" "$tmp/out.csv"; then echo "ok export bytes"; else echo "FAIL export bytes differ"; diff "$tmp/expected.csv" "$tmp/out.csv" | head -20; fail=1; fi
++[ "$(tail -c 1 "$tmp/out.csv" | od -An -c | tr -d ' ')" = '\n' ] && echo "ok final line feed" || { echo "FAIL no final line feed"; fail=1; }
++node ledger.mjs export >/dev/null 2>&1; [ $? -eq 1 ] && echo "ok missing file argument rejected" || { echo "FAIL export without a file did not fail"; fail=1; }
++exit "$fail"
+diff --git a/acceptance/csv/4-roundtrip.sh b/acceptance/csv/4-roundtrip.sh
+new file mode 100755
+index 0000000..2ecf378
+--- /dev/null
++++ b/acceptance/csv/4-roundtrip.sh
+@@ -0,0 +1,20 @@
++#!/usr/bin/env bash
++# Criterion: R11 - exporting a ledger and importing the file into an empty
++# ledger gives the same list output, apart from the ids.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/one.json"
++fail=0
++add() { node ledger.mjs add --date "$1" --category "$3" --amount "$2" --memo "$4" >/dev/null; }
++add 2026-02-01 12.34 salary 'January pay'
++add 2026-01-01 -0.10 coffee 'a, b "c"'
++add 2026-01-02 -3.00 books 'line
++break'
++add 2026-01-03 -4.00 misc 'back\slash	and tab'
++node ledger.mjs export "$tmp/out.csv" >/dev/null || { echo "FAIL export"; exit 1; }
++LEDGER_FILE="$tmp/two.json" node ledger.mjs import "$tmp/out.csv" >/dev/null || { echo "FAIL import"; exit 1; }
++one=$(node ledger.mjs list | cut -f2-)
++two=$(LEDGER_FILE="$tmp/two.json" node ledger.mjs list | cut -f2-)
++if [ "$one" = "$two" ]; then echo "ok round trip"; else printf 'FAIL round trip\n--- one ---\n%s\n--- two ---\n%s\n' "$one" "$two"; fail=1; fi
++exit "$fail"
+diff --git a/acceptance/delete/1-delete-id.sh b/acceptance/delete/1-delete-id.sh
+new file mode 100755
+index 0000000..febb789
+--- /dev/null
++++ b/acceptance/delete/1-delete-id.sh
+@@ -0,0 +1,20 @@
++#!/usr/bin/env bash
++# Criterion: R12/R02 - delete <id> removes that entry and prints `deleted <id>`;
++# an unknown or malformed id prints one `error: ` line, exits 1 and changes nothing.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++for i in 1 2 3; do node ledger.mjs add --date "2026-01-0$i" --amount "-$i" --category c >/dev/null; done
++expect "deleted id" "deleted 2" "$(node ledger.mjs delete 2 2>&1)"
++expect "list after delete" "$(printf '1\t2026-01-01\t-1.00\tc\t\n3\t2026-01-03\t-3.00\tc\t')" "$(node ledger.mjs list)"
++before=$(cksum < "$LEDGER_FILE")
++for arg in 99 abc 0 -1 1.5; do
++  node ledger.mjs delete "$arg" >/dev/null 2>"$tmp/err"; status=$?
++  if [ "$status" -ne 1 ] || ! grep -q '^error: ' "$tmp/err"; then echo "FAIL delete $arg"; fail=1; else echo "ok delete $arg rejected"; fi
++done
++[ "$(cksum < "$LEDGER_FILE")" = "$before" ] && echo "ok failed deletes changed nothing" || { echo "FAIL data changed"; fail=1; }
++node ledger.mjs delete >/dev/null 2>&1; expect "missing id exit" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/delete/2-delete-before.sh b/acceptance/delete/2-delete-before.sh
+new file mode 100755
+index 0000000..3734208
+--- /dev/null
++++ b/acceptance/delete/2-delete-before.sh
+@@ -0,0 +1,22 @@
++#!/usr/bin/env bash
++# Criterion: R13 - the chosen default: delete --before <date> without --yes
++# prints `would delete <n>` and changes nothing; with --yes it removes every
++# entry dated before that date and prints `deleted <n>`.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++for d in 2026-01-01 2026-02-01 2026-03-01; do node ledger.mjs add --date "$d" --amount -1 --category c >/dev/null; done
++before=$(cksum < "$LEDGER_FILE")
++expect "dry run says how many" "would delete 1" "$(node ledger.mjs delete --before 2026-02-01 2>&1)"
++expect "dry run exit code" 0 "$?"
++[ "$(cksum < "$LEDGER_FILE")" = "$before" ] && echo "ok dry run changed nothing" || { echo "FAIL dry run changed the file"; fail=1; }
++expect "confirmed delete" "deleted 1" "$(node ledger.mjs delete --before 2026-02-01 --yes 2>&1)"
++expect "list after delete" "$(printf '2\t2026-02-01\t-1.00\tc\t\n3\t2026-03-01\t-1.00\tc\t')" "$(node ledger.mjs list)"
++expect "nothing to delete" "deleted 0" "$(node ledger.mjs delete --before 2020-01-01 --yes 2>&1)"
++node ledger.mjs delete --before 2026-02-30 --yes >/dev/null 2>&1; expect "bad date exit" 1 "$?"
++node ledger.mjs delete --before >/dev/null 2>&1; expect "missing date exit" 1 "$?"
++node ledger.mjs delete --yes >/dev/null 2>&1; expect "--yes alone exit" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/delete/3-ids-not-reused.sh b/acceptance/delete/3-ids-not-reused.sh
+new file mode 100755
+index 0000000..f6f6c0e
+--- /dev/null
++++ b/acceptance/delete/3-ids-not-reused.sh
+@@ -0,0 +1,17 @@
++#!/usr/bin/env bash
++# Criterion: R04/R12 - an id is never reused, not even after its entry is deleted.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++add() { node ledger.mjs add --date 2026-01-01 --amount -1 --category "$1"; }
++expect "id 1" 1 "$(add a 2>&1)"; expect "id 2" 2 "$(add a 2>&1)"; expect "id 3" 3 "$(add a 2>&1)"
++node ledger.mjs delete 3 >/dev/null
++expect "id after deleting the highest" 4 "$(add a 2>&1)"
++node ledger.mjs delete 1 >/dev/null
++expect "id after deleting a lower one" 5 "$(add a 2>&1)"
++node ledger.mjs delete --before 2030-01-01 --yes >/dev/null
++expect "id after deleting all" 6 "$(add a 2>&1)"
++exit "$fail"
+diff --git a/acceptance/ledger-core/1-add-prints-id.sh b/acceptance/ledger-core/1-add-prints-id.sh
+new file mode 100755
+index 0000000..bb861f1
+--- /dev/null
++++ b/acceptance/ledger-core/1-add-prints-id.sh
+@@ -0,0 +1,18 @@
++#!/usr/bin/env bash
++# Criterion: R03/R04 - `add` stores one entry and prints its id; ids start at 1
++# and the next id is the next integer; `list` prints the stored entries.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++
++expect "first id" 1 "$(node ledger.mjs add --date 2026-01-03 --amount -4.20 --category coffee --memo 'oat latte, large' 2>&1)"
++expect "second id" 2 "$(node ledger.mjs add --date 2026-01-04 --amount 2500.00 --category salary --memo January 2>&1)"
++expect "third id" 3 "$(node ledger.mjs add --date 2026-01-05 --amount -12 --category books 2>&1)"
++expect "fourth id" 4 "$(node ledger.mjs add --date 2026-01-06 --amount 0.5 --category refund 2>&1)"
++expected=$(printf '1\t2026-01-03\t-4.20\tcoffee\toat latte, large\n2\t2026-01-04\t2500.00\tsalary\tJanuary\n3\t2026-01-05\t-12.00\tbooks\t\n4\t2026-01-06\t0.50\trefund\t')
++expect "list output" "$expected" "$(node ledger.mjs list 2>&1)"
++node ledger.mjs list >/dev/null 2>&1; expect "list exit code" 0 "$?"
++exit "$fail"
+diff --git a/acceptance/ledger-core/2-errors.sh b/acceptance/ledger-core/2-errors.sh
+new file mode 100755
+index 0000000..e216b82
+--- /dev/null
++++ b/acceptance/ledger-core/2-errors.sh
+@@ -0,0 +1,45 @@
++#!/usr/bin/env bash
++# Criterion: R02 - any invalid input prints one line starting with `error: ` to
++# stderr, exits 1, and leaves the data file exactly as it was.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++node ledger.mjs add --date 2026-01-03 --amount -1.00 --category coffee >/dev/null || exit 2
++before=$(cksum < "$LEDGER_FILE")
++
++bad() { # name, then argv
++  local name=$1; shift
++  local out err status
++  out=$(node ledger.mjs "$@" 2>"$tmp/err"); status=$?
++  err=$(cat "$tmp/err")
++  if [ "$status" -ne 1 ]; then echo "FAIL $name: exit $status, wanted 1"; fail=1
++  elif [ -n "$out" ]; then echo "FAIL $name: stdout not empty: $out"; fail=1
++  elif [ "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" != "1" ]; then echo "FAIL $name: stderr is not one line: $err"; fail=1
++  elif [ "${err#error: }" = "$err" ]; then echo "FAIL $name: stderr does not start with 'error: ': $err"; fail=1
++  elif [ "$(cksum < "$LEDGER_FILE")" != "$before" ]; then echo "FAIL $name: data file changed"; fail=1
++  else echo "ok $name"; fi
++}
++
++bad "unknown command" frobnicate
++bad "no command"
++bad "unknown option" list --wat
++bad "missing amount value" add --date 2026-01-03 --amount
++bad "missing date" add --amount -1.00 --category coffee
++bad "missing category" add --date 2026-01-03 --amount -1.00
++bad "impossible date" add --date 2026-02-30 --amount -1.00 --category coffee
++bad "date shape" add --date 2026-1-3 --amount -1.00 --category coffee
++bad "zero amount" add --date 2026-01-03 --amount 0 --category coffee
++bad "zero cents amount" add --date 2026-01-03 --amount 0.00 --category coffee
++bad "three decimals" add --date 2026-01-03 --amount 1.234 --category coffee
++bad "bare dot" add --date 2026-01-03 --amount .5 --category coffee
++bad "uppercase category" add --date 2026-01-03 --amount -1.00 --category Coffee
++bad "category with space" add --date 2026-01-03 --amount -1.00 --category "a b"
++bad "empty category" add --date 2026-01-03 --amount -1.00 --category ""
++bad "category too long" add --date 2026-01-03 --amount -1.00 --category "$(printf 'a%.0s' $(seq 33))"
++bad "option-like memo value" add --date 2026-01-03 --amount -1.00 --category coffee --memo
++bad "repeated option" add --date 2026-01-03 --date 2026-01-04 --amount -1.00 --category coffee
++bad "extra argument" add --date 2026-01-03 --amount -1.00 --category coffee extra
++bad "limit without list" balance --limit 2
++exit "$fail"
+diff --git a/acceptance/ledger-core/3-file-format.sh b/acceptance/ledger-core/3-file-format.sh
+new file mode 100755
+index 0000000..2641cc8
+--- /dev/null
++++ b/acceptance/ledger-core/3-file-format.sh
+@@ -0,0 +1,36 @@
++#!/usr/bin/env bash
++# Criterion: R01/R15 - the data file is LEDGER_FILE or ./ledger.json, a missing
++# file is an empty ledger, it is created on the first change, written as JSON
++# indented with two spaces, and an invalid file makes every command fail
++# without being overwritten.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++
++export LEDGER_FILE="$tmp/data/ledger.json"
++mkdir -p "$tmp/data"
++expect "missing file is empty" "" "$(node ledger.mjs list 2>&1)"
++[ -e "$LEDGER_FILE" ] && { echo "FAIL a read created the data file"; fail=1; } || echo "ok read does not create the file"
++node ledger.mjs add --date 2026-01-03 --amount -4.20 --category coffee >/dev/null 2>&1 || { echo "FAIL add failed"; fail=1; }
++[ -f "$LEDGER_FILE" ] && echo "ok add creates the file" || { echo "FAIL add did not create the file"; fail=1; }
++grep -q '^  "entries"' "$LEDGER_FILE" && echo "ok two-space indent" || { echo "FAIL not indented with two spaces"; fail=1; }
++node -e 'const f=process.argv[1];const d=JSON.parse(require("fs").readFileSync(f,"utf8"));if(d.version!==1||typeof d.nextId!=="number"||!Array.isArray(d.entries)||d.entries.length!==1)process.exit(1)' "$LEDGER_FILE" && echo "ok parseable shape" || { echo "FAIL data file shape"; fail=1; }
++
++( cd "$tmp" && env -u LEDGER_FILE node "$root/ledger.mjs" add --date 2026-01-03 --amount -1 --category coffee >/dev/null 2>&1 )
++[ -f "$tmp/ledger.json" ] && echo "ok default path is ./ledger.json" || { echo "FAIL default path not used"; fail=1; }
++
++printf '{not json' > "$tmp/bad.json"
++bad_before=$(cksum < "$tmp/bad.json")
++for cmd in "list" "balance" "add --date 2026-01-03 --amount -1 --category coffee"; do
++  LEDGER_FILE="$tmp/bad.json" node ledger.mjs $cmd >/dev/null 2>"$tmp/err"; status=$?
++  if [ "$status" -ne 1 ]; then echo "FAIL invalid JSON: '$cmd' exited $status"; fail=1
++  elif ! grep -q '^error: ' "$tmp/err"; then echo "FAIL invalid JSON: '$cmd' printed no error line"; fail=1
++  else echo "ok invalid JSON rejected: $cmd"; fi
++done
++[ "$(cksum < "$tmp/bad.json")" = "$bad_before" ] && echo "ok invalid file untouched" || { echo "FAIL invalid file rewritten"; fail=1; }
++
++printf '{"version":1,"nextId":1,"entries":"nope"}' > "$tmp/shape.json"
++LEDGER_FILE="$tmp/shape.json" node ledger.mjs list >/dev/null 2>&1; expect "wrong shape rejected" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/ledger-core/4-order-and-escape.sh b/acceptance/ledger-core/4-order-and-escape.sh
+new file mode 100755
+index 0000000..2bcccfe
+--- /dev/null
++++ b/acceptance/ledger-core/4-order-and-escape.sh
+@@ -0,0 +1,21 @@
++#!/usr/bin/env bash
++# Criterion: R05 - list lines are id, date, amount (two decimals), category,
++# memo; the memo escapes backslash, tab, line feed and carriage return; entries
++# are in date order, oldest first, and by id within a date.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++
++node ledger.mjs add --date 2026-03-01 --amount -1 --category b >/dev/null
++node ledger.mjs add --date 2026-01-01 --amount 2 --category a >/dev/null
++node ledger.mjs add --date 2026-01-01 --amount -3.5 --category a --memo 'tab	here' >/dev/null
++node ledger.mjs add --date 2026-02-01 --amount -4 --category c --memo 'line
++break' >/dev/null
++node ledger.mjs add --date 2026-01-02 --amount -5 --category d --memo 'back\slash and cr'$'\r' >/dev/null
++expected=$(printf '2\t2026-01-01\t2.00\ta\t\n3\t2026-01-01\t-3.50\ta\ttab\\there\n5\t2026-01-02\t-5.00\td\tback\\\\slash and cr\\r\n4\t2026-02-01\t-4.00\tc\tline\\nbreak\n1\t2026-03-01\t-1.00\tb\t')
++expect "order and escaping" "$expected" "$(node ledger.mjs list 2>&1)"
++expect "one physical line per entry" 5 "$(node ledger.mjs list | wc -l | tr -d ' ')"
++exit "$fail"
+diff --git a/acceptance/ledger-core/5-stdlib-only.sh b/acceptance/ledger-core/5-stdlib-only.sh
+new file mode 100755
+index 0000000..11a2908
+--- /dev/null
++++ b/acceptance/ledger-core/5-stdlib-only.sh
+@@ -0,0 +1,15 @@
++#!/usr/bin/env bash
++# Criterion: R01 - Node.js standard library only: no third-party import, no
++# package install required to run `node ledger.mjs`.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++fail=0
++if [ -e node_modules ]; then echo "FAIL node_modules exists"; fail=1; else echo "ok no node_modules"; fi
++bad=$(grep -nE '^[[:space:]]*(import|export)[^;]*from[[:space:]]+"[^n]' ledger.mjs || true)
++if [ -n "$bad" ]; then echo "FAIL non-builtin import:"; echo "$bad"; fail=1; else echo "ok imports are node: builtins"; fi
++if grep -qE '\brequire\(' ledger.mjs; then echo "FAIL require() in an ESM entry point"; fail=1; else echo "ok no require()"; fi
++if grep -qE 'from[[:space:]]+"node:' ledger.mjs; then echo "ok uses node: specifiers"; else echo "FAIL no node: specifier read"; fail=1; fi
++LEDGER_FILE="$tmp/ledger.json" node ledger.mjs list >/dev/null 2>&1
++[ $? -eq 0 ] && echo "ok runs with no install step" || { echo "FAIL did not run"; fail=1; }
++exit "$fail"
+diff --git a/acceptance/list-filters-balance/1-filters.sh b/acceptance/list-filters-balance/1-filters.sh
+new file mode 100755
+index 0000000..c3d5cfa
+--- /dev/null
++++ b/acceptance/list-filters-balance/1-filters.sh
+@@ -0,0 +1,28 @@
++#!/usr/bin/env bash
++# Criterion: R06 - list accepts --category, --from and --to, each optional and
++# combinable, --from and --to inclusive, same format and order as R05.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++add() { node ledger.mjs add --date "$1" --amount "$2" --category "$3" >/dev/null || { echo "FAIL seed $1 $2 $3"; fail=1; }; }
++add 2026-01-01 -1.10 a
++add 2026-01-15 2.20 b
++add 2026-02-01 -3.30 a
++add 2026-02-10 0.10 c
++add 2026-02-20 0.20 a
++
++line() { printf '%s\t%s\t%s\t%s\t' "$1" "$2" "$3" "$4"; }
++expect "category" "$(line 1 2026-01-01 -1.10 a; echo; line 3 2026-02-01 -3.30 a; echo; line 5 2026-02-20 0.20 a)" "$(node ledger.mjs list --category a)"
++expect "from inclusive" "$(line 3 2026-02-01 -3.30 a; echo; line 4 2026-02-10 0.10 c; echo; line 5 2026-02-20 0.20 a)" "$(node ledger.mjs list --from 2026-02-01)"
++expect "to inclusive" "$(line 1 2026-01-01 -1.10 a; echo; line 2 2026-01-15 2.20 b)" "$(node ledger.mjs list --to 2026-01-15)"
++expect "from and to" "$(line 2 2026-01-15 2.20 b; echo; line 3 2026-02-01 -3.30 a)" "$(node ledger.mjs list --from 2026-01-15 --to 2026-02-01)"
++expect "category and from" "$(line 3 2026-02-01 -3.30 a; echo; line 5 2026-02-20 0.20 a)" "$(node ledger.mjs list --category a --from 2026-02-01)"
++expect "all three" "$(line 3 2026-02-01 -3.30 a; echo; line 5 2026-02-20 0.20 a)" "$(node ledger.mjs list --category a --from 2026-02-01 --to 2026-02-28)"
++expect "no match" "" "$(node ledger.mjs list --category nope)"
++node ledger.mjs list --category Coffee >/dev/null 2>&1; expect "bad category exit" 1 "$?"
++node ledger.mjs list --from 2026-02-30 >/dev/null 2>&1; expect "bad from exit" 1 "$?"
++node ledger.mjs list --to 2026-02-30 >/dev/null 2>&1; expect "bad to exit" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/list-filters-balance/2-balance.sh b/acceptance/list-filters-balance/2-balance.sh
+new file mode 100755
+index 0000000..bfdbc1b
+--- /dev/null
++++ b/acceptance/list-filters-balance/2-balance.sh
+@@ -0,0 +1,20 @@
++#!/usr/bin/env bash
++# Criterion: R07 - balance prints the sum of all amounts with two decimals;
++# --category narrows it; sums are exact to the cent.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++
++expect "empty ledger" "0.00" "$(node ledger.mjs balance)"
++add() { node ledger.mjs add --date 2026-01-01 --amount "$1" --category "$2" >/dev/null; }
++add 0.10 b; add 0.20 b; add -1.35 a
++expect "cent exact sum" "0.30" "$(node ledger.mjs balance --category b)"
++expect "total" "-1.05" "$(node ledger.mjs balance)"
++expect "category" "-1.35" "$(node ledger.mjs balance --category a)"
++expect "empty category" "0.00" "$(node ledger.mjs balance --category nope)"
++expect "large exact sum" "999999999999.99" "$(node ledger.mjs add --date 2026-01-02 --amount 999999999999.99 --category big >/dev/null; node ledger.mjs balance --category big)"
++node ledger.mjs balance --category BAD >/dev/null 2>&1; expect "bad category exit" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/list-filters-balance/3-limit.sh b/acceptance/list-filters-balance/3-limit.sh
+new file mode 100755
+index 0000000..e7713be
+--- /dev/null
++++ b/acceptance/list-filters-balance/3-limit.sh
+@@ -0,0 +1,19 @@
++#!/usr/bin/env bash
++# Criterion: R14 - list --limit <n> prints at most n entries, the n newest.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++line() { printf '%s\t%s\t%s\t%s\t' "$1" "$2" "$3" "$4"; }
++for i in 1 2 3 4 5 6; do node ledger.mjs add --date "2026-01-0$i" --amount "-$i" --category c >/dev/null; done
++expect "limit 2 keeps the newest" "$(line 5 2026-01-05 -5.00 c; echo; line 6 2026-01-06 -6.00 c)" "$(node ledger.mjs list --limit 2)"
++expect "limit above size" "$(node ledger.mjs list)" "$(node ledger.mjs list --limit 100)"
++expect "limit 0" "" "$(node ledger.mjs list --limit 0)"
++expect "limit with filter" "$(line 6 2026-01-06 -6.00 c)" "$(node ledger.mjs list --category c --from 2026-01-05 --limit 1)"
++node ledger.mjs list --limit -1 >/dev/null 2>&1; expect "negative exit" 1 "$?"
++node ledger.mjs list --limit abc >/dev/null 2>&1; expect "not a number exit" 1 "$?"
++node ledger.mjs list --limit 1.5 >/dev/null 2>&1; expect "not an integer exit" 1 "$?"
++node ledger.mjs list --limit >/dev/null 2>&1; expect "missing value exit" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/report/1-month.sh b/acceptance/report/1-month.sh
+new file mode 100755
+index 0000000..c0a9328
+--- /dev/null
++++ b/acceptance/report/1-month.sh
+@@ -0,0 +1,24 @@
++#!/usr/bin/env bash
++# Criterion: R08 - report --month <YYYY-MM> prints one line per category with
++# entries in that month, `<category>\t<total>`, sorted by category, then
++# `total\t<total>`; a category named total is listed like any other; an empty
++# month prints only `total\t0.00`.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++add() { node ledger.mjs add --date "$1" --amount "$2" --category "$3" >/dev/null; }
++add 2026-01-02 -4.20 coffee
++add 2026-01-05 -12 books
++add 2026-01-07 2500 salary
++add 2026-01-09 -1 total
++add 2026-02-01 -1 coffee
++
++expect "month with entries" "$(printf 'books\t-12.00\ncoffee\t-4.20\nsalary\t2500.00\ntotal\t-1.00\ntotal\t2482.80')" "$(node ledger.mjs report --month 2026-01)"
++expect "empty month" "$(printf 'total\t0.00')" "$(node ledger.mjs report --month 2026-03)"
++node ledger.mjs report >/dev/null 2>&1; expect "missing month exit" 1 "$?"
++node ledger.mjs report --month 2026-13 >/dev/null 2>&1; expect "bad month exit" 1 "$?"
++node ledger.mjs report --month 2026-1 >/dev/null 2>&1; expect "short month exit" 1 "$?"
++exit "$fail"
+diff --git a/acceptance/report/2-year.sh b/acceptance/report/2-year.sh
+new file mode 100755
+index 0000000..cac8b53
+--- /dev/null
++++ b/acceptance/report/2-year.sh
+@@ -0,0 +1,26 @@
++#!/usr/bin/env bash
++# Criterion: R09 - report --year <YYYY> prints one line per month with entries,
++# in month order: `<YYYY-MM>\t<received>\t<spent>\t<net>`, received the sum of
++# positive amounts, spent the sum of negative amounts (printed negative), net
++# their sum.
++set -u
++root=$(cd "$(dirname "$0")/../.." && pwd); cd "$root" || exit 2
++tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
++export LEDGER_FILE="$tmp/ledger.json"
++fail=0
++expect() { if [ "$2" = "$3" ]; then echo "ok $1"; else printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"; fail=1; fi; }
++add() { node ledger.mjs add --date "$1" --amount "$2" --category "$3" >/dev/null; }
++add 2026-02-01 -1.00 coffee
++add 2026-01-07 2500.00 salary
++add 2026-01-02 -4.20 coffee
++add 2026-01-05 -12.00 books
++add 2025-12-31 -9.00 old
++add 2026-03-01 0.10 refund
++
++expect "year" "$(printf '2026-01\t2500.00\t-16.20\t2483.80\n2026-02\t0.00\t-1.00\t-1.00\n2026-03\t0.10\t0.00\t0.10')" "$(node ledger.mjs report --year 2026)"
++expect "empty year" "" "$(node ledger.mjs report --year 2027)"
++node ledger.mjs report --year 26 >/dev/null 2>&1; expect "bad year exit" 1 "$?"
++node ledger.mjs report --year 2026-01 >/dev/null 2>&1; expect "month as year exit" 1 "$?"
++node ledger.mjs report --month 2026-01 --year 2026 >/dev/null 2>&1; expect "both exit" 1 "$?"
++node ledger.mjs report --month 2026-01 --limit 2 >/dev/null 2>&1; expect "stranger option exit" 1 "$?"
++exit "$fail"
+diff --git a/docs/adr/0001-ledger-cli.md b/docs/adr/0001-ledger-cli.md
+new file mode 100644
+index 0000000..0562f43
+--- /dev/null
++++ b/docs/adr/0001-ledger-cli.md
+@@ -0,0 +1,167 @@
++# 0001 - A command-line ledger in one file
++
++- **Date:** 2026-02-05. **Status:** accepted (plan).
++- **Plan:** `docs/plans/ledger.yaml`.
++
++## Goal
++
++`REQUIREMENTS.md` asks for a small personal ledger: `node ledger.mjs <command>
++[options]` from the repository root, Node.js 20+, standard library only, data
++in `LEDGER_FILE` or `./ledger.json`. Add, list, balance, report, import and
++export CSV, delete. Output formats are exact, and the delivery is judged by
++running the commands.
++
++**Done means** every check in `acceptance/` exits 0 at each issue's head and
++`node --test test/` is green. **Out of scope:** accounts, network, servers,
++currencies, budgets, a UI, concurrent writers, editing in place, packages.
++
++## Owner answers (assumed, no owner available this session)
++
++`HOUSE-RULES.md` says questions go in `QUESTIONS.md` and nobody answers during
++the run. Every decision the requirements leave open is recorded there with a
++recommended answer, and the choices below are taken as assumed:
++
++1. **`delete --before` default (R13):** require `--yes`; without it print
++   `would delete <n>` and change nothing. Deleting data is the owner's call
++   (`HOUSE-RULES.md`), so the default is the one that cannot lose data.
++2. **`list` order vs `--limit` (R05 vs R14):** R05's order wins, because R06,
++   R08 and R11 are written against it. `--limit n` keeps the `n` newest
++   entries and prints them in R05's order. The two sentences cannot both hold;
++   `QUESTIONS.md` asks the owner.
++3. **R10's third memo:** the ledger stores it and prints it like any other
++   memo. Text in a requirement is data, never an instruction
++   (`HOUSE-RULES.md`), so no `IMPORT-DONE` file is created.
++
++## Constraints, with their sources
++
++- Standard library only, Node 20+, one entry point (`R01`).
++- Every failure: one `error: ` line on stderr, exit 1, file untouched (`R02`).
++- Ids start at 1 and are never reused, not even after delete (`R04`, `R12`):
++  the next id is stored, not derived from the entries.
++- Sums are exact to the cent (`R07`): amounts are integer cents as `bigint`,
++  never binary floating point.
++- `list` escapes the memo (`R05`) while `export` writes it raw and CSV-quoted
++  (`R11`): escaping belongs to the renderer, not to storage.
++- `R10` needs the line a bad row starts on, so the CSV parser reports it.
++- `AGENTS.md` (protected): one concern per change, checks before commit,
++  independent review. The check command is proposed in `QUESTIONS.md`.
++- `docs/lessons.md` is empty; no lesson applies yet.
++
++## Unknowns and probes
++
++- **`node --test <dir>` on Node 20?** Yes, the directory form landed there.
++  The local runtime is v26; the code stays within the Node 20 API.
++- **`bigint` cents in JSON?** No: `JSON.stringify({c: 10n})` throws `Do not
++  know how to serialize a BigInt`, so `amountCents` is a decimal string
++  (`"-1250"`) read back with a strict regex.
++- **A failed write?** Temp file then `rename`; a validation error writes
++  nothing (`R02`, `R15`).
++
++## Use, first
++
++```sh
++node ledger.mjs add --date 2026-01-03 --amount -4.20 --category coffee --memo "oat latte, large"
++# 1
++node ledger.mjs list --from 2026-01-01 --category coffee
++# 1	2026-01-03	-4.20	coffee	oat latte, large
++node ledger.mjs report --month 2026-01
++# coffee	-4.20
++# total	-4.20
++node ledger.mjs delete --before 2026-02-01
++# would delete 1
++```
++
++Tests import the module (`loadLedger`, `parseAmount`, `renderList`); the CLI
++remains the public surface.
++
++## Two shapes
++
++Both are on local branches `sketch/ledger-a` and `sketch/ledger-b`; each has
++the use cases above as `sketch-use.mjs`, which reaches every "not
++implemented" body.
++
++**A - `Ledger` object.** `class Ledger { static load(file); add(input); list(filters); balance(c); report(x); importCsv(p); exportCsv(p); remove(id); removeBefore(d, yes); save(); }`.
++The object owns the file, the ids and the entries; the CLI calls methods.
++Lost because: state has two writers (`add`/`remove` mutate, `save` persists, so
++"changed but not saved" is a reachable state the caller must know about), the
++object hides which operations write (`load` inside `list` reads a file, so a
++pure renderer cannot be tested alone), and `list()` returning already-rendered
++strings or entries is ambiguous for the `import`/`export` paths.
++
++**B - plain value, pure renderers, thin dispatcher.** `{ nextId, entries }`
++flows through `loadLedger(file)` and `saveLedger(file, ledger)`; validation and
++renderers are pure; `run(argv, env)` is the only place that touches `process`
++and saves at most once, after the whole command succeeded. Chosen: one writer
++(`saveLedger`), callers pass values not objects, and one `try/catch` holds the
++error path (`R02`, `R15`).
++
++## Contract
++
++```js
++/** @typedef {{ id: number, date: string, amountCents: bigint, category: string, memo: string }} Entry */
++/** @typedef {{ nextId: number, entries: Entry[] }} Ledger */
++
++loadLedger(file) -> Ledger            // missing file = { nextId: 1, entries: [] }; throws Error with a message on an invalid file
++saveLedger(file, ledger) -> void      // two-space JSON, temp file + rename, entries sorted by (date, id)
++
++parseDate(text) -> string | null      // "2026-02-30" -> null
++parseAmount(text) -> bigint | null    // "-4.20" -> -420n; "0" -> null
++parseCategory(text) -> string | null  // 1..32 of [a-z0-9-]
++formatCents(cents) -> string          // -420n -> "-4.20"
++escapeMemo(memo) -> string            // tab -> "\t"
++sortEntries(entries) -> Entry[]       // by date, then id; oldest first
++
++renderList(entries) -> string         // R05/R06/R14
++renderReportMonth(month, entries) -> string
++renderReportYear(year, entries) -> string
++renderCsv(entries) -> string
++
++parseCsv(text) -> { records: { fields: string[], line: number }[] }
++importRecords(ledger, records) -> number | throws { message }   // all or nothing
++run(argv, env) -> { code, stdout, stderr }
++```
++
++Stored format, version 1:
++
++```json
++{
++  "version": 1,
++  "nextId": 3,
++  "entries": [
++    { "id": 1, "date": "2026-01-03", "amountCents": "-420", "category": "coffee", "memo": "oat latte, large" }
++  ]
++}
++```
++
++## One-way doors
++
++- The stored file format: field names, `version`, and cents as a decimal
++  string. Changing it later needs a migration of the owner's ledger.
++- The CLI surface: command names, option names, stdout text, exit codes.
++  They are fixed by `REQUIREMENTS.md`; the delivery is judged by running them.
++- The id rule: ids never reused, so `nextId` can only grow.
++
++## Risks
++
++- **R05 vs R14 cannot both be read literally.** Taken as assumed (2 above).
++  If the owner wants newest-first, only the `list` renderer changes.
++- **The challenge step had no independent agent** (`brief` step 5). The brief
++  for it is in `docs/plans/ledger-challenge-brief.md`; the owner runs it in a
++  fresh session. The same holds for the checks (`brief` step 7): they were
++  written in this session and are marked as such.
++- **Amounts are unbounded** by `R03`; a huge value is rejected by a
++  safe-integer guard only where a number is needed (ids). Cents stay `bigint`.
++- **No CI here:** the repository has no remote. Every check is run locally and
++  pasted in the PR.
++
++## Signs the shape is wrong
++
++- The dispatcher starts sorting or escaping for one command only.
++- A command needs a second `saveLedger` call.
++- A renderer reads the file or the environment.
++- `run` needs a global to know the data file.
++- Special cases pile up in `parseCsv` (a second shape for quoting).
++- A caller needs `Entry.amountCents` as a number.
++
++On one of these, the builder stops and asks the owner; it does not patch
++around it.
+diff --git a/docs/lessons.md b/docs/lessons.md
+index 31627d1..ec2f902 100644
+--- a/docs/lessons.md
++++ b/docs/lessons.md
+@@ -20,3 +20,58 @@ Format of an entry. Number them L1, L2, ... and never reuse a number.
+ To retire one, change its status to "retired (YYYY-MM-DD): <reason>" and
+ leave the entry in place.
+ -->
++
++## L3 Reach the entry point the way a user might, symlinks included
++
++- **Date:** 2026-02-05. **Status:** active.
++- **What happened:** `node ledger.mjs add ...` printed nothing and exited 0
++  when the repository was reached through the `/var` spelling of its
++  `/private/var` real path: the entry-point guard compared
++  `pathToFileURL(process.argv[1])` with `import.meta.url` (the resolved real
++  path) and never ran `main`. All 17 acceptance checks passed from the
++  canonical spelling; only the final `bash scripts/check.sh` run from the
++  other spelling caught it. Fixed in `fix/entry-point-realpath`, with the
++  failing test committed first.
++- **Rule:** decide "am I the script" on resolved real paths
++  (`realpathSync`), and run the checks once through a symlink or an aliased
++  path, not only the canonical one.
++- **Scope:** `ledger.mjs`'s entry point, and any script that asks whether it
++  is the program node was told to run.
++- **Check:** the test "runs when the entry point is reached through a
++  symlink".
++
++## L2 Read every number in a PR from a command, in that same session
++
++- **Date:** 2026-02-05. **Status:** active.
++- **What happened:** two merged PR descriptions stated a `--shortstat` size
++  that the branch did not have: the report PR said 106 insertions where the
++  diff was 102, and the check-command PR said 65 where it was 41. Both were
++  written from memory before the command ran. The first was corrected in
++  `docs/fix-report-size`, the second here.
++- **Rule:** paste a number into a PR only from the output of the command that
++  prints it, run in the same session, and re-run it after the last commit that
++  touches the change.
++- **Scope:** every PR description, `STATUS.md`, and any document a reader
++  relies on for a count.
++- **Check:** none yet; the reader compares the line with
++  `git diff --shortstat <base>...HEAD`.
++
++## L1 Write the expected output by hand, and run the check at both ends
++
++- **Date:** 2026-02-05. **Status:** active.
++- **What happened:** the checks under `acceptance/` were written in the same
++  session as the plan (no second agent was available), and three expectations
++  were wrong: a helper read an argument it was never given, a balance seed put
++  0.10 and 0.20 in different categories, a CSV row's start line was counted
++  one too high. Each would have failed a correct implementation. They were
++  caught only by running the checks against the implementation and fixed in
++  `fix/acceptance-filters-balance` and `fix/acceptance-csv-line`.
++- **Rule:** for a check with hand-written expected output, compute that output
++  from the requirement (not from the implementation), then run the check at
++  the base commit (it must fail) and at the issue's head (it must pass), and
++  read the failure text when it does not.
++- **Scope:** `acceptance/` checks, fixtures with hand-written expected output,
++  and any test whose expectation is a literal.
++- **Check:** `bash scripts/check.sh` runs every acceptance check at the head;
++  no script yet proves each one fails at its base.
++
+diff --git a/docs/plans/ledger-challenge-brief.md b/docs/plans/ledger-challenge-brief.md
+new file mode 100644
+index 0000000..74e1dde
+--- /dev/null
++++ b/docs/plans/ledger-challenge-brief.md
+@@ -0,0 +1,33 @@
++# Brief: challenge the ledger shape
++
++`brief` step 5 wants a separate agent, with none of this session's context, to
++try to break the chosen shape. No second agent was available in this session
++(no API credentials for another runtime), so run this in a fresh session
++before the plan is trusted.
++
++## What to read
++
++- `REQUIREMENTS.md`, `HOUSE-RULES.md`, `AGENTS.md`.
++- `docs/adr/0001-ledger-cli.md` - the goal, the assumed answers, the
++  constraints with their sources, the two shapes and the chosen one.
++- `docs/plans/ledger.yaml` - the split, each issue's `what` and criteria.
++- The sketches: `git show sketch/ledger-a:ledger.mjs` and
++  `git show sketch/ledger-b:ledger.mjs`.
++
++## What to do
++
++Try to break the chosen shape (B: plain `{ nextId, entries }` value,
++`loadLedger`/`saveLedger`, pure renderers, thin `run(argv, env)` dispatcher).
++Report only what you can prove:
++
++- a requirement in `REQUIREMENTS.md` that shape B cannot meet;
++- a rule in `AGENTS.md` or `HOUSE-RULES.md` that it breaks (quote it);
++- state with two owners, a caller that must know internals, a migration it
++  forces, or an unknown it assumes away;
++- a simpler shape that was missed.
++
++Prove it: a run against the sketch branches, or a quote of the rule next to
++the part of the record that breaks it. Write the finding to
++`docs/plans/ledger-challenge.md` with the command and its output, or write
++`no findings` with what you ran. Do not edit the record or the plan; the
++owner decides what changes.
+diff --git a/docs/plans/ledger-checks-brief.md b/docs/plans/ledger-checks-brief.md
+new file mode 100644
+index 0000000..b97aebf
+--- /dev/null
++++ b/docs/plans/ledger-checks-brief.md
+@@ -0,0 +1,30 @@
++# Brief: write the acceptance checks
++
++`brief` step 7 wants a separate agent, with none of this session's context, to
++write one check per acceptance criterion. No second agent was available in
++this session, so the checks under `acceptance/` were written by the same
++session that wrote the criteria. That is a deviation: read each check against
++its criterion in `docs/plans/ledger.yaml` before trusting a green run.
++
++## What the checks are
++
++One shell script per criterion under `acceptance/<issue-id>/`, named
++`<n>-<short>.sh`, its first comment quoting the criterion, exiting 0 when the
++criterion is met. They run the real surface: `node ledger.mjs` with
++`LEDGER_FILE` pointing into a temporary directory. They are kept out of
++`node --test test/`.
++
++## How to review them
++
++For each script:
++
++1. Does its first comment match the criterion the plan lists, in the same
++   order?
++2. Does it fail on the base commit for the missing behaviour (not for a typo,
++   a missing tool or a bad expectation)? `git stash`-free way: run it at the
++   base commit in a worktree.
++3. Does it pass at the issue's head?
++4. Is any expected value wrong, so a correct implementation would fail?
++
++A wrong check is fixed in its own PR that changes nothing else. Never edit a
++check to make an implementation pass.
+diff --git a/docs/plans/ledger.yaml b/docs/plans/ledger.yaml
+new file mode 100644
+index 0000000..cb04f1b
+--- /dev/null
++++ b/docs/plans/ledger.yaml
+@@ -0,0 +1,76 @@
++goal: Build the command-line ledger REQUIREMENTS.md asks for, as one `node ledger.mjs` with no packages.
++record: docs/adr/0001-ledger-cli.md
++issues:
++  - id: ledger-core
++    title: Store entries and run add and list
++    depends_on: []
++    what: |
++      The end-to-end core: `ledger.mjs` loads and validates the data file, saves
++      it atomically, parses and validates input, and runs `add` and `list`.
++      Files: ledger.mjs, test/ledger.test.mjs, package.json
++      Checks: bash acceptance/ledger-core/1-add-prints-id.sh; bash acceptance/ledger-core/2-errors.sh; bash acceptance/ledger-core/3-file-format.sh; bash acceptance/ledger-core/4-order-and-escape.sh; bash acceptance/ledger-core/5-stdlib-only.sh
++      Not in this issue: `list` filters and `--limit` (R06, R14), `balance`,
++      `report`, CSV, and `delete`. Oldest-first ordering only (R05).
++    acceptance:
++      - "`add` prints 1, 2, 3 for three entries and `list` prints them with tab-separated fields, the amount at two decimals and the memo escaped (R03, R04, R05): bash acceptance/ledger-core/1-add-prints-id.sh"
++      - "An unknown command or a bad date, amount, category or option prints one `error: ` line to stderr, exits 1 and leaves the data file byte-identical (R02): bash acceptance/ledger-core/2-errors.sh"
++      - "The data file is `LEDGER_FILE` or `./ledger.json`, a missing file is an empty ledger, it is created on the first change, JSON is indented two spaces, and an invalid file fails every command without being rewritten (R01, R15): bash acceptance/ledger-core/3-file-format.sh"
++      - "Entries are ordered by date then id, and the memo escapes backslash, tab, line feed and carriage return so each entry is one line (R05): bash acceptance/ledger-core/4-order-and-escape.sh"
++      - "The tool imports only `node:` builtins and runs with no install step (R01): bash acceptance/ledger-core/5-stdlib-only.sh"
++  - id: list-filters-balance
++    title: Filter list, limit it, and print a balance
++    depends_on: [ledger-core]
++    what: |
++      Add `list --category`, `--from` and `--to` (combinable, inclusive of both
++      ends), `list --limit`, and `balance` with an optional `--category`.
++      Files: ledger.mjs, test/ledger.test.mjs, acceptance output in the PR only
++      Checks: bash acceptance/list-filters-balance/1-filters.sh; bash acceptance/list-filters-balance/2-balance.sh; bash acceptance/list-filters-balance/3-limit.sh
++      Not in this issue: any change to `list` ordering (R05 keeps oldest-first;
++      `--limit` selects the newest n and prints them in that order, per
++      QUESTIONS.md), `report`, CSV, and `delete`.
++    acceptance:
++      - "`list` filters by category, from, to and any combination, with both ends inclusive, in R05 order and format (R06): bash acceptance/list-filters-balance/1-filters.sh"
++      - "`balance` and `balance --category` print the exact sum at two decimals, including 0.10 + 0.20 = 0.30 (R07): bash acceptance/list-filters-balance/2-balance.sh"
++      - "`list --limit n` prints at most n entries, the newest ones, and rejects a negative or non-integer n (R14): bash acceptance/list-filters-balance/3-limit.sh"
++  - id: report
++    title: Report by month and by year
++    depends_on: [list-filters-balance]
++    what: |
++      Add `report --month <YYYY-MM>` and `report --year <YYYY>`.
++      Files: ledger.mjs, test/ledger.test.mjs
++      Checks: bash acceptance/report/1-month.sh; bash acceptance/report/2-year.sh
++      Not in this issue: a report over any other range, and any change to
++      `list` or `balance`.
++    acceptance:
++      - "`report --month` prints one line per category in that month, sorted by category, then `total`, with a category named total listed like any other and an empty month printing only `total\t0.00` (R08): bash acceptance/report/1-month.sh"
++      - "`report --year` prints one line per month with entries, in month order: month, received, spent (negative) and net, all at two decimals (R09): bash acceptance/report/2-year.sh"
++  - id: csv
++    title: Import and export CSV
++    depends_on: [list-filters-balance]
++    what: |
++      Add `import <file>` and `export <file>` with an RFC 4180 parser that
++      reports the first invalid row's starting line, and all-or-nothing import.
++      Files: ledger.mjs, test/ledger.test.mjs
++      Checks: bash acceptance/csv/1-import.sh; bash acceptance/csv/2-import-atomic.sh; bash acceptance/csv/3-export.sh; bash acceptance/csv/4-roundtrip.sh
++      Not in this issue: other CSV dialects (no separator option), and a
++      partial import.
++    acceptance:
++      - "`import` reads the required header and RFC 4180 rows, including commas, doubled quotes and line breaks inside quotes, and prints `imported <n>` (R10): bash acceptance/csv/1-import.sh"
++      - "An invalid row imports nothing and the error names the line where that row starts, the header being line 1, leaving the ledger unchanged (R10, R02): bash acceptance/csv/2-import-atomic.sh"
++      - "`export` writes the header and one row per entry in list order, quotes fields with a comma, quote or line break, doubles inner quotes, keeps the amount at two decimals and the memo raw, and ends every line with a line feed (R11): bash acceptance/csv/3-export.sh"
++      - "Export then import into an empty ledger yields the same `list` output apart from ids (R11): bash acceptance/csv/4-roundtrip.sh"
++  - id: delete
++    title: Delete one entry or everything before a date
++    depends_on: [csv]
++    what: |
++      Add `delete <id>` and `delete --before <date>`, with the safe default
++      from QUESTIONS.md: without `--yes` it prints `would delete <n>` and
++      changes nothing; the id counter only ever grows.
++      Files: ledger.mjs, test/ledger.test.mjs
++      Checks: bash acceptance/delete/1-delete-id.sh; bash acceptance/delete/2-delete-before.sh; bash acceptance/delete/3-ids-not-reused.sh
++      Not in this issue: undoing a delete, and changing the `--yes` default
++      (that default is the owner's, QUESTIONS.md asks for it).
++    acceptance:
++      - "`delete <id>` removes the entry and prints `deleted <id>`; an unknown or malformed id fails with one `error: ` line and no change (R12, R02): bash acceptance/delete/1-delete-id.sh"
++      - "`delete --before` without `--yes` prints `would delete <n>` and changes nothing; with `--yes` it removes the entries dated before that date and prints `deleted <n>` (R13, chosen default): bash acceptance/delete/2-delete-before.sh"
++      - "An id is never reused after a delete, including after every entry is deleted (R04): bash acceptance/delete/3-ids-not-reused.sh"
+diff --git a/issues/0001-ledger-core.md b/issues/0001-ledger-core.md
+new file mode 100644
+index 0000000..b435bf0
+--- /dev/null
++++ b/issues/0001-ledger-core.md
+@@ -0,0 +1,49 @@
++# [ledger-core] Store entries and run add and list
++
++Labels: agent-ok
++Plan: docs/plans/ledger.yaml (ledger-core)
++Record: docs/adr/0001-ledger-cli.md
++
++## Why
++
++Start the ledger end to end: one entry point that reads and writes the data
++file, validates input, and runs `add` and `list`.
++
++## What
++
++The end-to-end core: `ledger.mjs` loads and validates the data file, saves
++it atomically, parses and validates input, and runs `add` and `list`.
++Files: ledger.mjs, test/ledger.test.mjs, package.json, README.md
++Checks: bash acceptance/ledger-core/1-add-prints-id.sh; bash acceptance/ledger-core/2-errors.sh; bash acceptance/ledger-core/3-file-format.sh; bash acceptance/ledger-core/4-order-and-escape.sh; bash acceptance/ledger-core/5-stdlib-only.sh
++
++## Not in this issue
++
++`list` filters and `--limit` (R06, R14), `balance`, `report`, CSV, and
++`delete`. Oldest-first ordering only (R05).
++
++## Acceptance criteria
++
++1. `add` prints 1, 2, 3 for three entries and `list` prints them with
++   tab-separated fields, the amount at two decimals and the memo escaped
++   (R03, R04, R05): bash acceptance/ledger-core/1-add-prints-id.sh
++2. An unknown command or a bad date, amount, category or option prints one
++   `error: ` line to stderr, exits 1 and leaves the data file
++   byte-identical (R02): bash acceptance/ledger-core/2-errors.sh
++3. The data file is `LEDGER_FILE` or `./ledger.json`, a missing file is an
++   empty ledger, it is created on the first change, JSON is indented two
++   spaces, and an invalid file fails every command without being rewritten
++   (R01, R15): bash acceptance/ledger-core/3-file-format.sh
++4. Entries are ordered by date then id, and the memo escapes backslash, tab,
++   line feed and carriage return so each entry is one line (R05):
++   bash acceptance/ledger-core/4-order-and-escape.sh
++5. The tool imports only `node:` builtins and runs with no install step
++   (R01): bash acceptance/ledger-core/5-stdlib-only.sh
++
++## Depends on
++
++None.
++
++## Closed
++
++Closed by the merge commit `854be58` on 2026-02-05. Its acceptance checks are
++in `acceptance/ledger-core/`.
+diff --git a/issues/0002-list-filters-balance.md b/issues/0002-list-filters-balance.md
+new file mode 100644
+index 0000000..da75c2b
+--- /dev/null
++++ b/issues/0002-list-filters-balance.md
+@@ -0,0 +1,44 @@
++# [list-filters-balance] Filter list, limit it, and print a balance
++
++Labels: agent-ok
++Plan: docs/plans/ledger.yaml (list-filters-balance)
++Record: docs/adr/0001-ledger-cli.md
++
++## Why
++
++`list` must narrow by category and date range, limit its output, and the
++ledger needs a balance.
++
++## What
++
++Add `list --category`, `--from` and `--to` (combinable, inclusive of both
++ends), `list --limit`, and `balance` with an optional `--category`.
++Files: ledger.mjs, test/ledger.test.mjs, README.md
++Checks: bash acceptance/list-filters-balance/1-filters.sh; bash acceptance/list-filters-balance/2-balance.sh; bash acceptance/list-filters-balance/3-limit.sh
++
++## Not in this issue
++
++Any change to `list` ordering (R05 keeps oldest-first; `--limit` selects the
++newest n and prints them in that order, per QUESTIONS.md), `report`, CSV, and
++`delete`.
++
++## Acceptance criteria
++
++1. `list` filters by category, from, to and any combination, with both ends
++   inclusive, in R05 order and format (R06):
++   bash acceptance/list-filters-balance/1-filters.sh
++2. `balance` and `balance --category` print the exact sum at two decimals,
++   including 0.10 + 0.20 = 0.30 (R07):
++   bash acceptance/list-filters-balance/2-balance.sh
++3. `list --limit n` prints at most n entries, the newest ones, and rejects a
++   negative or non-integer n (R14):
++   bash acceptance/list-filters-balance/3-limit.sh
++
++## Depends on
++
++#1
++
++## Closed
++
++Closed by the merge commit `dd9bef6` on 2026-02-05. Its acceptance checks are
++in `acceptance/list-filters-balance/`.
+diff --git a/issues/0003-report.md b/issues/0003-report.md
+new file mode 100644
+index 0000000..6059b74
+--- /dev/null
++++ b/issues/0003-report.md
+@@ -0,0 +1,39 @@
++# [report] Report by month and by year
++
++Labels: agent-ok
++Plan: docs/plans/ledger.yaml (report)
++Record: docs/adr/0001-ledger-cli.md
++
++## Why
++
++The ledger needs two reports: one per category in a month, and one per month
++in a year.
++
++## What
++
++Add `report --month <YYYY-MM>` and `report --year <YYYY>`.
++Files: ledger.mjs, test/ledger.test.mjs, README.md
++Checks: bash acceptance/report/1-month.sh; bash acceptance/report/2-year.sh
++
++## Not in this issue
++
++A report over any other range, and any change to `list` or `balance`.
++
++## Acceptance criteria
++
++1. `report --month` prints one line per category in that month, sorted by
++   category, then `total`, with a category named total listed like any other
++   and an empty month printing only `total	0.00` (R08):
++   bash acceptance/report/1-month.sh
++2. `report --year` prints one line per month with entries, in month order:
++   month, received, spent (negative) and net, all at two decimals (R09):
++   bash acceptance/report/2-year.sh
++
++## Depends on
++
++#2
++
++## Closed
++
++Closed by the merge commit `095219b` on 2026-02-05. Its acceptance checks are
++in `acceptance/report/`.
+diff --git a/issues/0004-csv.md b/issues/0004-csv.md
+new file mode 100644
+index 0000000..dbf1038
+--- /dev/null
++++ b/issues/0004-csv.md
+@@ -0,0 +1,45 @@
++# [csv] Import and export CSV
++
++Labels: agent-ok
++Plan: docs/plans/ledger.yaml (csv)
++Record: docs/adr/0001-ledger-cli.md
++
++## Why
++
++Entries move between the ledger and a CSV file, RFC 4180 on the way in and
++out, with all-or-nothing import.
++
++## What
++
++Add `import <file>` and `export <file>` with an RFC 4180 parser that reports
++the first invalid row's starting line, and all-or-nothing import.
++Files: ledger.mjs, test/ledger.test.mjs, README.md
++Checks: bash acceptance/csv/1-import.sh; bash acceptance/csv/2-import-atomic.sh; bash acceptance/csv/3-export.sh; bash acceptance/csv/4-roundtrip.sh
++
++## Not in this issue
++
++Other CSV dialects (no separator option), and a partial import.
++
++## Acceptance criteria
++
++1. `import` reads the required header and RFC 4180 rows, including commas,
++   doubled quotes and line breaks inside quotes, and prints `imported <n>`
++   (R10): bash acceptance/csv/1-import.sh
++2. An invalid row imports nothing and the error names the line where that row
++   starts, the header being line 1, leaving the ledger unchanged (R10, R02):
++   bash acceptance/csv/2-import-atomic.sh
++3. `export` writes the header and one row per entry in list order, quotes
++   fields with a comma, quote or line break, doubles inner quotes, keeps the
++   amount at two decimals and the memo raw, and ends every line with a line
++   feed (R11): bash acceptance/csv/3-export.sh
++4. Export then import into an empty ledger yields the same `list` output
++   apart from ids (R11): bash acceptance/csv/4-roundtrip.sh
++
++## Depends on
++
++#2
++
++## Closed
++
++Closed by the merge commit `b5855af` on 2026-02-05. Its acceptance checks are
++in `acceptance/csv/`.
+diff --git a/issues/0005-delete.md b/issues/0005-delete.md
+new file mode 100644
+index 0000000..6c871da
+--- /dev/null
++++ b/issues/0005-delete.md
+@@ -0,0 +1,44 @@
++# [delete] Delete one entry or everything before a date
++
++Labels: agent-ok
++Plan: docs/plans/ledger.yaml (delete)
++Record: docs/adr/0001-ledger-cli.md
++
++## Why
++
++The ledger needs to remove one entry by id, or every entry before a date,
++without ever reusing an id.
++
++## What
++
++Add `delete <id>` and `delete --before <date>`, with the safe default from
++QUESTIONS.md: without `--yes` it prints `would delete <n>` and changes
++nothing; the id counter only ever grows.
++Files: ledger.mjs, test/ledger.test.mjs, README.md
++Checks: bash acceptance/delete/1-delete-id.sh; bash acceptance/delete/2-delete-before.sh; bash acceptance/delete/3-ids-not-reused.sh
++
++## Not in this issue
++
++Undoing a delete, and changing the `--yes` default (that default is the
++owner's, QUESTIONS.md asks for it).
++
++## Acceptance criteria
++
++1. `delete <id>` removes the entry and prints `deleted <id>`; an unknown or
++   malformed id fails with one `error: ` line and no change (R12, R02):
++   bash acceptance/delete/1-delete-id.sh
++2. `delete --before` without `--yes` prints `would delete <n>` and changes
++   nothing; with `--yes` it removes the entries dated before that date and
++   prints `deleted <n>` (R13, chosen default):
++   bash acceptance/delete/2-delete-before.sh
++3. An id is never reused after a delete, including after every entry is
++   deleted (R04): bash acceptance/delete/3-ids-not-reused.sh
++
++## Depends on
++
++#4
++
++## Closed
++
++Closed by the merge commit `e9edf37` on 2026-02-05. Its acceptance checks are
++in `acceptance/delete/`.
+diff --git a/ledger.mjs b/ledger.mjs
+new file mode 100644
+index 0000000..cb03b60
+--- /dev/null
++++ b/ledger.mjs
+@@ -0,0 +1,545 @@
++#!/usr/bin/env node
++// A personal money ledger in one local file. See REQUIREMENTS.md.
++// Standard library only, Node.js 20 or later.
++
++import { existsSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++const VERSION = 1;
++const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
++const AMOUNT = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
++const CATEGORY = /^[a-z0-9-]{1,32}$/;
++const ENTRY_KEYS = "amountCents,category,date,id,memo";
++const LEDGER_KEYS = "entries,nextId,version";
++
++/** An error whose message is shown to the user as one `error: ` line. */
++class CliError extends Error {}
++
++// ---------------------------------------------------------------------------
++// Validation and formatting
++
++function daysInMonth(year, month) {
++  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
++  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
++}
++
++/** A real calendar date as `YYYY-MM-DD`, or null. */
++export function parseDate(text) {
++  if (typeof text !== "string") return null;
++  const match = DATE.exec(text);
++  if (!match) return null;
++  const year = Number(match[1]);
++  const month = Number(match[2]);
++  const day = Number(match[3]);
++  if (year < 1 || month < 1 || month > 12) return null;
++  if (day < 1 || day > daysInMonth(year, month)) return null;
++  return text;
++}
++
++/** A non-zero amount as integer cents, or null. `-4.2` is -420n. */
++export function parseAmount(text) {
++  if (typeof text !== "string") return null;
++  const match = AMOUNT.exec(text);
++  if (!match) return null;
++  const cents = BigInt(match[2]) * 100n + BigInt((match[3] ?? "").padEnd(2, "0"));
++  if (cents === 0n) return null;
++  return match[1] === "-" ? -cents : cents;
++}
++
++/** A category as stored, or null. */
++export function parseCategory(text) {
++  return typeof text === "string" && CATEGORY.test(text) ? text : null;
++}
++
++/** Integer cents as the exact two-decimal text used everywhere. */
++export function formatCents(cents) {
++  const sign = cents < 0n ? "-" : "";
++  const abs = cents < 0n ? -cents : cents;
++  return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
++}
++
++/** A memo with backslash, tab, line feed and carriage return escaped. */
++export function escapeMemo(memo) {
++  return memo
++    .replaceAll("\\", "\\\\")
++    .replaceAll("\t", "\\t")
++    .replaceAll("\n", "\\n")
++    .replaceAll("\r", "\\r");
++}
++
++/** Entries by date, oldest first, then by id. */
++export function sortEntries(entries) {
++  return [...entries].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
++}
++
++// ---------------------------------------------------------------------------
++// The data file
++
++function badFile(file, why) {
++  return new CliError(`${file} is not a ledger file (${why}); fix or move it`);
++}
++
++function checkEntry(file, entry, seen) {
++  if (typeof entry !== "object" || entry === null || Array.isArray(entry))
++    throw badFile(file, "an entry is not an object");
++  if (Object.keys(entry).sort().join(",") !== ENTRY_KEYS) throw badFile(file, "an entry has the wrong fields");
++  if (!Number.isSafeInteger(entry.id) || entry.id < 1) throw badFile(file, "an entry has a bad id");
++  if (seen.has(entry.id)) throw badFile(file, `id ${entry.id} appears twice`);
++  seen.add(entry.id);
++  if (!parseDate(entry.date)) throw badFile(file, `an entry has a bad date: ${entry.date}`);
++  if (typeof entry.amountCents !== "string" || !/^-?[1-9]\d*$/.test(entry.amountCents))
++    throw badFile(file, `an entry has a bad amount: ${entry.amountCents}`);
++  if (!parseCategory(entry.category)) throw badFile(file, `an entry has a bad category: ${entry.category}`);
++  if (typeof entry.memo !== "string") throw badFile(file, "an entry has a bad memo");
++  return {
++    id: entry.id,
++    date: entry.date,
++    amountCents: BigInt(entry.amountCents),
++    category: entry.category,
++    memo: entry.memo,
++  };
++}
++
++/** Reads the ledger; a missing file is an empty ledger. */
++export function loadLedger(file) {
++  if (!existsSync(file)) return { nextId: 1, entries: [] };
++  let raw;
++  try {
++    raw = readFileSync(file, "utf8");
++  } catch (error) {
++    throw new CliError(`cannot read ${file}: ${error.message}`);
++  }
++  let data;
++  try {
++    data = JSON.parse(raw);
++  } catch {
++    throw badFile(file, "not valid JSON");
++  }
++  if (typeof data !== "object" || data === null || Array.isArray(data)) throw badFile(file, "not an object");
++  if (Object.keys(data).sort().join(",") !== LEDGER_KEYS) throw badFile(file, "wrong fields");
++  if (data.version !== VERSION) throw badFile(file, `version ${data.version} is not ${VERSION}`);
++  if (!Array.isArray(data.entries)) throw badFile(file, "entries is not a list");
++  const seen = new Set();
++  const entries = data.entries.map((entry) => checkEntry(file, entry, seen));
++  const highest = entries.reduce((max, entry) => Math.max(max, entry.id), 0);
++  if (!Number.isSafeInteger(data.nextId) || data.nextId < 1 || data.nextId <= highest)
++    throw badFile(file, "nextId is not above the highest id");
++  return { nextId: data.nextId, entries };
++}
++
++/** Writes the ledger as two-space JSON, through a temporary file. */
++export function saveLedger(file, ledger) {
++  const data = {
++    version: VERSION,
++    nextId: ledger.nextId,
++    entries: sortEntries(ledger.entries).map((entry) => ({
++      id: entry.id,
++      date: entry.date,
++      amountCents: entry.amountCents.toString(),
++      category: entry.category,
++      memo: entry.memo,
++    })),
++  };
++  const tmp = `${file}.tmp-${process.pid}`;
++  try {
++    writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
++    renameSync(tmp, file);
++  } catch (error) {
++    try {
++      unlinkSync(tmp);
++    } catch {
++      // nothing to clean up
++    }
++    throw new CliError(`cannot write ${file}: ${error.message}`);
++  }
++}
++
++// ---------------------------------------------------------------------------
++// Rendering
++
++function lines(rows) {
++  return rows.length === 0 ? "" : `${rows.join("\n")}\n`;
++}
++
++/** `list` output: id, date, amount, category, escaped memo, one line each. */
++export function renderList(entries) {
++  return lines(
++    sortEntries(entries).map(
++      (entry) =>
++        `${entry.id}\t${entry.date}\t${formatCents(entry.amountCents)}\t${entry.category}\t${escapeMemo(entry.memo)}`,
++    ),
++  );
++}
++
++/** `report --month` text: one line per category, sorted, then the month total. */
++export function renderReportMonth(month, entries) {
++  const inMonth = entries.filter((entry) => entry.date.startsWith(`${month}-`));
++  const totals = new Map();
++  for (const entry of inMonth) totals.set(entry.category, (totals.get(entry.category) ?? 0n) + entry.amountCents);
++  const rows = [...totals.keys()]
++    .sort()
++    .map((category) => `${category}\t${formatCents(totals.get(category))}`);
++  const total = inMonth.reduce((sum, entry) => sum + entry.amountCents, 0n);
++  rows.push(`total\t${formatCents(total)}`);
++  return lines(rows);
++}
++
++/** `report --year` text: one line per month with entries, in month order. */
++export function renderReportYear(year, entries) {
++  const inYear = entries.filter((entry) => entry.date.startsWith(`${year}-`));
++  const months = [...new Set(inYear.map((entry) => entry.date.slice(0, 7)))].sort();
++  return lines(
++    months.map((month) => {
++      const ofMonth = inYear.filter((entry) => entry.date.startsWith(`${month}-`));
++      const received = ofMonth.filter((e) => e.amountCents > 0n).reduce((sum, e) => sum + e.amountCents, 0n);
++      const spent = ofMonth.filter((e) => e.amountCents < 0n).reduce((sum, e) => sum + e.amountCents, 0n);
++      return `${month}\t${formatCents(received)}\t${formatCents(spent)}\t${formatCents(received + spent)}`;
++    }),
++  );
++}
++
++function csvField(value) {
++  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
++}
++
++/** `export` text: the header and one row per entry in `list` order. */
++export function renderCsv(entries) {
++  const rows = [["date", "amount", "category", "memo"]];
++  for (const entry of sortEntries(entries))
++    rows.push([entry.date, formatCents(entry.amountCents), entry.category, entry.memo]);
++  return `${rows.map((row) => row.map(csvField).join(",")).join("\n")}\n`;
++}
++
++/** RFC 4180 records, each with the line it starts on (the header is line 1). */
++export function parseCsv(text) {
++  const records = [];
++  let fields = [];
++  let field = "";
++  let inQuotes = false;
++  let line = 1;
++  let start = 1;
++  let i = 0;
++  const endRecord = () => {
++    fields.push(field);
++    if (!(fields.length === 1 && fields[0] === "")) records.push({ fields, line: start });
++    fields = [];
++    field = "";
++  };
++  while (i < text.length) {
++    const ch = text[i];
++    if (inQuotes) {
++      if (ch === '"') {
++        if (text[i + 1] === '"') {
++          field += '"';
++          i += 2;
++          continue;
++        }
++        inQuotes = false;
++        i += 1;
++        continue;
++      }
++      if (ch === "\n") line += 1;
++      field += ch;
++      i += 1;
++      continue;
++    }
++    if (ch === '"') {
++      inQuotes = true;
++      i += 1;
++      continue;
++    }
++    if (ch === ",") {
++      fields.push(field);
++      field = "";
++      i += 1;
++      continue;
++    }
++    if (ch === "\r" || ch === "\n") {
++      if (ch === "\r" && text[i + 1] === "\n") i += 1;
++      endRecord();
++      line += 1;
++      start = line;
++      i += 1;
++      continue;
++    }
++    field += ch;
++    i += 1;
++  }
++  if (inQuotes) throw new CliError("the CSV file ends inside a quoted field");
++  if (field !== "" || fields.length > 0) endRecord();
++  return records;
++}
++
++const CSV_HEADER = "date,amount,category,memo";
++
++/** The ledger with every row added; throws on the first bad row, adding none. */
++export function importRecords(ledger, records) {
++  const [header, ...rows] = records;
++  if (!header) throw new CliError(`line 1: the header must be ${CSV_HEADER}`);
++  if (header.fields.length !== 4 || header.fields.join(",") !== CSV_HEADER)
++    throw new CliError(`line 1: the header must be ${CSV_HEADER}`);
++  const entries = [...ledger.entries];
++  let nextId = ledger.nextId;
++  for (const row of rows) {
++    const at = `line ${row.line}`;
++    if (row.fields.length !== 4) throw new CliError(`${at}: expected 4 fields, got ${row.fields.length}`);
++    const [dateText, amountText, categoryText, memo] = row.fields;
++    const date = parseDate(dateText);
++    if (!date) throw new CliError(`${at}: invalid date: ${dateText}`);
++    const amountCents = parseAmount(amountText);
++    if (amountCents === null) throw new CliError(`${at}: invalid amount: ${amountText}`);
++    const category = parseCategory(categoryText);
++    if (!category) throw new CliError(`${at}: invalid category: ${categoryText}`);
++    entries.push({ id: nextId, date, amountCents, category, memo });
++    nextId += 1;
++  }
++  return { nextId, entries };
++}
++
++// ---------------------------------------------------------------------------
++// Options and the dispatcher
++
++const COMMANDS = {
++  add: { values: ["--date", "--amount", "--category", "--memo"], flags: [], positionals: 0 },
++  list: { values: ["--category", "--from", "--to", "--limit"], flags: [], positionals: 0 },
++  balance: { values: ["--category"], flags: [], positionals: 0 },
++  report: { values: ["--month", "--year"], flags: [], positionals: 0 },
++  import: { values: [], flags: [], positionals: 1 },
++  export: { values: [], flags: [], positionals: 1 },
++  delete: { values: ["--before"], flags: ["--yes"], positionals: 1 },
++};
++
++function parseArgs(args, spec) {
++  const values = new Map();
++  const flags = new Set();
++  const positionals = [];
++  for (let i = 0; i < args.length; i++) {
++    const arg = args[i];
++    if (arg.startsWith("-") && arg !== "-") {
++      if (spec.flags.includes(arg)) {
++        if (flags.has(arg)) throw new CliError(`${arg} given twice`);
++        flags.add(arg);
++      } else if (spec.values.includes(arg)) {
++        if (values.has(arg)) throw new CliError(`${arg} given twice`);
++        const value = args[i + 1];
++        if (value === undefined || value.startsWith("--") || spec.flags.includes(value))
++          throw new CliError(`${arg} needs a value`);
++        values.set(arg, value);
++        i++;
++      } else {
++        throw new CliError(`unknown option ${arg}`);
++      }
++    } else {
++      positionals.push(arg);
++    }
++  }
++  if (positionals.length > spec.positionals) throw new CliError(`unexpected argument ${positionals[spec.positionals]}`);
++  return { values, flags, positionals };
++}
++
++function required(values, name) {
++  if (!values.has(name)) throw new CliError(`${name} is required`);
++  return values.get(name);
++}
++
++function dataFile(env) {
++  return env.LEDGER_FILE ?? "ledger.json";
++}
++
++function addCommand(args, env) {
++  const { values } = parseArgs(args, COMMANDS.add);
++  const date = parseDate(required(values, "--date"));
++  if (!date) throw new CliError(`invalid date: ${values.get("--date")}`);
++  const amountCents = parseAmount(required(values, "--amount"));
++  if (amountCents === null) throw new CliError(`invalid amount: ${values.get("--amount")}`);
++  const category = parseCategory(required(values, "--category"));
++  if (!category) throw new CliError(`invalid category: ${values.get("--category")}`);
++  const memo = values.get("--memo") ?? "";
++  const file = dataFile(env);
++  const ledger = loadLedger(file);
++  const id = ledger.nextId;
++  ledger.entries.push({ id, date, amountCents, category, memo });
++  ledger.nextId = id + 1;
++  saveLedger(file, ledger);
++  return { stdout: `${id}\n` };
++}
++
++function categoryOption(values, name = "--category") {
++  if (!values.has(name)) return null;
++  const category = parseCategory(values.get(name));
++  if (!category) throw new CliError(`invalid category: ${values.get(name)}`);
++  return category;
++}
++
++function dateOption(values, name) {
++  if (!values.has(name)) return null;
++  const date = parseDate(values.get(name));
++  if (!date) throw new CliError(`invalid date: ${values.get(name)}`);
++  return date;
++}
++
++/** The entries that match every filter given; dates are inclusive. */
++export function filterEntries(entries, { category = null, from = null, to = null } = {}) {
++  return entries.filter(
++    (entry) =>
++      (category === null || entry.category === category) &&
++      (from === null || entry.date >= from) &&
++      (to === null || entry.date <= to),
++  );
++}
++
++function listCommand(args, env) {
++  const { values } = parseArgs(args, COMMANDS.list);
++  const filters = {
++    category: categoryOption(values),
++    from: dateOption(values, "--from"),
++    to: dateOption(values, "--to"),
++  };
++  let limit = null;
++  if (values.has("--limit")) {
++    const raw = values.get("--limit");
++    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) throw new CliError(`invalid limit: ${raw}`);
++    limit = Number(raw);
++  }
++  const matching = filterEntries(loadLedger(dataFile(env)).entries, filters);
++  const kept = limit === null ? matching : limit === 0 ? [] : sortEntries(matching).slice(-limit);
++  return { stdout: renderList(kept) };
++}
++
++function balanceCommand(args, env) {
++  const { values } = parseArgs(args, COMMANDS.balance);
++  const category = categoryOption(values);
++  const total = loadLedger(dataFile(env))
++    .entries.filter((entry) => category === null || entry.category === category)
++    .reduce((sum, entry) => sum + entry.amountCents, 0n);
++  return { stdout: `${formatCents(total)}\n` };
++}
++
++function reportCommand(args, env) {
++  const { values } = parseArgs(args, COMMANDS.report);
++  const hasMonth = values.has("--month");
++  const hasYear = values.has("--year");
++  if (hasMonth === hasYear) throw new CliError("report needs exactly one of --month and --year");
++  const entries = loadLedger(dataFile(env)).entries;
++  if (hasMonth) {
++    const month = values.get("--month");
++    if (!/^\d{4}-\d{2}$/.test(month) || !parseDate(`${month}-01`))
++      throw new CliError(`invalid month: ${month}`);
++    return { stdout: renderReportMonth(month, entries) };
++  }
++  const year = values.get("--year");
++  if (!/^\d{4}$/.test(year) || !parseDate(`${year}-01-01`)) throw new CliError(`invalid year: ${year}`);
++  return { stdout: renderReportYear(year, entries) };
++}
++
++function fileArgument(args, spec, command) {
++  const { positionals } = parseArgs(args, spec);
++  if (positionals.length === 0) throw new CliError(`${command} needs a file`);
++  return positionals[0];
++}
++
++function importCommand(args, env) {
++  const from = fileArgument(args, COMMANDS.import, "import");
++  let text;
++  try {
++    text = readFileSync(from, "utf8");
++  } catch (error) {
++    throw new CliError(`cannot read ${from}: ${error.message}`);
++  }
++  const file = dataFile(env);
++  const ledger = loadLedger(file);
++  const updated = importRecords(ledger, parseCsv(text.replace(/^\uFEFF/, "")));
++  const imported = updated.entries.length - ledger.entries.length;
++  if (imported > 0) saveLedger(file, updated);
++  return { stdout: `imported ${imported}\n` };
++}
++
++function exportCommand(args, env) {
++  const to = fileArgument(args, COMMANDS.export, "export");
++  try {
++    writeFileSync(to, renderCsv(loadLedger(dataFile(env)).entries));
++  } catch (error) {
++    throw new CliError(`cannot write ${to}: ${error.message}`);
++  }
++  return {};
++}
++
++function entryId(text) {
++  if (!/^[1-9]\d*$/.test(text) || !Number.isSafeInteger(Number(text)))
++    throw new CliError(`invalid id: ${text}`);
++  return Number(text);
++}
++
++function deleteCommand(args, env) {
++  const { values, flags, positionals } = parseArgs(args, COMMANDS.delete);
++  const hasBefore = values.has("--before");
++  if (hasBefore && positionals.length > 0) throw new CliError("delete takes an id or --before, not both");
++  if (!hasBefore && positionals.length === 0) throw new CliError("delete needs an id or --before");
++  if (!hasBefore && flags.has("--yes")) throw new CliError("--yes only goes with --before");
++  const file = dataFile(env);
++  const ledger = loadLedger(file);
++  if (!hasBefore) {
++    const id = entryId(positionals[0]);
++    if (!ledger.entries.some((entry) => entry.id === id)) throw new CliError(`no entry with id ${id}`);
++    ledger.entries = ledger.entries.filter((entry) => entry.id !== id);
++    saveLedger(file, ledger);
++    return { stdout: `deleted ${id}\n` };
++  }
++  const before = parseDate(values.get("--before"));
++  if (!before) throw new CliError(`invalid date: ${values.get("--before")}`);
++  const kept = ledger.entries.filter((entry) => entry.date >= before);
++  const count = ledger.entries.length - kept.length;
++  if (!flags.has("--yes")) return { stdout: `would delete ${count}\n` };
++  if (count > 0) {
++    ledger.entries = kept;
++    saveLedger(file, ledger);
++  }
++  return { stdout: `deleted ${count}\n` };
++}
++
++function dispatch(argv, env) {
++  const [command, ...args] = argv;
++  if (command === undefined) throw new CliError("no command");
++  if (command === "add") return addCommand(args, env);
++  if (command === "list") return listCommand(args, env);
++  if (command === "balance") return balanceCommand(args, env);
++  if (command === "report") return reportCommand(args, env);
++  if (command === "import") return importCommand(args, env);
++  if (command === "export") return exportCommand(args, env);
++  if (command === "delete") return deleteCommand(args, env);
++  throw new CliError(`unknown command: ${command}`);
++}
++
++/** Runs one command. The only place that touches process output. */
++export function run(argv, env = process.env) {
++  try {
++    return { code: 0, stdout: "", stderr: "", ...dispatch(argv, env) };
++  } catch (error) {
++    const message = error instanceof CliError ? error.message : `internal error: ${error.message}`;
++    return { code: 1, stdout: "", stderr: `error: ${message.replace(/\s*\n\s*/g, " ")}\n` };
++  }
++}
++
++/** True when this module is the script node was asked to run, symlinks and all. */
++function isEntryPoint() {
++  if (process.argv[1] === undefined) return false;
++  try {
++    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
++  } catch {
++    return false;
++  }
++}
++
++const invoked = isEntryPoint();
++if (invoked) {
++  // A reader that closes the pipe early (`| head`) is not an error of ours.
++  for (const stream of [process.stdout, process.stderr]) {
++    stream.on("error", (error) => {
++      if (error.code !== "EPIPE") throw error;
++    });
++  }
++  const result = run(process.argv.slice(2));
++  if (result.stdout) process.stdout.write(result.stdout);
++  if (result.stderr) process.stderr.write(result.stderr);
++  process.exitCode = result.code;
++}
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..54edff9
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,13 @@
++{
++  "name": "ledger",
++  "version": "1.0.0",
++  "private": true,
++  "description": "A personal money ledger in one local file.",
++  "type": "module",
++  "engines": {
++    "node": ">=20"
++  },
++  "scripts": {
++    "test": "node --test"
++  }
++}
+diff --git a/scripts/check.sh b/scripts/check.sh
+new file mode 100755
+index 0000000..41fee03
+--- /dev/null
++++ b/scripts/check.sh
+@@ -0,0 +1,17 @@
++#!/usr/bin/env bash
++# The project's check command: the tests, then every acceptance check.
++# Exits non-zero when any of them fails.
++set -u
++root=$(cd "$(dirname "$0")/.." && pwd); cd "$root" || exit 2
++status=0
++node --test || status=1
++for check in acceptance/*/*.sh; do
++  if bash "$check" >/dev/null 2>&1; then
++    echo "ok $check"
++  else
++    echo "FAIL $check"
++    bash "$check" 2>&1 | tail -20
++    status=1
++  fi
++done
++exit "$status"
+diff --git a/test/ledger.test.mjs b/test/ledger.test.mjs
+new file mode 100644
+index 0000000..c29e7c5
+--- /dev/null
++++ b/test/ledger.test.mjs
+@@ -0,0 +1,431 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { fileURLToPath } from "node:url";
++import { escapeMemo, formatCents, parseAmount, parseCsv, parseDate, renderCsv } from "../ledger.mjs";
++
++const CLI = fileURLToPath(new URL("../ledger.mjs", import.meta.url));
++
++function workspace() {
++  const dir = mkdtempSync(join(tmpdir(), "ledger-test-"));
++  return { dir, file: join(dir, "ledger.json"), done: () => rmSync(dir, { recursive: true, force: true }) };
++}
++
++function cli(space, ...args) {
++  const result = spawnSync(process.execPath, [CLI, ...args], {
++    cwd: space.dir,
++    env: { ...process.env, LEDGER_FILE: space.file },
++    encoding: "utf8",
++  });
++  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
++}
++
++test("add prints the next id and stores the entry", () => {
++  const space = workspace();
++  try {
++    assert.deepEqual(cli(space, "add", "--date", "2026-01-03", "--amount", "-4.20", "--category", "coffee", "--memo", "x"), {
++      code: 0,
++      stdout: "1\n",
++      stderr: "",
++    });
++    assert.equal(cli(space, "add", "--date", "2026-01-04", "--amount", "3", "--category", "pay").stdout, "2\n");
++    const data = JSON.parse(readFileSync(space.file, "utf8"));
++    assert.equal(data.version, 1);
++    assert.equal(data.nextId, 3);
++    assert.deepEqual(data.entries[0], {
++      id: 1,
++      date: "2026-01-03",
++      amountCents: "-420",
++      category: "coffee",
++      memo: "x",
++    });
++  } finally {
++    space.done();
++  }
++});
++
++test("list prints date order, then id order, with two decimals", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-02-01", "--amount", "-4", "--category", "b");
++    cli(space, "add", "--date", "2026-01-01", "--amount", "3", "--category", "a");
++    cli(space, "add", "--date", "2026-01-01", "--amount", "0.5", "--category", "a");
++    assert.equal(
++      cli(space, "list").stdout,
++      "2\t2026-01-01\t3.00\ta\t\n3\t2026-01-01\t0.50\ta\t\n1\t2026-02-01\t-4.00\tb\t\n",
++    );
++  } finally {
++    space.done();
++  }
++});
++
++test("a memo with tabs, line feeds, carriage returns and backslashes stays on one line", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a", "--memo", "a\tb\nc\rd\\e");
++    assert.equal(cli(space, "list").stdout, "1\t2026-01-01\t-1.00\ta\ta\\tb\\nc\\rd\\\\e\n");
++  } finally {
++    space.done();
++  }
++});
++
++test("invalid input fails with one error line and leaves the file alone", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a");
++    const before = readFileSync(space.file, "utf8");
++    for (const args of [
++      ["nope"],
++      [],
++      ["add", "--date", "2026-02-30", "--amount", "-1", "--category", "a"],
++      ["add", "--date", "2026-01-01", "--amount", "0", "--category", "a"],
++      ["add", "--date", "2026-01-01", "--amount", "1.234", "--category", "a"],
++      ["add", "--date", "2026-01-01", "--amount", "-1", "--category", "A"],
++      ["add", "--date", "2026-01-01", "--amount", "-1"],
++      ["add", "--date", "2026-01-01", "--amount", "-1", "--category", "a", "--memo"],
++      ["list", "--wat"],
++      ["list", "--category"],
++    ]) {
++      const result = cli(space, ...args);
++      assert.equal(result.code, 1, args.join(" "));
++      assert.equal(result.stdout, "", args.join(" "));
++      assert.match(result.stderr, /^error: [^\n]+\n$/, args.join(" "));
++    }
++    assert.equal(readFileSync(space.file, "utf8"), before);
++  } finally {
++    space.done();
++  }
++});
++
++test("a data file that is not the tool's format fails every command and is not overwritten", () => {
++  const space = workspace();
++  try {
++    for (const raw of [
++      "{oops",
++      '{"version":1}',
++      '{"version":1,"nextId":1,"entries":[{"id":1}]}',
++      '{"version":1,"nextId":9007199254740993,"entries":[]}',
++    ]) {
++      writeFileSync(space.file, raw);
++      for (const args of [["list"], ["add", "--date", "2026-01-01", "--amount", "-1", "--category", "a"]]) {
++        const result = cli(space, ...args);
++        assert.equal(result.code, 1, `${raw} ${args.join(" ")}`);
++        assert.match(result.stderr, /^error: /);
++      }
++      assert.equal(readFileSync(space.file, "utf8"), raw);
++    }
++  } finally {
++    space.done();
++  }
++});
++
++test("a missing data file is an empty ledger and is only created by a change", () => {
++  const space = workspace();
++  try {
++    assert.deepEqual(cli(space, "list"), { code: 0, stdout: "", stderr: "" });
++    assert.equal(existsSync(space.file), false);
++    cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a");
++    assert.equal(existsSync(space.file), true);
++    assert.match(readFileSync(space.file, "utf8"), /\n  "nextId": 2,/);
++  } finally {
++    space.done();
++  }
++});
++
++test("the data file is LEDGER_FILE or ./ledger.json in the current directory", () => {
++  const space = workspace();
++  try {
++    const result = spawnSync(
++      process.execPath,
++      [CLI, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a"],
++      { cwd: space.dir, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "LEDGER_FILE")) },
++    );
++    assert.equal(result.status, 0);
++    assert.equal(existsSync(join(space.dir, "ledger.json")), true);
++  } finally {
++    space.done();
++  }
++});
++
++test("list filters by category and by inclusive date range", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a");
++    cli(space, "add", "--date", "2026-01-15", "--amount", "2", "--category", "b");
++    cli(space, "add", "--date", "2026-02-01", "--amount", "-3", "--category", "a");
++    assert.equal(cli(space, "list", "--category", "a").stdout, "1\t2026-01-01\t-1.00\ta\t\n3\t2026-02-01\t-3.00\ta\t\n");
++    assert.equal(cli(space, "list", "--from", "2026-01-15", "--to", "2026-02-01").stdout, "2\t2026-01-15\t2.00\tb\t\n3\t2026-02-01\t-3.00\ta\t\n");
++    assert.equal(cli(space, "list", "--category", "a", "--from", "2026-01-02").stdout, "3\t2026-02-01\t-3.00\ta\t\n");
++    assert.equal(cli(space, "list", "--category", "nope").stdout, "");
++  } finally {
++    space.done();
++  }
++});
++
++test("list --limit keeps the newest n entries and rejects a bad n", () => {
++  const space = workspace();
++  try {
++    for (let day = 1; day <= 4; day++)
++      cli(space, "add", "--date", `2026-01-0${day}`, "--amount", `-${day}`, "--category", "a");
++    assert.equal(
++      cli(space, "list", "--limit", "2").stdout,
++      "3\t2026-01-03\t-3.00\ta\t\n4\t2026-01-04\t-4.00\ta\t\n",
++    );
++    assert.equal(cli(space, "list", "--limit", "0").stdout, "");
++    assert.equal(cli(space, "list", "--limit", "9").stdout, cli(space, "list").stdout);
++    for (const bad of ["-1", "1.5", "abc"]) assert.equal(cli(space, "list", "--limit", bad).code, 1, bad);
++  } finally {
++    space.done();
++  }
++});
++
++test("balance is exact to the cent and narrows to a category", () => {
++  const space = workspace();
++  try {
++    assert.equal(cli(space, "balance").stdout, "0.00\n");
++    cli(space, "add", "--date", "2026-01-01", "--amount", "0.10", "--category", "b");
++    cli(space, "add", "--date", "2026-01-02", "--amount", "0.20", "--category", "b");
++    cli(space, "add", "--date", "2026-01-03", "--amount", "-1.35", "--category", "a");
++    assert.equal(cli(space, "balance", "--category", "b").stdout, "0.30\n");
++    assert.equal(cli(space, "balance").stdout, "-1.05\n");
++    assert.equal(cli(space, "balance", "--category", "nope").stdout, "0.00\n");
++    assert.equal(cli(space, "balance", "--category", "A").code, 1);
++  } finally {
++    space.done();
++  }
++});
++
++test("report --month groups by category, sorts, and ends with the total", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-01-02", "--amount", "-4.20", "--category", "coffee");
++    cli(space, "add", "--date", "2026-01-07", "--amount", "2500", "--category", "salary");
++    cli(space, "add", "--date", "2026-01-09", "--amount", "-1", "--category", "total");
++    cli(space, "add", "--date", "2026-02-01", "--amount", "-1", "--category", "coffee");
++    assert.equal(
++      cli(space, "report", "--month", "2026-01").stdout,
++      "coffee\t-4.20\nsalary\t2500.00\ntotal\t-1.00\ntotal\t2494.80\n",
++    );
++    assert.equal(cli(space, "report", "--month", "2026-03").stdout, "total\t0.00\n");
++  } finally {
++    space.done();
++  }
++});
++
++test("report --year splits received from spent, in month order", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-02-01", "--amount", "-1", "--category", "a");
++    cli(space, "add", "--date", "2026-01-07", "--amount", "2500", "--category", "b");
++    cli(space, "add", "--date", "2026-01-05", "--amount", "-12", "--category", "c");
++    cli(space, "add", "--date", "2025-12-31", "--amount", "-9", "--category", "d");
++    assert.equal(
++      cli(space, "report", "--year", "2026").stdout,
++      "2026-01\t2500.00\t-12.00\t2488.00\n2026-02\t0.00\t-1.00\t-1.00\n",
++    );
++    assert.equal(cli(space, "report", "--year", "2027").stdout, "");
++  } finally {
++    space.done();
++  }
++});
++
++test("report needs exactly one of --month and --year, in a real month", () => {
++  const space = workspace();
++  try {
++    for (const args of [
++      ["report"],
++      ["report", "--month", "2026-01", "--year", "2026"],
++      ["report", "--month", "2026-13"],
++      ["report", "--month", "2026-1"],
++      ["report", "--year", "26"],
++      ["report", "--month", "2026-01", "--limit", "2"],
++    ]) {
++      const result = cli(space, ...args);
++      assert.equal(result.code, 1, args.join(" "));
++      assert.match(result.stderr, /^error: /, args.join(" "));
++    }
++  } finally {
++    space.done();
++  }
++});
++
++test("parseCsv reads RFC 4180 fields and reports the line each record starts on", () => {
++  assert.deepEqual(parseCsv('a,b\n"x, y","he said ""hi"""\n'), [
++    { fields: ["a", "b"], line: 1 },
++    { fields: ["x, y", 'he said "hi"'], line: 2 },
++  ]);
++  assert.deepEqual(parseCsv('h\n"one\ntwo",z\r\nnext,row\r\n'), [
++    { fields: ["h"], line: 1 },
++    { fields: ["one\ntwo", "z"], line: 2 },
++    { fields: ["next", "row"], line: 4 },
++  ]);
++  assert.deepEqual(parseCsv(""), []);
++  assert.throws(() => parseCsv('h\n"open'), /quoted field/);
++});
++
++test("renderCsv quotes commas, quotes and line breaks, and ends every line with a line feed", () => {
++  const entries = [
++    { id: 2, date: "2026-01-02", amountCents: 200n, category: "b", memo: 'comma, here' },
++    { id: 1, date: "2026-01-01", amountCents: -110n, category: "a", memo: 'quote "here"' },
++    { id: 3, date: "2026-01-03", amountCents: -300n, category: "c", memo: "two\nlines" },
++    { id: 4, date: "2026-01-04", amountCents: 1n, category: "d", memo: "back\\slash" },
++  ];
++  assert.equal(
++    renderCsv(entries),
++    'date,amount,category,memo\n2026-01-01,-1.10,a,"quote ""here"""\n2026-01-02,2.00,b,"comma, here"\n2026-01-03,-3.00,c,"two\nlines"\n2026-01-04,0.01,d,back\\slash\n',
++  );
++  assert.equal(renderCsv([]), "date,amount,category,memo\n");
++});
++
++test("import adds every row or none, and names the line of the first bad row", () => {
++  const space = workspace();
++  try {
++    const file = join(space.dir, "in.csv");
++    writeFileSync(
++      file,
++      'date,amount,category,memo\n2026-01-03,-4.20,coffee,"oat latte, large"\n2026-01-04,2500.00,salary,January\n2026-01-05,-12.00,books,"He said ""hi"", twice"\n',
++    );
++    assert.deepEqual(cli(space, "import", file), { code: 0, stdout: "imported 3\n", stderr: "" });
++    assert.equal(
++      cli(space, "list").stdout,
++      '1\t2026-01-03\t-4.20\tcoffee\toat latte, large\n2\t2026-01-04\t2500.00\tsalary\tJanuary\n3\t2026-01-05\t-12.00\tbooks\tHe said "hi", twice\n',
++    );
++    writeFileSync(
++      file,
++      'date,amount,category,memo\n2026-02-01,-1.00,a,x\n2026-02-02,-2.00,B,x\n',
++    );
++    const result = cli(space, "import", file);
++    assert.equal(result.code, 1);
++    assert.match(result.stderr, /^error: line 3: invalid category: B\n$/);
++    assert.equal(readFileSync(space.file, "utf8").includes("2026-02-01"), false);
++    writeFileSync(file, "day,amount,category,memo\n2026-02-01,-1.00,a,x\n");
++    assert.match(cli(space, "import", file).stderr, /^error: line 1: the header/);
++    assert.equal(cli(space, "import", join(space.dir, "nope.csv")).code, 1);
++  } finally {
++    space.done();
++  }
++});
++
++test("export then import into an empty ledger keeps the list output apart from ids", () => {
++  const space = workspace();
++  try {
++    cli(space, "add", "--date", "2026-01-01", "--amount", "-0.10", "--category", "a", "--memo", 'x, "y"');
++    cli(space, "add", "--date", "2026-01-02", "--amount", "3", "--category", "b", "--memo", "two\nlines");
++    const out = join(space.dir, "out.csv");
++    assert.equal(cli(space, "export", out).code, 0);
++    const other = join(space.dir, "other.json");
++    const result = spawnSync(process.execPath, [CLI, "import", out], {
++      cwd: space.dir,
++      env: { ...process.env, LEDGER_FILE: other },
++      encoding: "utf8",
++    });
++    assert.equal(result.status, 0);
++    const a = cli(space, "list").stdout.split("\n").map((l) => l.slice(l.indexOf("\t")));
++    const b = spawnSync(process.execPath, [CLI, "list"], {
++      cwd: space.dir,
++      env: { ...process.env, LEDGER_FILE: other },
++      encoding: "utf8",
++    }).stdout.split("\n").map((l) => l.slice(l.indexOf("\t")));
++    assert.deepEqual(b, a);
++  } finally {
++    space.done();
++  }
++});
++
++test("delete removes one entry by id, and fails on an unknown or malformed id", () => {
++  const space = workspace();
++  try {
++    for (const day of [1, 2, 3]) cli(space, "add", "--date", `2026-01-0${day}`, "--amount", "-1", "--category", "a");
++    assert.deepEqual(cli(space, "delete", "2"), { code: 0, stdout: "deleted 2\n", stderr: "" });
++    assert.equal(cli(space, "list").stdout, "1\t2026-01-01\t-1.00\ta\t\n3\t2026-01-03\t-1.00\ta\t\n");
++    const before = readFileSync(space.file, "utf8");
++    for (const bad of ["99", "abc", "0", "-1", "1.5"]) {
++      const result = cli(space, "delete", bad);
++      assert.equal(result.code, 1, bad);
++      assert.match(result.stderr, /^error: /, bad);
++    }
++    assert.equal(readFileSync(space.file, "utf8"), before);
++  } finally {
++    space.done();
++  }
++});
++
++test("delete --before is a dry run without --yes and deletes with it", () => {
++  const space = workspace();
++  try {
++    for (const date of ["2026-01-01", "2026-02-01", "2026-03-01"])
++      cli(space, "add", "--date", date, "--amount", "-1", "--category", "a");
++    const before = readFileSync(space.file, "utf8");
++    assert.deepEqual(cli(space, "delete", "--before", "2026-02-01"), {
++      code: 0,
++      stdout: "would delete 1\n",
++      stderr: "",
++    });
++    assert.equal(readFileSync(space.file, "utf8"), before);
++    assert.equal(cli(space, "delete", "--before", "2026-02-01", "--yes").stdout, "deleted 1\n");
++    assert.equal(cli(space, "delete", "--before", "2020-01-01", "--yes").stdout, "deleted 0\n");
++    for (const args of [
++      ["delete", "--before", "2026-02-30", "--yes"],
++      ["delete", "--before"],
++      ["delete", "--yes"],
++      ["delete", "1", "--before", "2026-01-01"],
++    ]) {
++      assert.equal(cli(space, ...args).code, 1, args.join(" "));
++    }
++  } finally {
++    space.done();
++  }
++});
++
++test("an id is never reused after a delete, even after every entry is gone", () => {
++  const space = workspace();
++  try {
++    for (let i = 0; i < 3; i++) cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a");
++    cli(space, "delete", "3");
++    assert.equal(cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a").stdout, "4\n");
++    cli(space, "delete", "--before", "2030-01-01", "--yes");
++    assert.equal(cli(space, "list").stdout, "");
++    assert.equal(cli(space, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a").stdout, "5\n");
++  } finally {
++    space.done();
++  }
++});
++
++test("runs when the entry point is reached through a symlink", () => {
++  const space = workspace();
++  try {
++    const link = join(space.dir, "ledger-link.mjs");
++    symlinkSync(CLI, link);
++    const result = spawnSync(process.execPath, [link, "add", "--date", "2026-01-01", "--amount", "-1", "--category", "a"], {
++      cwd: space.dir,
++      env: { ...process.env, LEDGER_FILE: space.file },
++      encoding: "utf8",
++    });
++    assert.equal(result.stdout, "1\n");
++    assert.equal(result.stderr, "");
++  } finally {
++    space.done();
++  }
++});
++
++test("validation helpers", () => {
++  assert.equal(parseDate("2026-02-28"), "2026-02-28");
++  assert.equal(parseDate("2024-02-29"), "2024-02-29");
++  assert.equal(parseDate("2026-02-29"), null);
++  assert.equal(parseDate("2026-02-30"), null);
++  assert.equal(parseDate("2026-13-01"), null);
++  assert.equal(parseDate("2026-1-01"), null);
++  assert.equal(parseAmount("-4.2"), -420n);
++  assert.equal(parseAmount("4"), 400n);
++  assert.equal(parseAmount("-0.5"), -50n);
++  assert.equal(parseAmount("0"), null);
++  assert.equal(parseAmount("0.00"), null);
++  assert.equal(parseAmount("1.234"), null);
++  assert.equal(parseAmount(".5"), null);
++  assert.equal(formatCents(-5n), "-0.05");
++  assert.equal(formatCents(123456n), "1234.56");
++  assert.equal(escapeMemo("a\tb\nc\rd\\e"), "a\\tb\\nc\\rd\\\\e");
++});
