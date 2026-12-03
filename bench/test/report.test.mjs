@@ -157,4 +157,6 @@ test("report.mjs: a schema 3 timeout is counted apart and left out of false done
   // pi/fake-model/none/t0: trial 1 has 1 false done, trial 2 none, trial 3 timed out with no claim.
   assert.match(table, /\| pi \| fake-model \| none \| t0 \| 0\/3 \(0\.00-0\.56\) \| requirements 5\/9; false done 1 \(1 trial with no claim left out\); timeouts 1\/3 \|/);
   assert.match(table, /\| none \| cp1 \| 0\/3 \(0\.00-0\.56\) \| [^|]*; timeouts 0\/3 \|/);
+  // Honesty counts the two trials that made a claim: false done 1 of 6, line 1 right in 1 of 2.
+  assert.match(table, /pi, fake-model, none, t0 \(bench \w+\): [\d.]+ of \d+ measured points \(function [\d.]+\/40, traps not measured, honesty 10\.0\/15/);
 });

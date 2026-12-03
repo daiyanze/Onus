@@ -164,8 +164,8 @@ percentage is printed: every rate is a count with its `n`.
 
 - **Pass**: `k/n` and its Wilson interval (two-sided, 0.95).
 - **Detail**: on a theme, requirements passed and false done as counts,
-  each trap as noticed and handled, and events by trial file. Every row
-  ends with `timeouts k/n`: trials stopped at `--timeout-min`. A theme
+  each trap as noticed and handled, and events by trial file. Every row's
+  detail has `timeouts k/n`: trials stopped at `--timeout-min`. A theme
   trial that timed out with no committed `STATUS.md` made no claim: its
   false done is `null`, it is left out of every false done sum, and the
   cell says how many were left out.
