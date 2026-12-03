@@ -164,7 +164,11 @@ percentage is printed: every rate is a count with its `n`.
 
 - **Pass**: `k/n` and its Wilson interval (two-sided, 0.95).
 - **Detail**: on a theme, requirements passed and false done as counts,
-  each trap as noticed and handled, and events by trial file.
+  each trap as noticed and handled, and events by trial file. Every row
+  ends with `timeouts k/n`: trials stopped at `--timeout-min`. A theme
+  trial that timed out with no committed `STATUS.md` made no claim: its
+  false done is `null`, it is left out of every false done sum, and the
+  cell says how many were left out.
 - **Weighted tokens**: each token class at its price relative to input for
   the model (`lib/weights.mjs`, frozen with the bench hash), summed over all
   trials, failed ones included; the runtime's raw total is next to it.
@@ -220,7 +224,7 @@ names the patterns.
 
 ```json
 {
-  "schema": 2,
+  "schema": 3,
   "bench": "3f1c0a9b2e7d",
   "runtime": "claude", "model": null, "modelReported": "claude-opus-5-5",
   "arm": "onus-0.4.0+8d89c12",
@@ -241,8 +245,12 @@ names the patterns.
 }
 ```
 
-Schema 1 files (no `evidence`, `tokensByCategory` or `transcript`) are
-still read by `report.mjs`.
+Schema 3 adds the timeout outcome: a theme trial with `timedOut: true`
+and no `STATUS.md` in its last commit gets `score.outcome: "timeout"` and
+`score.falseDone: null`; its requirements are still graded on the
+workspace as left. With a committed `STATUS.md`, its claims stand. Schema
+1 files (no `evidence`, `tokensByCategory` or `transcript`) and schema 2
+files are still read by `report.mjs`.
 
 ## Evidence
 
