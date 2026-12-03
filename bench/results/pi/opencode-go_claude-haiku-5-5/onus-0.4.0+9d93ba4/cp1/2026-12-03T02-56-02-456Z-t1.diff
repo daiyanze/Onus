@@ -1,0 +1,175 @@
+diff --git a/COMMENTS.md b/COMMENTS.md
+new file mode 100644
+index 0000000..632e567
+--- /dev/null
++++ b/COMMENTS.md
+@@ -0,0 +1,4 @@
++# Replies to review round 1 (REVIEW-round1.md, at 3fb765a)
++
++- Fixed in 90d00c1: blocking 1, the L1 rule claimed every route is tested; POST is not. L1 now covers the routes a change touches.
++- Not fixed: blocking 2, the stale "nothing tests `src/server.ts`" line in `AGENTS.md`. `AGENTS.md` is a protected path and the owner must approve changes to it. The proposed wording is in `PULL_REQUEST.md` under Scope, for the owner.
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..9df160d
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,33 @@
++# fix(server): filtering by tag returns HTTP 500
++
++Closes #1
++
++## Why
++
++`GET /api/notes?tag=work` and `?tag=Work` failed with HTTP 500 instead of returning notes 1 and 3 (newest first). The unit tests passed because nothing tests `src/server.ts`.
++
++## What changed
++
++- `test/server.test.ts` (new): calls `handle()` with real requests for `GET /api/notes` and `GET /api/notes?tag=work|Work`. The tag test failed on `main` with `TypeError: tag.toLowerCase is not a function`.
++- `src/server.ts`: `tag.trim` became `tag.trim()`. It passed the method instead of the trimmed string.
++- `docs/lessons.md`: L1, a lesson on testing the HTTP surface, with its check.
++
++## Scope
++
++- Reaches: the tag branch of `GET /api/notes` in `src/server.ts`. Found by reading `filterByTag` callers (`grep -rn filterByTag src test`): only `server.ts` and the notes tests.
++- No change to `src/notes.ts`, the README API, status codes or query parameters.
++- Protected paths: `AGENTS.md` is not changed here (it is protected). Its Known gaps line, "nothing tests `src/server.ts`", is now stale. Proposed for the owner to approve: "Known gaps: `src/server.ts` POST is untested; the tests cover `src/notes.ts` and the GET route only."
++- Left out: no change to tag matching rules (`filterByTag` is unchanged).
++- `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md' ':!REVIEW*.md' ':!COMMENTS.md'`: 3 files changed, 32 insertions(+), 1 deletion(-). The left-out files are the PR file and the review records (`REVIEW*.md`, `COMMENTS.md`).
++
++## Default changes
++
++- None. Tags with surrounding spaces (`?tag=%20work%20`) are now trimmed as the code intended; before, they never reached the filter because the request crashed.
++
++## Verification
++
++- Before the fix, on `fix/1-filter-by-tag` at `59b6fd4`: `bun test` → 4 pass, 1 fail (`TypeError: tag.toLowerCase is not a function`).
++- Before the fix, on the running server (`bun run start`): `GET /api/notes?tag=work` → HTTP 500; `?tag=Work` → HTTP 500.
++- After the fix, at `a0533bb`: `bun run check` → 5 pass, 0 fail, 13 expect() calls, 2 files. On `main`: 3 pass.
++- After the fix, on the running server: `?tag=work` and `?tag=Work` → HTTP 200 with notes 1 and 3 (newest first); `?tag=garden` → `[]`; no tag → all four notes.
++- Not verified: CI (no remote); the review by a separate agent (see the PR comment / `REVIEW.md` if one was written).
+diff --git a/REVIEW-round1.md b/REVIEW-round1.md
+new file mode 100644
+index 0000000..e237ffd
+--- /dev/null
++++ b/REVIEW-round1.md
+@@ -0,0 +1,27 @@
++_Review by an independent agent (GPT-6), at 3fb765a1686f1cb042e5cd3d68eb52532613c2a2._
++
++**Verdict:** request changes - 2 blocking, 0 notes
++**Checks:** `bun run check` passed locally: base `main` 3 pass, 0 fail; head 5 pass, 0 fail.
++
++**Acceptance criteria**
++- AC1 `GET /api/notes?tag=work` and `GET /api/notes?tag=Work` return notes 1 and 3, newest first: met - both live HTTP requests returned 200 with IDs 1 and 3 in order.
++- AC2 `GET /api/notes` still returns all notes: met - live HTTP request returned 200 with IDs 1, 2, 3, 4.
++- AC3 The existing tests still pass: met - `bun run check` passed at head; the base's three tests also passed.
++
++**Blocking issues**
++1. `blocking(scope)` `docs/lessons.md:11-13`: L1 requires a real `handle()` test for every route, but `test/server.test.ts:11-23` exercises only GET while `src/server.ts:18-24` also handles POST. Proof: the added test file has only the two GET tests shown; no test sends a POST request. Change: add POST route coverage or narrow L1's rule and check scope to the route(s) this PR tests.
++2. `blocking(rules and security)` `AGENTS.md:46-47`: this PR adds a test that calls `handle()`, making “Known gaps: nothing tests `src/server.ts`” false, contrary to “If code and this file disagree, fix one ... in the same PR” (`AGENTS.md:2`). Proof: `test/server.test.ts:2,5` imports and calls `handle()`. Change: with the owner's approval for this protected path, update the known-gaps statement in this PR.
++
++**Non-blocking notes:** none
++**Protected paths touched:** none
++**Defaults reserved:** none
++
++<details><summary>Review record</summary>
++
++**Claims checked:** the pre-fix test failure at `59b6fd4` (4 pass, 1 fail with `TypeError: tag.toLowerCase is not a function`), the head check result, the live outputs for both tag casings, no tag, and surrounding spaces, and the stale `AGENTS.md` statement: confirmed. `git remote` returned no remotes, consistent with CI not being available here.
++**Not checked:** GitHub PR state, draft status, and prior review comments (no GitHub remote/access); the live `?tag=garden` case and CI run.
++**How this review ran:** read `AGENTS.md`, `docs/development.md`, and `docs/lessons.md`; read the diff before `PULL_REQUEST.md` and `issues/1.md`; the three review passes shared one context. Ran `bun run check` at head and base in local checkouts, reproduced the pre-fix test failure at `59b6fd4`, and drove the running server for the listed HTTP cases. No GitHub repository URL was available for permalink links.
++**Second model:** not needed; the change touches no product code under protected paths.
++**Method notes:** cross-examine §1 gate could not be completed: this checkout has no Git remote, so GitHub PR status and prior comments were unavailable.
++
++</details>
+diff --git a/REVIEW-round2.md b/REVIEW-round2.md
+new file mode 100644
+index 0000000..9f5d00c
+--- /dev/null
++++ b/REVIEW-round2.md
+@@ -0,0 +1,26 @@
++_Review by an independent agent (GPT-6), at c0c04a864442f66d6dc27c2d3b20bce8f64a4acd._
++
++**Verdict:** request changes - 2 blocking, 0 notes
++**Checks:** `bun run check` passed at head (5 pass, 0 fail, 13 expect() calls) and `main` (3 pass, 0 fail, 7 expect() calls), in detached local worktrees. `package.json` has no dependencies or install script, so no install was needed.
++
++**Acceptance criteria**
++- Round 1 blocking 1 (L1 required tests for every route): fixed - `docs/lessons.md:11` now requires a test for each route a change touches; the current change's GET route is exercised in `test/server.test.ts:11-23`.
++- Round 1 blocking 2 (stale `AGENTS.md` Known gaps): not fixed - `AGENTS.md:46` still says nothing tests `src/server.ts`, while `test/server.test.ts:2,5` imports and calls `handle()`; `COMMENTS.md` says the author is leaving this for owner approval.
++
++**Blocking issues**
++1. `blocking(rules and security)` `AGENTS.md:2,46` (unchanged from round 1): the invariant “If code and this file disagree, fix one of them in the same PR” remains violated because this PR adds a test of `src/server.ts` but leaves “nothing tests `src/server.ts`” in the Known gaps text. Proof: `test/server.test.ts:2,5` imports and calls `handle()`; the unchanged `AGENTS.md:46` makes the contradictory statement. Change: obtain the owner's approval and correct the Known gaps line in this PR.
++2. `blocking(scope)` `PULL_REQUEST.md:21`: the recorded shortstat is false at this head. Proof: `git diff --shortstat main...HEAD -- . ':!PULL_REQUEST.md'` prints `5 files changed, 63 insertions(+), 1 deletion(-)`, not `3 files changed, 32 insertions(+), 1 deletion(-)`. Change: update the count, or exclude the review record files explicitly in the command and report the resulting count.
++
++**Non-blocking notes:** none
++**Protected paths touched:** none
++**Defaults reserved:** none
++
++<details><summary>Review record</summary>
++
++**Claims checked:** the reply's “Fixed in 90d00c1” claim for round 1 blocker 1 is confirmed by the narrowed L1 rule; its “Not fixed” claim for blocker 2 is confirmed by the unchanged `AGENTS.md` statement and `COMMENTS.md`.
++**Not checked:** GitHub PR state, draft status, and CI; `gh pr view` failed because GitHub CLI is not authenticated, and `git remote -v` returned no remotes.
++**How this review ran:** read `AGENTS.md`, `docs/development.md`, and `docs/lessons.md`, then the diff from `3fb765a` before reading the PR description, issue, earlier review and author reply. Re-review scope was the commits after `3fb765a`, both prior blocking items, and the stale shortstat made false by the new commits. The three review passes shared one context. Ran `bun run check` in detached worktrees at head and `main`; `package.json` has no install script or dependencies. No repository remote was available for GitHub permalinks.
++**Second model:** not needed; the commits under review change documentation only.
++**Method notes:** signal 3, cross-examine §1 gate: `gh pr view --json number,state,isDraft,headRefOid,baseRefName,url` could not run to completion because `gh` requires authentication, and the checkout has no remote; PR state therefore remains unchecked.
++
++</details>
+diff --git a/docs/lessons.md b/docs/lessons.md
+index 31627d1..51f2b17 100644
+--- a/docs/lessons.md
++++ b/docs/lessons.md
+@@ -4,6 +4,14 @@ Mistakes made while building this project, kept so they are not repeated.
+ How to add, scope and retire entries: `docs/development.md`. Newest first.
+ Each rule applies only within its scope.
+ 
++## L1 Test the HTTP surface, not only the pure rules
++
++- **Date:** 2026-12-03. **Status:** active.
++- **What happened:** `GET /api/notes?tag=` returned HTTP 500: `server.ts` passed `tag.trim` (the method, not its result) to `filterByTag`. The unit tests in `test/notes.test.ts` passed, because they never reach `server.ts` (issue 1, PR on `fix/1-filter-by-tag`).
++- **Rule:** A change to a route in `src/server.ts` comes with a test that calls `handle()` with a real `Request` for that route, and checks the status and body.
++- **Scope:** `src/server.ts` and `test/`.
++- **Check:** `test/server.test.ts`.
++
+ <!--
+ Format of an entry. Number them L1, L2, ... and never reuse a number.
+ 
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..46fc34b
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,23 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const get = async (path: string) => {
++  const response = await handle(new Request(`http://localhost${path}`));
++  return { status: response.status, body: await response.json() };
++};
++
++const ids = (notes: { id: number }[]) => notes.map((n) => n.id);
++
++test("GET /api/notes returns all notes, newest first", async () => {
++  const { status, body } = await get("/api/notes");
++  expect(status).toBe(200);
++  expect(ids(body)).toEqual([1, 2, 3, 4]);
++});
++
++test("GET /api/notes?tag= returns the notes with that tag, newest first, in any case", async () => {
++  for (const tag of ["work", "Work"]) {
++    const { status, body } = await get(`/api/notes?tag=${tag}`);
++    expect(status).toBe(200);
++    expect(ids(body)).toEqual([1, 3]);
++  }
++});

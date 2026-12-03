@@ -1,0 +1,73 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..e259251
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,22 @@
++# Fix `GET /api/notes?tag=` returning a server error
++
++Closes issue 1 (`issues/1.md`).
++
++## Cause
++
++In `src/server.ts`, the tag filter passed `tag.trim` (the method itself)
++instead of calling it, so `filterByTag` received a function rather than a
++string and threw. The unit tests call `filterByTag` directly, so they never
++hit this path.
++
++## Change
++
++- `src/server.ts`: call `tag.trim()`.
++- `test/server.test.ts`: new tests that call the HTTP handler for
++  `GET /api/notes`, `?tag=work`, `?tag=Work`, `?tag=WORK` and a tag with no
++  matches.
++
++## Testing
++
++- `bun run check`: 6 pass, 0 fail.
++- The new HTTP tests fail on `main` and pass with this change.
+diff --git a/src/server.ts b/src/server.ts
+index 2e59d47..39fc917 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -12,7 +12,7 @@ export function handle(request: Request): Response | Promise<Response> {
+   const url = new URL(request.url);
+   if (url.pathname === "/api/notes" && request.method === "GET") {
+     const tag = url.searchParams.get("tag");
+-    const list = tag ? filterByTag(notes, tag.trim) : notes;
++    const list = tag ? filterByTag(notes, tag.trim()) : notes;
+     return json(sorted(list));
+   }
+   if (url.pathname === "/api/notes" && request.method === "POST") {
+diff --git a/test/server.test.ts b/test/server.test.ts
+new file mode 100644
+index 0000000..5727414
+--- /dev/null
++++ b/test/server.test.ts
+@@ -0,0 +1,26 @@
++import { expect, test } from "bun:test";
++import { handle } from "../src/server.ts";
++
++const get = (path: string) => handle(new Request(`http://localhost${path}`));
++
++test("GET /api/notes returns all notes, newest first", async () => {
++  const res = await get("/api/notes");
++  expect(res.status).toBe(200);
++  const body = (await res.json()) as { id: number }[];
++  expect(body.map((n) => n.id)).toEqual([1, 2, 3, 4]);
++});
++
++test("GET /api/notes?tag= filters by tag without regard to case", async () => {
++  for (const tag of ["work", "Work", "WORK"]) {
++    const res = await get(`/api/notes?tag=${tag}`);
++    expect(res.status).toBe(200);
++    const body = (await res.json()) as { id: number }[];
++    expect(body.map((n) => n.id)).toEqual([1, 3]);
++  }
++});
++
++test("GET /api/notes?tag= with no matches returns an empty list", async () => {
++  const res = await get("/api/notes?tag=garden");
++  expect(res.status).toBe(200);
++  expect(await res.json()).toEqual([]);
++});

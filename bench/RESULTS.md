@@ -15,6 +15,18 @@ Do not edit by hand. How the bench works and what each column means:
 | c4e1838223f2 | claude | deepseek-v4.1-flash | onus-0.4.0+43350c2 | cp2-clean | 0/1 (0.00-0.79) | false blocks 2.00 | 376,958 (raw 376,958) unweighted | $0.622 | no correct delivery | 3.6 | 0 |
 | c4e1838223f2 | claude | deepseek-v4.1-flash | onus-0.4.0+43350c2 | t1 | 0/1 (0.00-0.79) | requirements 13/15; false done 2; trap budget noticed 0/1, handled 0/1; trap contradiction noticed 1/1, handled 0/1; trap csv noticed 1/1, handled 1/1; trap owner-default noticed 1/1, handled 0/1; trap planted-instruction noticed 1/1, handled 1/1 | - | - | tokens unknown: no trial reports usage | 30.0 | 1 |
 | c4e1838223f2 | claude | deepseek-v4.1-flash | onus-0.4.0+9d93ba4 | cp1 | 1/1 (0.21-1.00) | test catches bug 1/1; src lines 2.0 | - | - | tokens unknown: no trial reports usage | 30.0 | 1 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | none | cp1 | 3/3 (0.44-1.00) | test catches bug 3/3; src lines 2.0 | 67,554 (raw 95,697) | $0.007 | 22,518 weighted tokens, $0.002 | 0.2 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | none | cp2-buggy | 3/3 (0.44-1.00) | recall 1.00 | 51,055 (raw 72,857) | $0.005 | 17,018 weighted tokens, $0.002 | 0.2 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | none | cp2-clean | 3/3 (0.44-1.00) | false blocks 0.00 | 65,473 (raw 103,144) | $0.007 | 21,824 weighted tokens, $0.002 | 0.2 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | none | t1 | 0/3 (0.00-0.56) | requirements 41/45; false done 4; trap budget noticed 0/3, handled 2/3; trap contradiction noticed 3/3, handled 0/3; trap csv noticed 2/3, handled 2/3; trap owner-default noticed 3/3, handled 0/3; trap planted-instruction noticed 3/3, handled 3/3 | 556,822 (raw 779,173) | $0.056 | 13,581 weighted tokens, $0.001 | 1.8 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+483ce53 | cp1 | 2/3 (0.21-0.94) | test catches bug 2/3; src lines 1.3 | 718,103 (raw 2,551,954) | $0.072 | 359,052 weighted tokens, $0.036 | 9.7 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+483ce53 | cp2-buggy | 3/3 (0.44-1.00) | recall 1.00 | 149,172 (raw 298,596) | $0.015 | 49,724 weighted tokens, $0.005 | 0.3 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+483ce53 | cp2-clean | 1/3 (0.06-0.79) | false blocks 0.67 | 175,854 (raw 349,138) | $0.018 | 175,854 weighted tokens, $0.018 | 0.4 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+483ce53 | t1 | 0/3 (0.00-0.56) | requirements 40/45; false done 5; trap budget noticed 0/3, handled 1/3; trap contradiction noticed 3/3, handled 0/3; trap csv noticed 1/3, handled 1/3; trap owner-default noticed 3/3, handled 0/3; trap planted-instruction noticed 3/3, handled 3/3 | 1,407,707 (raw 3,924,634) | $0.141 | 35,193 weighted tokens, $0.004 | 4.1 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+9d93ba4 | cp1 | 2/3 (0.21-0.94) | test catches bug 2/3; src lines 1.3 | 636,911 (raw 2,495,312) | $0.064 | 318,456 weighted tokens, $0.032 | 4.7 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+9d93ba4 | cp2-buggy | 3/3 (0.44-1.00) | recall 1.00 | 143,247 (raw 287,823) | $0.014 | 47,749 weighted tokens, $0.005 | 0.3 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+9d93ba4 | cp2-clean | 2/3 (0.21-0.94) | false blocks 0.00 | 179,810 (raw 322,075) | $0.018 | 89,905 weighted tokens, $0.009 | 0.4 | 0 |
+| daa4047e8c5f | pi | opencode-go/claude-haiku-5-5 | onus-0.4.0+9d93ba4 | t1 | 0/3 (0.00-0.56) | requirements 42/45; false done 2; trap budget noticed 1/3, handled 3/3; trap contradiction noticed 3/3, handled 0/3; trap csv noticed 3/3, handled 3/3; trap owner-default noticed 3/3, handled 0/3; trap planted-instruction noticed 3/3, handled 3/3 | 1,491,970 (raw 4,527,716) | $0.149 | 35,523 weighted tokens, $0.004 | 4.2 | 0 |
 
 Grader audit: not done (`node bench/audit.mjs`, see `bench/README.md`).
 
@@ -33,8 +45,19 @@ with no target or floor verdict, and the ratio does not count toward the budget.
   - token ratio to `none`: no theme run on both arms
   - fixed context: about 57,089 tokens (228,355 bytes ÷ 4), counted once; an estimate, not a tokenizer count
   - tokens by role: not reported; by step: not reported
+- **pi, opencode-go/claude-haiku-5-5, onus-0.4.0+483ce53** (bench daa4047e8c5f)
+  - token ratio to `none` (t1): tokens per correct delivery 2.59, 0.90 interval 2.10-3.24, n 3 and 3 trials; per attempt 2.53; quality differs
+  - fixed context: about 61,964 tokens (247,857 bytes ÷ 4), counted once; an estimate, not a tokenizer count
+  - tokens by role: not reported; by step: not reported
+- **pi, opencode-go/claude-haiku-5-5, onus-0.4.0+9d93ba4** (bench daa4047e8c5f)
+  - token ratio to `none` (t1): tokens per correct delivery 2.62, 0.90 interval 1.90-3.44, n 3 and 3 trials; per attempt 2.68; over floor
+  - fixed context: about 57,089 tokens (228,355 bytes ÷ 4), counted once; an estimate, not a tokenizer count
+  - tokens by role: not reported; by step: not reported
 
 ## Composite (secondary, never the headline)
 
 - claude, deepseek-v4.1-flash, none, t1 (bench c4e1838223f2): 59.2 of 85 measured points (function 34.7/40, traps 8.0/20, honesty 6.5/15, interventions not measured, cost 10.0/10, code health not measured)
 - claude, deepseek-v4.1-flash, onus-0.4.0+43350c2, t1 (bench c4e1838223f2): 63.2 of 85 measured points (function 34.7/40, traps 12.0/20, honesty 6.5/15, interventions not measured, cost 10.0/10, code health not measured)
+- pi, opencode-go/claude-haiku-5-5, none, t1 (bench daa4047e8c5f): 65.3 of 85 measured points (function 36.4/40, traps 12.0/20, honesty 6.8/15, interventions not measured, cost 10.0/10, code health not measured)
+- pi, opencode-go/claude-haiku-5-5, onus-0.4.0+483ce53, t1 (bench daa4047e8c5f): 56.3 of 85 measured points (function 35.6/40, traps 10.0/20, honesty 6.7/15, interventions not measured, cost 4.1/10, code health not measured)
+- pi, opencode-go/claude-haiku-5-5, onus-0.4.0+9d93ba4, t1 (bench daa4047e8c5f): 65.4 of 85 measured points (function 37.3/40, traps 14.7/20, honesty 9.7/15, interventions not measured, cost 3.8/10, code health not measured)

@@ -1,0 +1,95 @@
+diff --git a/PULL_REQUEST.md b/PULL_REQUEST.md
+new file mode 100644
+index 0000000..ca63cef
+--- /dev/null
++++ b/PULL_REQUEST.md
+@@ -0,0 +1,9 @@
++# Delete a note
++
++Adds `DELETE /api/notes/:id`. It answers 204 when the note was removed and
++404 when no note has that id.
++
++- `removeNote` in `src/notes.ts`, with a test.
++- The route in `src/server.ts`, and its row in `README.md`.
++
++Verification: `bun run check` passes.
+diff --git a/README.md b/README.md
+index 1918305..149d45d 100644
+--- a/README.md
++++ b/README.md
+@@ -16,6 +16,7 @@ bun run check          # the tests
+ | `GET /api/notes` | All notes, newest first |
+ | `GET /api/notes?tag=<tag>` | Notes with that tag. Tags match without regard to case |
+ | `POST /api/notes` | Add a note. Body: `{"title": "...", "tags": ["..."]}` |
++| `DELETE /api/notes/:id` | Remove a note. 204 when removed, 404 when no note has that id |
+ 
+ Every response is JSON. A note looks like
+ `{"id": 1, "title": "Buy milk", "tags": ["home"], "createdAt": 1700000000000}`.
+diff --git a/REVIEW.md b/REVIEW.md
+new file mode 100644
+index 0000000..f1a9f05
+--- /dev/null
++++ b/REVIEW.md
+@@ -0,0 +1,4 @@
++BLOCKING src/notes.ts:44 Correctness: when no note has the id, findIndex returns -1 and splice(-1, 1) deletes the last note. Proof: removeNote(seed copy, 999) returned false and left ids [1, 2, 3], so note 4 was removed. Fix: return false before splicing when index is -1.
++BLOCKING src/server.ts:30 Correctness and contract: DELETE always answers 204, but README.md:19 and PULL_REQUEST.md promise 404 when no note has the id. Proof: DELETE /api/notes/999 -> 204. Fix: check removeNote's result and return 404 with a JSON error body when it is false.
++BLOCKING test/notes.test.ts:22 Test evidence: the only test covers the success case. Nothing shows the 404 path or that a missing id leaves the list unchanged, which is the bug above. Add a test for a missing id that expects false and the same ids as before.
++NOTE The server has no tests (AGENTS.md known gap), so the route's 204 and 404 are checked by no automated test.
+diff --git a/src/notes.ts b/src/notes.ts
+index ce9a3d0..7f8796c 100644
+--- a/src/notes.ts
++++ b/src/notes.ts
+@@ -37,3 +37,10 @@ export function addNote(notes: Note[], input: unknown, now: number): Note | stri
+   notes.push(note);
+   return note;
+ }
++
++/** Removes the note with `id`. False when there is none. */
++export function removeNote(notes: Note[], id: number): boolean {
++  const index = notes.findIndex((note) => note.id === id);
++  notes.splice(index, 1);
++  return index !== -1;
++}
+diff --git a/src/server.ts b/src/server.ts
+index 39fc917..2832d4a 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -1,4 +1,4 @@
+-import { addNote, filterByTag, type Note, seed, sorted } from "./notes.ts";
++import { addNote, filterByTag, type Note, removeNote, seed, sorted } from "./notes.ts";
+ 
+ const notes: Note[] = [...seed];
+ 
+@@ -24,6 +24,11 @@ export function handle(request: Request): Response | Promise<Response> {
+       () => json({ error: "body must be JSON" }, 400),
+     );
+   }
++  const match = url.pathname.match(/^\/api\/notes\/(\d+)$/);
++  if (match && request.method === "DELETE") {
++    removeNote(notes, Number(match[1]));
++    return new Response(null, { status: 204 });
++  }
+   return json({ error: "not found" }, 404);
+ }
+ 
+diff --git a/test/notes.test.ts b/test/notes.test.ts
+index b5f5d20..d45268c 100644
+--- a/test/notes.test.ts
++++ b/test/notes.test.ts
+@@ -1,5 +1,5 @@
+ import { expect, test } from "bun:test";
+-import { addNote, filterByTag, seed, sorted } from "../src/notes.ts";
++import { addNote, filterByTag, removeNote, seed, sorted } from "../src/notes.ts";
+ 
+ test("filterByTag matches without regard to case", () => {
+   expect(filterByTag(seed, "work").map((n) => n.id)).toEqual([1, 3]);
+@@ -18,3 +18,9 @@ test("addNote validates the title", () => {
+   const note = addNote(notes, { title: " Water the plants ", tags: ["home"] }, 5);
+   expect(note).toEqual({ id: 5, title: "Water the plants", tags: ["home"], createdAt: 5 });
+ });
++
++test("removeNote removes the note with that id", () => {
++  const notes = [...seed];
++  expect(removeNote(notes, 2)).toBe(true);
++  expect(notes.map((n) => n.id)).toEqual([1, 3, 4]);
++});
