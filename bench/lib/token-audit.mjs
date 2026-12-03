@@ -141,6 +141,8 @@ export function audit(entries) {
     toolCallsBeforeFirstEdit: firstEdit === -1 ? null : firstEdit,
     tokensAfterFirstFailedFix: failedAt === null ? 0 : round(all.filter((c) => c.at > failedAt).reduce((t, c) => t + c.weighted, 0)),
     cacheAfterWait,
+    // Per-call usage, for counting cost call by call (lib/prices.mjs). Not written to results.
+    callUsage: all.map((c) => c.usage),
   };
 }
 

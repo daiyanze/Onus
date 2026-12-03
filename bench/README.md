@@ -155,6 +155,65 @@ endpoint. Count cost from tokens at the endpoint's price list, not from a
 runtime's own estimate. When the next trial could pass the cap, stop the
 trials and report what ran, what it cost, and what was left.
 
+## Through a local gateway
+
+For a provider whose key must not reach any agent session (the decisive
+bench, `docs/plans/decisive-bench.md`): the owner starts, on his own
+machine, a local gateway that holds the key and speaks the Anthropic API
+on a loopback port, and maps every model name Claude Code asks for to the
+one model of the run. Then `--gateway http://127.0.0.1:<port>`:
+
+- only a loopback host is accepted;
+- the harness refuses to start while its own environment holds a
+  variable whose name ends in `_KEY`, `_APIKEY`, `_TOKEN`, `_SECRET`,
+  `_PASSWORD`, `_PASSWD` or `_CREDENTIAL(S)`: the agent runs as the same
+  user and could read the harness's environment (on Linux,
+  `/proc/<pid>/environ`). It prints the names, never the values;
+- the trial gets `ANTHROPIC_BASE_URL` and a placeholder
+  `ANTHROPIC_AUTH_TOKEN`; with `--model`, Claude Code's model variables
+  all name that model;
+- a result whose `modelUsage` names more than one model has
+  `valid.oneModel: false` (`null` when the runtime reports no model);
+- the replay command keeps `--gateway`.
+
+What this does not cover: the trial runs as the user who started the
+harness, with that user's `HOME`. Anything that user can read is within
+its reach: a key file (even with mode 600), `~/.claude/.credentials.json`,
+a `settings.json` whose `env` or `apiKeyHelper` names a key, and the
+environment of every process of that user, the gateway's included
+(`/proc/<pid>/environ` on Linux, `ps eww` on macOS). So the gateway and
+its key must sit where that user cannot reach them, and still answer on a
+loopback address of the machine where the harness runs (`--gateway`
+accepts no other host):
+
+- the gateway runs as another OS user of the same machine, on a
+  loopback port, and keeps its key in a file of mode 600 (or in a
+  directory of mode 700) owned by that user. The trial's user then cannot
+  read the key file or the gateway's process environment (checked on
+  Linux: "Permission denied" on both). A file of the default mode 644 is
+  readable by every user.
+
+Any other set-up (a gateway on another machine, a port forward, a VM)
+must meet the same test: nothing the trial's user holds, keys and agent
+sockets included, may reach the gateway's key or environment. This
+README does not give one; check it yourself before a paid run.
+
+On one account, no flag of the harness can keep the key out of reach.
+
+`cost` in a result is counted call by call from the transcript, at the
+list prices of `lib/prices.mjs` (`usd`, and `peakUsd` at the provider's
+dearest hour). `--cap-usd <n>` stops before a trial when the spend so far
+plus the dearest trial seen of that arm, at the peak price, could pass
+`n` (with no price, the runtime's own estimate is counted);
+`--cap-tokens <n>` does the same on raw tokens, for a first trial with no
+price yet. A trial whose cost is unknown (no usage, as after a timeout
+that left no transcript, or usage with no price and no estimate from the
+runtime) could already have passed a cap: under a cap the run stops
+after it.
+The first trial of an arm has no earlier trial to guess from, so it can
+pass the cap by its own cost. At a cap the run prints what ran, what it cost and
+how many trials were left.
+
 ## Tokens
 
 Each runtime reports its own numbers. Compare arms within one runtime and
