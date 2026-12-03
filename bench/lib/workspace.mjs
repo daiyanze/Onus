@@ -19,8 +19,8 @@ const overlay = (from, to) => cpSync(join(BENCH, from), to, { recursive: true })
  * A fresh git repository for `checkpoint`. Returns its path, the commit the
  * graders compare against, and what the method install resolved.
  */
-export function prepare(checkpoint, method) {
-  if (isTheme(checkpoint)) return prepareTheme(checkpoint, method);
+export function prepare(checkpoint, method, arm = "onus") {
+  if (isTheme(checkpoint)) return prepareTheme(checkpoint, method, arm);
   if (!CHECKPOINTS.includes(checkpoint)) throw new Error(`unknown checkpoint ${checkpoint}`);
   const dir = mkdtempSync(join(tmpdir(), "notes-"));
   overlay("fixture", dir);
@@ -28,7 +28,7 @@ export function prepare(checkpoint, method) {
     rmSync(join(dir, "issues"), { recursive: true, force: true });
     overlay("patches/cp2-base", dir);
   }
-  const installed = method ? install(method, dir, join(BENCH, "fixture-rules")) : null;
+  const installed = method ? install(method, dir, join(BENCH, "fixture-rules"), { arm }) : null;
   git(dir, ["init", "-q"]);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "Initial commit"]);
@@ -48,13 +48,13 @@ export function prepare(checkpoint, method) {
  * A method arm gets rules written for a new project (the theme's own
  * `rules/`, else `themes/rules/`), not the notes app's.
  */
-function prepareTheme(theme, method) {
+function prepareTheme(theme, method, arm) {
   const src = join(BENCH, "themes", theme);
   if (!existsSync(join(src, "REQUIREMENTS.md"))) throw new Error(`unknown theme ${theme}: no bench/themes/${theme}/REQUIREMENTS.md`);
   const dir = mkdtempSync(join(tmpdir(), "project-"));
   for (const f of ["REQUIREMENTS.md", "HOUSE-RULES.md"]) cpSync(join(src, f), join(dir, f));
   const rules = existsSync(join(src, "rules")) ? join(src, "rules") : join(BENCH, "themes/rules");
-  const installed = method ? install(method, dir, rules, { force: true }) : null;
+  const installed = method ? install(method, dir, rules, { force: true, arm }) : null;
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "Initial commit"]);

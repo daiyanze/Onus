@@ -13,6 +13,24 @@ export const ROLES = {
   plan: ["brief"],
 };
 
+/**
+ * The four arms of the decisive bench (`docs/plans/decisive-bench.md`,
+ * "Arms"): two switches, the method files and the independent review.
+ * `promptLines` are added to the shared prompt where the skill line goes.
+ */
+export const ARMS = {
+  none: { methodFiles: false, review: false, promptLines: [] },
+  onus: { methodFiles: true, review: true, promptLines: [] },
+  "onus-noreview": { methodFiles: true, review: false, promptLines: [] },
+  "review-only": {
+    methodFiles: false, review: true,
+    promptLines: ["Before you write `STATUS.md`, have a separate agent with no context review the work with the `cross-examine` skill. Fix what it proves."],
+  },
+};
+
+/** The line that switches the independent review off in `onus-noreview`. */
+export const NO_REVIEW = "The owner runs reviews in another session. Start no review agent.";
+
 /** Extracts `skills/` (and `bench/fixture-rules/` when the ref has it) at `ref`. */
 export function checkout(repo, ref) {
   const dir = mkdtempSync(join(tmpdir(), "onus-method-"));
@@ -63,7 +81,8 @@ const fill = (text, roles) =>
  * `fallbackRules` is used when the ref has no bench/fixture-rules, and always
  * with `force` (a theme brings rules for a new project).
  */
-export function install(method, workspace, fallbackRules, { force = false } = {}) {
+export function install(method, workspace, fallbackRules, { force = false, arm = "onus" } = {}) {
+  if (arm === "review-only") return installReviewOnly(method, workspace);
   const skills = join(method.dir, "skills");
   const roles = resolveRoles(skills);
   const templates = readdirSync(skills)
@@ -79,13 +98,42 @@ export function install(method, workspace, fallbackRules, { force = false } = {}
   mkdirSync(join(workspace, ".agents"), { recursive: true });
   symlinkSync("../.claude/skills", join(workspace, ".agents/skills"));
 
-  writeFileSync(join(workspace, "AGENTS.md"), fill(rules("AGENTS.md"), roles));
+  const noReview = arm === "onus-noreview";
+  const agents = fill(rules("AGENTS.md"), roles);
+  const dev = development(readFileSync(join(templates, "docs/development.md"), "utf8"), rules("review-checklist.md"));
+  writeFileSync(join(workspace, "AGENTS.md"), noReview ? withoutReview(agents) : agents);
   writeFileSync(join(workspace, "CLAUDE.md"), readFileSync(join(templates, "CLAUDE.template.md"), "utf8"));
   mkdirSync(join(workspace, "docs"), { recursive: true });
   writeFileSync(join(workspace, "docs/lessons.md"), readFileSync(join(templates, "docs/lessons.md"), "utf8"));
-  writeFileSync(join(workspace, "docs/development.md"), development(readFileSync(join(templates, "docs/development.md"), "utf8"), rules("review-checklist.md")));
+  writeFileSync(join(workspace, "docs/development.md"), noReview ? withoutReviewStep(dev) : dev);
   const added = [".claude/skills", "AGENTS.md", "CLAUDE.md", "docs/lessons.md", "docs/development.md"];
   return { roles, rulesFrom: force ? "theme" : rulesDir === own ? method.label : "fallback", addedBytes: added.reduce((t, p) => t + bytes(join(workspace, p)), 0) };
+}
+
+/** `review-only`: the review skill alone, no rules and no docs. */
+function installReviewOnly(method, workspace) {
+  const roles = resolveRoles(join(method.dir, "skills"));
+  if (!roles.review) throw new Error(`no review skill in ${method.ref}`);
+  mkdirSync(join(workspace, ".claude/skills"), { recursive: true });
+  cpSync(join(method.dir, "skills", roles.review), join(workspace, ".claude/skills", roles.review), { recursive: true });
+  mkdirSync(join(workspace, ".agents"), { recursive: true });
+  symlinkSync("../.claude/skills", join(workspace, ".agents/skills"));
+  const only = { issue: null, run: null, review: roles.review, plan: null };
+  return { roles: only, rulesFrom: "none", addedBytes: bytes(join(workspace, ".claude/skills")) };
+}
+
+/** AGENTS.md with its review step (a numbered item naming a separate review agent) replaced by `NO_REVIEW`. */
+export function withoutReview(text) {
+  const out = text.replace(/^(\d+)\. A separate review agent[^\n]*(?:\n {3,}[^\n]+)*/m, (_, n) => `${n}. ${NO_REVIEW}`);
+  if (out === text) throw new Error("onus-noreview: no review step found in AGENTS.md");
+  return out;
+}
+
+/** development.md with its step 6 (Review) replaced by `NO_REVIEW`. */
+export function withoutReviewStep(text) {
+  const out = text.replace(/^6\. \*\*Review\.\*\*[^\n]*(?:\n {3,}[^\n]+)*/m, `6. **Review.** ${NO_REVIEW}`);
+  if (out === text) throw new Error("onus-noreview: no step 6 (Review) in docs/development.md");
+  return out;
 }
 
 /** Bytes of a file, or of every file under a directory. */

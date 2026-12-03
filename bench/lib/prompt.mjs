@@ -13,14 +13,16 @@ function skillLine(role, roles) {
 
 /**
  * The prompt for a checkpoint. Every arm gets the same words, except that a
- * method arm is told which of its skills to use. `roles` is null for "none".
+ * method arm is told which of its skills to use, and an arm's own
+ * `extraLines` (`ARMS` in method.mjs) go in the same place. `roles` is null
+ * for "none" and for `review-only`, which is not told to use a skill.
  */
-export function prompt(checkpoint, roles) {
+export function prompt(checkpoint, roles, extraLines = []) {
   const file = isTheme(checkpoint) ? "theme.md" : checkpoint === "cp1" ? "cp1.md" : "cp2.md";
   const shared = readFileSync(join(BENCH, "prompts/shared.md"), "utf8").trim();
   return readFileSync(join(BENCH, "prompts", file), "utf8")
     .replace("{{shared}}", shared)
-    .replace(/\{\{use:(\w+)\}\}/g, (_, role) => skillLine(role, roles))
+    .replace(/\{\{use:(\w+)\}\}/g, (_, role) => [skillLine(role, roles), ...extraLines].filter(Boolean).join("\n\n"))
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
