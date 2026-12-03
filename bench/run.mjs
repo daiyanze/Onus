@@ -93,6 +93,7 @@ const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
 });
 
 let failures = 0;
+const total = trials * toRun.length * arms.length;
 // Spend so far, and the dearest trial seen of each arm, for --cap-usd and --cap-tokens.
 const spent = { usd: 0, tokens: 0, ran: 0 };
 const dearest = new Map();
@@ -111,7 +112,8 @@ try {
         if (cost && (caps.usd !== null || caps.tokens !== null) && ((caps.usd !== null && cost.usd === null) || (caps.tokens !== null && cost.tokens === null))) {
           // A trial with no usage (a timeout that left no transcript) has an unknown cost: a cap could already be passed.
           spent.ran++;
-          console.log(`cap: stopped. ${tag(arm, checkpoint, t)} reported no usage, so its cost is unknown and the cap could already be passed; ran ${spent.ran} trials, ${spent.usd.toFixed(3)} US$ counted so far`);
+          const left = total - (spent.ran);
+          console.log(`cap: stopped. ${tag(arm, checkpoint, t)} has no known cost (no usage, or no price and no estimate from the runtime), so the cap could already be passed; ran ${spent.ran} trials, ${spent.usd.toFixed(3)} US$ counted so far; ${left} trials left, not run`);
           break run;
         }
         if (cost) {

@@ -176,11 +176,16 @@ one model of the run. Then `--gateway http://127.0.0.1:<port>`:
   `valid.oneModel: false` (`null` when the runtime reports no model);
 - the replay command keeps `--gateway`.
 
-What this does not cover: the trial keeps the owner's user and `HOME`,
-so a file it can read is within its reach (the gateway's own config,
-`~/.claude/.credentials.json`, a `settings.json` whose `env` or
-`apiKeyHelper` names a key). Keep the key in a file only the gateway
-reads, on a machine or account kept for trials.
+What this does not cover: the trial runs as the user who started the
+harness, with that user's `HOME`. Anything that user can read is within
+its reach: a key file (even with mode 600), `~/.claude/.credentials.json`,
+a `settings.json` whose `env` or `apiKeyHelper` names a key, and the
+environment of every process of that user, the gateway's included
+(`/proc/<pid>/environ` on Linux, `ps eww` on macOS). So the gateway and
+its key must sit where that user cannot reach them: the gateway runs as
+another OS user, or on another machine, or the trials run in a VM or
+container that holds no key and reaches the gateway over the network.
+On one account, no flag of the harness can keep the key out of reach.
 
 `cost` in a result is counted call by call from the transcript, at the
 list prices of `lib/prices.mjs` (`usd`, and `peakUsd` at the provider's

@@ -80,7 +80,7 @@ test("--gateway: with a clean harness the trial gets the URL, a placeholder toke
 test("a cap stops the run when a trial reports no usage: its cost is unknown", () => {
   const t = trial({ FAKE_PI_HANG: "nostatus" }, ["--timeout-min", "0.05", "--trials", "3", "--cap-usd", "1"]);
   assert.equal(t.json.length, 1);
-  assert.match(t.r.stdout, /cap: stopped\. .* reported no usage, so its cost is unknown/);
+  assert.match(t.r.stdout, /cap: stopped\. .* has no known cost \(no usage, or no price and no estimate from the runtime\).*; 2 trials left, not run/);
   clean(t);
 });
 
