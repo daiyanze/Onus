@@ -18,8 +18,8 @@ export const WAIT_MS = 4 * 60_000;
 const EDITS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const REVIEW = /cross-examine|\breview/i;
 // Roles of a subagent, from its first prompt (`docs/plans/decisive-bench.md`, "Measures"). Only a prompt
-// that names `cross-examine` makes a reviewer; "review" alone does not.
-const ROLE_RULES = [["reviewer", /cross-examine/i], ["checks", /acceptance checks?/i], ["challenger", /challenger/i]];
+// that names `cross-examine` or `examine` makes a reviewer; "review" alone does not.
+const ROLE_RULES = [["reviewer", /cross-examine|\bexamine\b/i], ["checks", /acceptance checks?/i], ["challenger", /challenger/i]];
 const subagentRole = (prompt, id) => ROLE_RULES.find(([, re]) => re.test(prompt))?.[0] ?? `subagent-${id}`;
 const TESTS = /\b(npm (run )?(test|check)|npm run test:\w+|bun test|node --test|npx (vitest|jest)|vitest|jest|pytest|go test|cargo test|make (test|check))\b/;
 

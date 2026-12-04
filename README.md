@@ -221,6 +221,11 @@ node scripts/onus.mjs run <sprint> \
   --continue 'claude -p --continue "$ONUS_PROMPT"'
 ```
 
+The plugin also ships a Stop hook (`hooks/hooks.json`, `onus verify
+--hook`). It is an option: on a branch `onus/<sprint>` it keeps the
+agent in one session until verify passes, which saves a new start.
+`onus run` and CI do not need it.
+
 Add the permission flags of your runtime to each command; an agent with
 no screen cannot ask for a permission. `ONUS_START` and `ONUS_CONTINUE`
 in the environment do the same as the two flags. Another runtime needs

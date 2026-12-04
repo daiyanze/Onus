@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { EXIT, NO_PROGRESS, addCheck, ci, lock, run, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, addCheck, lock, run, verify } from "./onus.mjs";
+import { ci } from "./onus-more.mjs";
 
 const CHECK = 'grep -q hello app.txt && echo "app.txt says hello"\n';
 
