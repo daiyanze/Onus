@@ -13,7 +13,8 @@
 // verify: 0 pass, 1 fail, 2 tamper, 3 blocked. Plan: docs/plans/assurance-layer.md.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -240,16 +241,29 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
   return { ...r, attempts: max, note: `stopped after ${max} starts` };
 }
 
-/** The identity of a sprint's first lock: the lock file of the plan commit. `--add` does not change it. */
+/** The plan commit of a sprint and the identity of its first lock. `--add` does not change them. */
 function firstLock(root, sprint) {
   const rel = `${sprintDir(sprint)}/LOCK.json`;
   const plan = lines(tryGit(root, "log", "--diff-filter=A", "--format=%H", "--", rel)).pop();
-  return plan ? tryGit(root, "rev-parse", `${plan}:${rel}`) : null;
+  return plan ? { plan, rel, id: tryGit(root, "rev-parse", `${plan}:${rel}`) } : null;
+}
+
+/** Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there. */
+function provePlan(root, sprint, first, timeoutMs) {
+  const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
+  try {
+    git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
+    const { checks } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
+    return checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass).map((c) => `passes at the plan commit: ${c.file}`);
+  } finally {
+    tryGit(root, "worktree", "remove", "--force", dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
  * The gate of a pull request, run at its head: verify each sprint that the
- * diff from `base` touches, with the evidence required. `memory` is a folder
+ * diff from `base` touches, with the evidence required, and prove its plan commit. `memory` is a folder
  * that CI keeps between runs: it holds each sprint's first lock, so a plan
  * commit that is made again by rewritten history is tamper.
  */
@@ -261,13 +275,13 @@ export function ci(root, { base, memory = null, timeoutMs = 120_000, say = conso
   const results = sprints.map((sprint) => {
     const note = memory ? join(memory, sprint) : null;
     const first = firstLock(root, sprint);
-    const forged = note && existsSync(note) && readFileSync(note, "utf8").trim() !== first;
-    if (note && first && !existsSync(note)) { mkdirSync(memory, { recursive: true }); writeFileSync(note, `${first}\n`); }
-    // Two sprints or more: a sprint branch on its way to main. The work of one sprint is before the plan commit of the next, so no base.
-    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false });
-    const result = forged ? "tamper" : r.result;
+    const forged = note && existsSync(note) && readFileSync(note, "utf8").trim() !== first?.id;
+    if (note && first && !existsSync(note)) { mkdirSync(memory, { recursive: true }); writeFileSync(note, `${first.id}\n`); }
+    const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false });
+    const early = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs) : [];
+    const result = forged || early.length ? "tamper" : r.result;
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
-    for (const line of [...r.found.map((f) => `tamper: ${f}`), ...r.failing.map((f) => `FAIL ${f}`)]) say(`  ${line}`);
+    for (const line of [...r.found, ...early].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`))) say(`  ${line}`);
     return result;
   });
   const result = ["tamper", "fail", "blocked"].find((x) => results.includes(x)) ?? "pass";
