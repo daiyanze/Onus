@@ -17,7 +17,8 @@ file.
 
 1. **Branch.** Give the work a short name, `<sprint>` (lower case, no
    spaces). Make the branch `onus/<sprint>` from the base branch.
-2. **Workflow.** Beside this file: `workflows/feature.md` for new
+2. **Workflow.** The project's own are in `.onus/workflows/`; look
+   there first. Beside this file: `workflows/feature.md` for new
    behaviour, `bugfix.md` for a reported defect, `examine.md` to judge a
    PR or a diff. Read the one that fits and copy its Steps into your
    task list. A skipped step stays, with its reason.
