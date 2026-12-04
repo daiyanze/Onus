@@ -105,7 +105,11 @@ export function addCheck(root, sprint, file, { timeoutMs = 120_000 } = {}) {
   if (!isCheck(file) || !existsSync(join(root, dir, file))) throw new Stop(`${file} is not a check in ${dir}`);
   if (current.files[file]) throw new Stop(`${file} is locked already`);
   const r = runCheck(root, `${dir}/${file}`, timeoutMs);
-  if (r.pass) throw new Stop(`${file} passes now. A new check must fail at the current work.`);
+  if (r.pass) {
+    // A finding with no failing check is dropped, and counted.
+    writeLock(root, sprint, { ...current, dropped: (current.dropped ?? 0) + 1 });
+    throw new Stop(`${file} passes now. A new check must fail at the current work. Dropped.`);
+  }
   current.files[file] = sha(readFileSync(join(root, dir, file)));
   current.added.push({ file, failExit: r.exit, failOutput: r.output });
   return { id: writeLock(root, sprint, current), checks: current.checks.length + current.added.length };
@@ -161,7 +165,7 @@ function coverage(root, sprint) {
 
 const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
 
-function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom }) {
+function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom, findings }) {
   const passed = rows.filter((r) => r.pass).length;
   const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ...(r.pictures ?? []).map((f) => `![${f}](${sprint}/${r.file}/${f})`), ""].join("\n");
   const notPassed = rows.filter((r) => !r.pass);
@@ -170,6 +174,7 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
     `**${result}${note ? `: ${note}` : ""}** · ${passed} of ${rows.length} checks pass · head ${head} · plan ${plan ?? "none"} · lock ${id}`,
     `${meta.when} · onus ${meta.onus} · node ${process.version} · runtime ${meta.runtime} · model ${meta.model}`, "",
     ...(open.length ? ["## No check proves these", "", ...open, ""] : []),
+    ...(findings ? [`Findings: ${findings}`, ""] : []),
     ...(symptom ? [`Reported symptom, seen in a check before the work: \`${symptom}\``, ""] : []),
     "## Request", "", ...request.split("\n").map((l) => `> ${l}`), "",
     ...(found.length ? ["## Tamper", "", ...found.map((f) => `- ${f}`), ""] : []),
@@ -232,7 +237,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       && lines(tryGit(root, "diff", "--name-only", was[3], "HEAD") ?? "x").every((f) => f.startsWith("evidence/"));
     if (!same) {
       mkdirSync(join(root, "evidence"), { recursive: true });
-      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom }));
+      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "" }));
     }
     appendFileSync(logPath, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck })}\n`);
   }
