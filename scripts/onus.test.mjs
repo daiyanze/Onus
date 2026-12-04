@@ -334,7 +334,7 @@ test("the CLI runs main through a symbolic link to its folder (#249)", () => {
   const cli = (dir) => spawnSync(process.execPath, [join(dir, "onus.mjs"), "--version"], { encoding: "utf8" });
   const real = cli(scripts);
   const linked = cli(join(tmp, "link"));
-  assert.match(real.stderr, /usage/);
+  assert.match(real.stderr, /^onus: /);
   assert.equal(linked.status, real.status);
   assert.equal(linked.stderr, real.stderr);
   rmSync(tmp, { recursive: true });
