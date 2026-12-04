@@ -6,7 +6,7 @@ true. If code and this file disagree, fix one of them in the same PR.
 ## What this is
 
 Onus is a development method for coding agents, shipped as Agent Skills:
-`onus`, `charter`, `take-case`, `docket`, `cross-examine`, `brief`,
+`onus`, `spec`, `charter`, `take-case`, `docket`, `cross-examine`, `brief`,
 `evidence-kit` and `petition` under `skills/`. The skill `onus` uses one
 script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
 additions beside it in `scripts/onus-more.mjs`. Projects copy those skills; this repository

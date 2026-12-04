@@ -3,6 +3,7 @@
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and what it bought
+//   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,6 +122,26 @@ export async function tokens(root, sprint, files) {
     ...rows.map(([part, n, bought, worth]) => `| ${part} | ${n} | ${Math.round((n / total) * 100)}% | ${bought}${n > 0 && !worth ? " `waste?`" : ""} |`)].join("\n");
 }
 
+const SPEC_PARTS = ["Direction", "Core problems", "Non-goals", "Done looks like", "Areas"];
+const STATES = ["decided", "left to the model", "later"];
+
+/** The faults of `acceptance/SPEC.md`: its length, its five parts, a state for each area, a check file for each scene. */
+export function specFaults(root, text) {
+  const rows = text.split("\n");
+  const at = SPEC_PARTS.map((l) => rows.findIndex((r) => r.trim().toLowerCase() === `## ${l.toLowerCase()}`));
+  const faults = partFaults(SPEC_PARTS, at);
+  if (count(text) > 50) faults.unshift(`${count(text)} lines: a spec is 50 lines at most`);
+  const table = at[4] < 0 ? [] : rows.slice(at[4] + 1).filter((r) => r.startsWith("|")).map((r) => r.split("|").slice(1, -1).map((c) => c.trim())).filter((c) => !/^-+$/.test(c[0]) && !/^area$/i.test(c[0]));
+  for (const [area, state = "", third = ""] of table) {
+    if (!state) faults.push(`area ${area}: no state (decided, left to the model, or later)`);
+    else if (!STATES.includes(state.toLowerCase())) faults.push(`area ${area}: the state \`${state}\` is not decided, left to the model or later`);
+    else if (state.toLowerCase() === "later" && !third) faults.push(`area ${area}: later names no sprint`);
+  }
+  if (at[4] >= 0 && table.length < 10) faults.push(`${table.length} areas in the table: each of the 10 areas needs a row`);
+  for (const f of new Set(text.match(/acceptance\/[\w.-]+\/\d+-[\w.-]+/g) ?? [])) if (!existsSync(join(root, f))) faults.push(`${f} is not there: each scene names a check that exists`);
+  return faults;
+}
+
 export function main(command, args, root, timeoutMs) {
   if (command === "ci") {
     const base = flag(args, "--base");
@@ -134,6 +155,14 @@ export function main(command, args, root, timeoutMs) {
     const [sprint, ...files] = args;
     if (!sprint || !files.length || !files.every((f) => existsSync(f))) throw new Stop("usage: onus tokens <sprint> <transcript.jsonl>...  Give the transcript files of the sprint's session and of its subagents.");
     return tokens(root, sprint, files).then((table) => { console.log(table); return 0; });
+  }
+  if (command === "spec") {
+    const file = join(root, "acceptance", "SPEC.md");
+    if (!existsSync(file)) throw new Stop("no acceptance/SPEC.md");
+    const faults = specFaults(root, readFileSync(file, "utf8"));
+    for (const f of faults) console.error(`spec: ${f}`);
+    if (!faults.length) console.log("spec: ok, acceptance/SPEC.md");
+    return faults.length ? 1 : 0;
   }
   if (command === "note") {
     const [file] = args;
