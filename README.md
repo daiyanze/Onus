@@ -165,6 +165,29 @@ paths, strike any proposed invariant you do not want. Then merge.
 Each issue ends as a pull request with green CI and an independent review
 comment. You read the comment and merge.
 
+## Runtimes for `onus run`
+
+`onus run` is the loop outside the agent. It starts the agent, runs
+`onus verify` when the agent exits, and continues the same session with
+the checks that did not pass. It takes the two commands of a runtime as
+configuration. The prompt is in `$ONUS_PROMPT`.
+
+| Runtime | Start | Continue the same session | Probe |
+| --- | --- | --- | --- |
+| Claude Code | `claude -p "$ONUS_PROMPT"` | `claude -p --continue "$ONUS_PROMPT"` | not confirmed yet |
+| Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
+
+```bash
+node scripts/onus.mjs run <sprint> \
+  --start 'claude -p "$ONUS_PROMPT"' \
+  --continue 'claude -p --continue "$ONUS_PROMPT"'
+```
+
+Add the permission flags of your runtime to each command; an agent with
+no screen cannot ask for a permission. `ONUS_START` and `ONUS_CONTINUE`
+in the environment do the same as the two flags. Another runtime needs
+only its own two commands.
+
 ## 📚 The skills
 
 The names come from a courtroom, because the method is about who has to
