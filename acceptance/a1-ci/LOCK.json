@@ -12,7 +12,8 @@
     "6-added-check-memory.mjs": "ba89edb570d53244021bd39d9b648e75ad767043024d8b7acf8722b95fbbff05",
     "7-touched-sprints.mjs": "86a6ae306be124584c11aeced782403933f70102e86d8797edaa8cbbbd3a32b7",
     "REQUEST.md": "542ed4af3814622da7184386a732096d17d36b069b2ced461421b4b504c8b5c6",
-    "lib.mjs": "850f0add569cf1544c8ae0c39756b99abdc4da0a541c907d67f362e0d4746d73"
+    "lib.mjs": "850f0add569cf1544c8ae0c39756b99abdc4da0a541c907d67f362e0d4746d73",
+    "8-memory-artifact.mjs": "63c307ce1f6fc1b79231d136cae978f6d40cb7f8b4842cc7826fe827627983e7"
   },
   "checks": [
     {
@@ -51,5 +52,11 @@
       "failOutput": "not met: a PR that touches no sprint: wanted exit 0 and a last line \"ci: \", got exit 1 and \"\" (onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint>)"
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "8-memory-artifact.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the workflow uses actions/cache: a pull_request_target run cannot write the cache"
+    }
+  ]
 }

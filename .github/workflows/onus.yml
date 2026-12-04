@@ -1,7 +1,8 @@
 name: onus
 
 # The gate of this repository's pull requests. pull_request_target: GitHub
-# takes this file and onus-verify.yml from the base branch.
+# takes this file from the default branch, so it runs only after it is in
+# main. A public repository must also allow this event (README, "Setup").
 
 on:
   pull_request_target:
@@ -9,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   onus:

@@ -4,18 +4,19 @@ name: onus-verify
 # `onus verify <sprint> --base <base> --require-evidence` for each sprint
 # that the pull request touches. The result of the job is the one status.
 #
-# Call it from a workflow that runs on pull_request_target. Then GitHub
-# takes the caller and this file from the base branch, and the pull
-# request cannot change its own gate. The gate script comes from
+# Call it from a workflow that runs on pull_request_target, on the default
+# branch. GitHub takes the caller from the default branch for each pull
+# request, so the pull request cannot change its own gate. The gate script comes from
 # `onus-ref`, not from the pull request.
 #
 # The job runs the checks of the pull request, so its token can only read,
 # and it does not run for a pull request from a fork.
 #
-# Memory: the first lock of each sprint is kept in a cache for each pull
-# request. A plan commit that is made again by rewritten history is then
-# tamper. GitHub removes a cache that is not used for 7 days; after that
-# the next run is a first run again.
+# Memory: the first lock of each sprint is kept as an artifact for each
+# pull request (a pull_request_target run cannot write the Actions cache).
+# A plan commit that is made again by rewritten history is then tamper.
+# GitHub removes an artifact after 90 days; after that the next run is a
+# first run again.
 
 on:
   workflow_call:
@@ -35,6 +36,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   verify:
@@ -66,11 +68,22 @@ jobs:
           SETUP: ${{ inputs.setup }}
         run: sh -c "$SETUP"
       - name: The first lock of each sprint, from the earlier runs
-        uses: actions/cache/restore@v4
-        with:
-          path: memory
-          key: onus-memory-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: onus-memory-${{ github.event.pull_request.number }}-
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NAME: onus-memory-${{ github.event.pull_request.number }}
+        run: |
+          # Oldest first, and unzip does not write over a file: the first value of a sprint wins.
+          # Only an artifact of a pull_request_target run counts; a workflow in the pull request cannot make one.
+          mkdir -p memory
+          gh api "repos/$REPO/actions/artifacts?name=$NAME&per_page=100" \
+            --jq '.artifacts | sort_by(.created_at) | .[] | select(.expired | not) | "\(.id) \(.workflow_run.id)"' |
+          while read -r id run; do
+            [ "$(gh api "repos/$REPO/actions/runs/$run" --jq .event)" = pull_request_target ] || continue
+            gh api "repos/$REPO/actions/artifacts/$id/zip" > memory.zip
+            unzip -qn memory.zip -d memory
+          done
       - name: onus ci
         id: ci
         working-directory: pr
@@ -87,7 +100,8 @@ jobs:
           exit "$status"
       - name: Keep the first locks for the next run
         if: always() && steps.ci.outputs.changed == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/upload-artifact@v4
         with:
+          name: onus-memory-${{ github.event.pull_request.number }}
           path: memory
-          key: onus-memory-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 90
