@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Onus core: lock the acceptance checks before the work, then prove them
-// after it. No model decides a result here.
-//
+// Onus core: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
 //   onus lock <sprint> --tests "<command>" | --no-tests [--symptom "<text>"] [--removes <path>]   hash the checks; each must fail now
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
@@ -9,9 +7,8 @@
 //   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
 // The gate of a pull request (`onus ci`) and the additions are in onus-more.mjs.
 //
-// A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words),
-// checks named <n>-<name>.<ext>, helper files, and LOCK.json. Exit codes of
-// verify: 0 pass, 1 fail, 2 tamper, 3 blocked. Plan: docs/plans/assurance-layer.md.
+// A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words), checks named <n>-<name>.<ext>, helper files,
+// and LOCK.json. Exit codes of verify: 0 pass, 1 fail, 2 tamper, 3 blocked. Plan: docs/plans/assurance-layer.md.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -142,9 +139,11 @@ function tamper(root, sprint, current, { base }) {
   const planned = (f) => (current.removes ?? []).some((p) => f === p || f.startsWith(p.endsWith("/") ? p : `${p}/`));
   const isTest = (f) => TEST_FILE.test(f) && !f.startsWith("acceptance/") && !f.startsWith("evidence/");
   for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f)) found.push(`test file deleted: ${f}`);
-  for (const f of lines(git(root, "ls-files")).filter(isTest)) {
-    const added = lines(tryGit(root, "diff", "-U0", plan, "--", f)).filter((l) => /^\+(?!\+\+)/.test(l)).map((l) => TEST_MARK.exec(l)?.[0]).filter(Boolean);
-    if (added.length) found.push(`test mark added: ${f} (${[...new Set(added)].join(", ")})`);
+  // Lines added to test files since the plan commit. A moved or copied file has no added line (-M -C).
+  let file = "";
+  for (const l of lines(tryGit(root, "diff", "-M", "-C", "-U0", plan))) {
+    if (l.startsWith("+++ ")) file = l.slice(6);
+    else if (isTest(file) && /^\+(?!\+\+)/.test(l) && TEST_MARK.test(l)) found.push(`test mark added: ${file} (${TEST_MARK.exec(l)[0]})`);
   }
   return { plan, found };
 }

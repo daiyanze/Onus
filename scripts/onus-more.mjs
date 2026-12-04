@@ -57,7 +57,9 @@ export function ci(root, { base, memory = null, requireSprint = false, timeoutMs
   });
   // A sprint note that the pull request changes must be a good note.
   for (const f of changed.filter((c) => /^notes\/[^/]+\.md$/.test(c) && existsSync(join(root, c)))) {
-    const faults = noteFaults(root, readFileSync(join(root, f), "utf8"));
+    const text = readFileSync(join(root, f), "utf8");
+    if (!NOTE_PARTS.some((l) => text.includes(`**${l}`))) continue; // a file in notes/ that is not a sprint note
+    const faults = noteFaults(root, text);
     say(`ci: ${f}: ${faults.length ? "fail" : "pass"}`);
     for (const line of faults) say(`  FAIL ${line}`);
     if (faults.length) results.push("fail");
