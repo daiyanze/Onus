@@ -1,7 +1,7 @@
 # Evidence: a1-status
 
-**pass** · 4 of 4 checks pass · head 5e4a542 · plan 88e3b77 · lock f5cdd817d47b
-2026-12-04T08:46:00.926Z · onus 0.5.0 · node v22.23.5 · runtime claude-code-cloud · model claude-fable-5-2
+**pass** · 4 of 4 checks pass · head b646450 · plan 88e3b77 · lock f5cdd817d47b
+2026-12-04T09:01:12.495Z · onus 0.5.0 · node v22.23.5 · runtime claude-code-cloud · model claude-fable-5-2
 
 ## Request
 
