@@ -2,10 +2,11 @@
 // scripts/onus.mjs hands the command line to `main` here.
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
+//   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and what it bought
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { EXIT, Stop, flag, git, lines, runCheck, sprintDir, tryGit, verify } from "./onus.mjs";
 
 /** The plan commit of a sprint and the identity of its first lock. `--add` does not change them. */
@@ -93,6 +94,33 @@ export function noteFaults(root, text) {
   return faults;
 }
 
+/**
+ * The token report of one sprint, from Claude Code transcripts: a row for each part, with its weighted tokens,
+ * its share, and what it bought. A part with tokens and nothing bought is marked `waste?`.
+ */
+export async function tokens(root, sprint, files) {
+  const { auditFiles } = await import("../bench/lib/token-audit.mjs");
+  const a = auditFiles(files);
+  const lockPath = join(root, sprintDir(sprint), "LOCK.json");
+  const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, "utf8")) : { checks: [], added: [] };
+  const logPath = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const runs = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
+  const of = (role) => Math.round(a.byRole[role]?.weighted ?? 0);
+  const total = of("writer") + of("checks") + of("reviewer") || 1;
+  const checks = lock.checks.length + lock.added.length;
+  const stops = runs.filter((r) => r.result === "fail" || r.result === "blocked").length;
+  const tamper = runs.filter((r) => r.result === "tamper").length;
+  const rows = [
+    ["Writer", of("writer"), "the delivery", true],
+    ["Author", of("checks"), `${checks} checks, each failing before the work`, checks > 0],
+    ["Cross-examination", of("reviewer"), `${lock.added.length} findings kept as checks, ${lock.dropped ?? 0} dropped`, lock.added.length > 0],
+    ["Gate", 0, `${stops} stops where verify did not pass, ${tamper} tamper refusals`, true],
+    ["Rework (in the writer's tokens)", Math.round(a.tokensAfterFirstFailedFix), "the fixes after the first failed fix", true],
+  ];
+  return ["| Part | Tokens | Share | What it bought |", "| --- | ---: | ---: | --- |",
+    ...rows.map(([part, n, bought, worth]) => `| ${part} | ${n} | ${Math.round((n / total) * 100)}% | ${bought}${n > 0 && !worth ? " `waste?`" : ""} |`)].join("\n");
+}
+
 export function main(command, args, root, timeoutMs) {
   if (command === "ci") {
     const base = flag(args, "--base");
@@ -101,6 +129,11 @@ export function main(command, args, root, timeoutMs) {
     const r = ci(root, { base, memory, requireSprint: flag(args, "--require-sprint", false), timeoutMs });
     console.log(`ci: ${r.result}, ${r.sprints.length} ${r.sprints.length === 1 ? "sprint" : "sprints"} in this pull request${r.sprints.length ? `: ${r.sprints.join(", ")}` : ""}`);
     return r.exit;
+  }
+  if (command === "tokens") {
+    const [sprint, ...files] = args;
+    if (!sprint || !files.length || !files.every((f) => existsSync(f))) throw new Stop("usage: onus tokens <sprint> <transcript.jsonl>...  Give the transcript files of the sprint's session and of its subagents.");
+    return tokens(root, sprint, files).then((table) => { console.log(table); return 0; });
   }
   if (command === "note") {
     const [file] = args;
