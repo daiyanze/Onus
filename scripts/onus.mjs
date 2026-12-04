@@ -5,6 +5,7 @@
 //   onus lock <sprint> [--tests "<command>"]   hash the checks; each must fail now
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
+//   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
 //
 // A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words),
 // checks named <n>-<name>.<ext>, helper files, and LOCK.json. Exit codes of
@@ -180,13 +181,15 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
   if (requireEvidence && !(committed && committed.includes(`lock ${id}`))) failing.push(`evidence/${sprint}.md is not in the commit, or is for another lock`);
   let result = found.length ? "tamper" : failing.length ? "fail" : "pass";
   let note = "";
+  let stuck = null;
   const logPath = join(root, "evidence", "log.jsonl");
-  if (result === "fail") {
-    const key = JSON.stringify(failing);
+  if (result !== "pass") {
+    const key = JSON.stringify([failing, found]);
     const before = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
     const same = before.slice(-(NO_PROGRESS - 1));
-    if (blockedNote(root, sprint)) { result = "blocked"; note = "see BLOCKED.md"; }
-    else if (same.length === NO_PROGRESS - 1 && same.every((l) => l.result === "fail" && JSON.stringify(l.failing) === key)) { result = "blocked"; note = "no progress"; }
+    if (result === "fail" && blockedNote(root, sprint)) { result = "blocked"; note = "see BLOCKED.md"; }
+    else if (same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) { result = "blocked"; note = "no progress"; }
+    stuck = key;
   }
   const dirty = lines(tryGit(root, "status", "--porcelain")).some((l) => !l.slice(3).startsWith("evidence/"));
   const head = `${(tryGit(root, "rev-parse", "--short", "HEAD") ?? "none")}${dirty ? "+changes" : ""}`;
@@ -194,9 +197,38 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
     const meta = { when: new Date().toISOString(), onus: VERSION, runtime: process.env.ONUS_RUNTIME ?? "unknown", model: process.env.ONUS_MODEL ?? "unknown" };
     mkdirSync(join(root, "evidence"), { recursive: true });
     writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta }));
-    appendFileSync(logPath, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found })}\n`);
+    appendFileSync(logPath, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck })}\n`);
   }
   return { result, note, exit: EXIT[result], failing, found, rows, tests };
+}
+
+/** What the agent is told after a verify that did not pass. */
+export function nextPrompt(sprint, r) {
+  const out = [`\`onus verify ${sprint}\` gave: ${r.result}. The work is not done.`];
+  if (r.found.length) out.push("Undo these changes. The checks, the lock and the project's tests are not yours to change:", ...r.found.map((f) => `- ${f}`));
+  for (const row of (r.rows ?? []).filter((x) => !x.pass)) out.push(`Not passed: ${row.file} (${row.exit})`, row.output || "(no output)");
+  if (r.tests && !r.tests.pass) out.push(`Not passed: project tests, \`${r.tests.command}\` (${r.tests.exit})`, r.tests.output);
+  for (const f of r.failing.filter((x) => x.startsWith("evidence/"))) out.push(`Not passed: ${f}. Commit the evidence file that verify wrote.`);
+  out.push(`Fix the work, then stop. If a criterion cannot be met, write acceptance/${sprint}/BLOCKED.md with the lines "criterion:", "missing:" and "tried:".`);
+  return out.join("\n");
+}
+
+/**
+ * The loop outside the agent: start it, verify when it exits, and continue the
+ * same session with what did not pass. Ends at pass, blocked, or `max` starts.
+ * `start` and `resume` are shell commands; the prompt is in $ONUS_PROMPT.
+ */
+export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptions = {}, say = console.log } = {}) {
+  let r = null;
+  for (let attempt = 1; attempt <= max; attempt++) {
+    const text = attempt === 1 ? prompt : nextPrompt(sprint, r);
+    say(`onus run: start ${attempt} of at most ${max}`);
+    spawnSync("sh", ["-c", attempt === 1 ? start : resume], { cwd: root, stdio: "inherit", env: { ...process.env, ONUS_PROMPT: text, ONUS_SPRINT: sprint } });
+    r = verify(root, sprint, verifyOptions);
+    say(`onus run: verify ${r.result}${r.note ? ` (${r.note})` : ""}`);
+    if (r.result === "pass" || r.result === "blocked") return { ...r, attempts: attempt };
+  }
+  return { ...r, attempts: max, note: `stopped after ${max} starts` };
 }
 
 let VERSION = "unknown";
@@ -240,7 +272,19 @@ function main(argv) {
     console.log(`verify: ${r.result}${r.note ? ` (${r.note})` : ""}, ${total - (r.rows ?? []).filter((x) => !x.pass).length} of ${total} checks pass. Evidence: evidence/${sprint}.md`);
     return r.exit;
   }
-  throw new Stop("usage: onus lock <sprint> | onus verify <sprint>");
+  if (command === "run") {
+    const start = flag(args, "--start") ?? process.env.ONUS_START;
+    const resume = flag(args, "--continue") ?? process.env.ONUS_CONTINUE;
+    const promptFile = flag(args, "--prompt");
+    const max = Number(flag(args, "--max") ?? 20);
+    const [sprint] = args;
+    if (!sprint || !start || !resume) throw new Stop("usage: onus run <sprint> --start \"<command>\" --continue \"<command>\" [--prompt <file>] [--max <n>]");
+    const prompt = promptFile ? readFileSync(promptFile, "utf8") : `Do the work of acceptance/${sprint}/REQUEST.md. \`onus verify ${sprint}\` decides when it is done.`;
+    const r = run(root, sprint, { start, resume, prompt, max, verifyOptions: { timeoutMs } });
+    console.log(`onus run: ${r.result}${r.note ? ` (${r.note})` : ""} after ${r.attempts} starts. Evidence: evidence/${sprint}.md`);
+    return r.exit;
+  }
+  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint>");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

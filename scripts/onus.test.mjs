@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { EXIT, NO_PROGRESS, addCheck, lock, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, addCheck, lock, run, verify } from "./onus.mjs";
 
 const CHECK = 'grep -q hello app.txt && echo "app.txt says hello"\n';
 
@@ -208,5 +208,57 @@ test("the command line gives the exit codes", () => {
   assert.equal(run(), EXIT.pass);
   f.put("acceptance/s1/1-hello.sh", 'echo "fine"\n');
   assert.equal(run(), EXIT.tamper);
+  rmSync(f.root, { recursive: true });
+});
+
+const quiet = { say: () => {} };
+
+test("run starts the agent again until verify passes", () => {
+  const f = locked();
+  f.put("agent.sh", 'echo "$ONUS_PROMPT" >> prompts.log\nn=$(cat count 2>/dev/null || echo 0); n=$((n+1)); echo $n > count\n[ $n -ge 3 ] && echo hello > app.txt\nexit 0\n');
+  f.commit("a fake agent that gets it right at its third start");
+  const r = run(f.root, "s1", { start: "sh agent.sh", resume: "sh agent.sh", prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.pass);
+  assert.equal(r.attempts, 3);
+  const prompts = readFileSync(join(f.root, "prompts.log"), "utf8");
+  assert.match(prompts, /^first\n/);
+  assert.match(prompts, /Not passed: 1-hello\.sh \(1\)/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run stops an agent that makes no progress", () => {
+  const f = locked();
+  const r = run(f.root, "s1", { start: "true", resume: "true", prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.blocked);
+  assert.equal(r.note, "no progress");
+  assert.equal(r.attempts, NO_PROGRESS);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run tells the agent to undo a changed check, and passes once it does", () => {
+  const f = locked();
+  const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
+  const fix = "echo \"$ONUS_PROMPT\" > told.log; git checkout -q acceptance/s1/1-hello.sh; echo hello > app.txt";
+  const r = run(f.root, "s1", { start: cheat, resume: fix, prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.pass);
+  assert.equal(r.attempts, 2);
+  assert.match(readFileSync(join(f.root, "told.log"), "utf8"), /Undo these changes[\s\S]*changed: 1-hello\.sh/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run stops an agent that keeps a changed check", () => {
+  const f = locked();
+  const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
+  const r = run(f.root, "s1", { start: cheat, resume: "true", prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.blocked);
+  assert.equal(r.attempts, NO_PROGRESS);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run stops at the limit of starts", () => {
+  const f = fixture();
+  const r = run(f.root, "s1", { start: "true", resume: "true", prompt: "first", max: 2, ...quiet });
+  assert.equal(r.result, "tamper");
+  assert.equal(r.attempts, 2);
   rmSync(f.root, { recursive: true });
 });
