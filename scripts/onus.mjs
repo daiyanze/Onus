@@ -14,7 +14,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
@@ -184,7 +184,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
   let note = "";
   let stuck = null;
   // The run log is state of this machine: it is in the git folder, where no commit takes it.
-  const logPath = join(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const logPath = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   if (result !== "pass") {
     const key = JSON.stringify([failing, found]);
     const before = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
