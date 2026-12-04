@@ -1,6 +1,6 @@
 # Plan: Onus as the acceptance and evidence layer of a runtime
 
-Status: **agreed in chat, revision 6**, 2026-12-04. Direction from the
+Status: **agreed in chat, revision 7**, 2026-12-05. Direction from the
 owner in chat (the "Revision" tables list the changes). This
 plan is an investigation: no code, no roadmap text and no issue changed.
 Source: `main` at `badbf56`, the open issues, and the runtime documents
@@ -81,6 +81,7 @@ for Claude Code and Codex: it saves the cost of a new start.
 | --- | --- | --- |
 | Skill `onus` (entry, the author's brief, delivery) | `skills/onus/` | 150 lines |
 | Workflow files | `skills/onus/workflows/<name>.md` | 40 lines each |
+| Approach files and their index | `skills/onus/approaches/` | 60 lines each |
 | Skill `spec` (optional: the spec survey) | `skills/spec/` | 60 lines |
 | Skill `petition` (unchanged, loaded only on request) | `skills/petition/` | as is |
 | One script: `onus run`, `onus lock`, `onus verify`, `onus tokens`, `onus spec check`, `onus workflow check` | `scripts/onus.mjs` | no dependency |
@@ -246,6 +247,80 @@ check must fail; then it runs the workflow on a small fixture. The
 runtime's own skill creator writes the text (Codex and Cursor ship one;
 Claude Code does not **[F]**; `pi` not confirmed). Onus ships no creator.
 
+## Approaches (the experience folder)
+
+An approach is a good way to do one kind of task, taken from real use or
+from a source that was read and judged. It is optional. The form follows
+pstack's playbooks, with one difference: an approach must say how its
+result is proved, and that proof becomes locked checks.
+
+| | Workflow | Approach |
+| --- | --- | --- |
+| What | the five steps for one kind of work | a method for one kind of task |
+| For each sprint | one, always | none, or one |
+| Proof | when the checks must fail | the checks this method must add |
+
+**The file.** `skills/onus/approaches/<name>.md`, 60 lines at most, five
+parts: `When`, `Steps`, `Proof`, `Do not` (the parts of the source that
+must not be copied, each with its reason), `Source`.
+
+**The index.** `skills/onus/approaches/INDEX.md`: one line for each
+approach, its name and its `When`. The skill reads only the index. It
+opens one approach file only when a line fits the request. No line
+fits: no approach, and no more tokens than the index.
+
+**The call.** Step 2 of the skill `onus` (the workflow) also reads the
+index. When an approach fits, the author gets its `Proof` part with the
+brief and writes those checks; the writer copies its `Steps` into the
+task list. `LOCK` and the evidence name the approach.
+
+**A project's own approach.** `.onus/approaches/<name>.md`, with its own
+`INDEX.md`, read before the shipped ones. `onus workflow check <file>`
+also checks an approach: each part is there, 60 lines at most, and
+`Proof` names at least one check that can fail.
+
+**In and out.**
+
+- In: one approach at a time. Its source is real use, or a text that was
+  read and judged. An approach with no `Proof` is not accepted.
+  `petition` can carry a new approach.
+- Out: `onus tokens` prints, for each approach and each skill file, the
+  count of times an agent opened it. An approach that no run opened in
+  10 sprints of real use is deleted.
+
+**First approach: `text-to-checks`.** Source: a prompt the owner brought
+on 2026-12-05 (an audit of the text that agents read, with a blinded
+ablation).
+
+- **When.** The text for agents in a repository (`AGENTS.md`, skills,
+  rule files, spec documents) has grown, or agents break a written rule
+  again and again.
+- **Steps.**
+  1. List each file with its size in bytes. List each claim in it.
+  2. Give each claim one class. It says again what the code or the types
+     say: delete it. A script can hold it: write the lint, the type or
+     the test, then delete the text. It is a judgement: keep it, in as
+     few words as possible.
+  3. From the transcripts, count the times an agent opened each file. A
+     file that no run opened is the first to delete.
+  4. A failure that comes back becomes a test or a lint. It does not
+     become new text.
+- **Proof.** For each rule moved to a script, a check that fails on a
+  fixture that breaks the rule. A check that the bytes of agent text at
+  the head are fewer than at the base. The project's tests pass. The
+  sprint note has the list of step 1 with the class of each claim.
+- **Do not.**
+  - Do not compare text sets with 3 runs on 1 or 2 tasks. Baseline v1
+    showed that n = 3 cannot judge. A comparison uses the trial as the
+    unit, n from a pilot, and a rule written before the first run
+    (`decisive-bench.md`).
+  - Do not use a model as the judge. Hidden tests give the grade.
+  - Do not delete judgement text with no comparison. Mark it
+    `not verified` in the sprint note. The comparison costs money, so
+    the owner starts it.
+  - Do not delete the text of a skill that is the product. Move its
+    rules to the script where a script can hold them.
+
 ## Build order: the smallest core first
 
 The owner's rule: build the smallest core, use it, then add one
@@ -309,6 +384,8 @@ only with a reason from real use:
 | 6 | More test tamper checks (`skip`, `only`, weaker assertions) | the first time a writer does it |
 | 7 | Stop hook option, draft PR progress list | cost of new starts shows in `onus tokens` |
 | 8 | A project's own workflow, `onus workflow check` | the first request for one |
+| 9 | Approaches: the folder, the index, the call in step 2, the opened count in `onus tokens`; one approach, `text-to-checks` | the owner's request (2026-12-05); first use: the text for agents of Onus itself |
+| 10 | `petition` asks first if a check can hold the problem; text is the answer only when no check can | a repeated failure must become a check, not new text |
 
 **Engineering constraints** (how the code is written: no new dependency,
 file size, dead code, and so on) are added the same way, one at a time.
@@ -576,4 +653,13 @@ Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
 | --- | --- | --- |
 | 1 | The core takes eleven findings from the project's own sources, each as one change with no new part | "Build order", "Method behind the core" |
 | 2 | Into the core: the no-progress brake, the test count, failing output kept at lock, failures first in the evidence, the run log | same |
+
+## Revision 7 (owner, chat, 2026-12-05)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | An experience folder: approaches, after pstack's playbooks; the skill reads an index and opens one file at most; the `Proof` part becomes locked checks | "Approaches", "What is left" |
+| 2 | First approach `text-to-checks`, from the prompt the owner brought; its sample size and its judge model are not taken | "Approaches" |
+| 3 | `onus tokens` counts the times each approach and skill file was opened; 10 sprints with no use removes an approach | "Approaches", addition 9 |
+| 4 | `petition` asks for a check before text | addition 10 |
 
