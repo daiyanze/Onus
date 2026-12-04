@@ -1,10 +1,10 @@
-// The kill-or-keep rules of the decisive bench as code
-// (`docs/plans/decisive-bench.md`, "n and the stopping rule" and "Kill or
-// keep"). The numbers live in bench/criteria/decisive-v1.json; both files are
-// part of the bench hash, so no result can be older than its criteria.
+// The keep-or-kill rules of the two-arm test as code
+// (`docs/plans/assurance-layer.md`, "The smallest test"; the sample size and
+// the stopping rule are those of `docs/plans/decisive-bench.md`). The numbers
+// live in bench/criteria/decisive-v2.json; both files are part of the bench
+// hash, so no result can be older than its criteria.
 import { quantile, resample, rng } from "./stats.mjs";
 
-const ARMS = ["none", "onus-noreview", "review-only", "onus"];
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const mean = (xs) => (xs.length ? sum(xs) / xs.length : null);
 
@@ -31,6 +31,7 @@ export function select(results, criteria, current) {
   if (current && hashes.length && hashes[0] !== current) throw new Error(`refused: results of bench ${hashes[0]}, but the bench and its criteria are now ${current}; judge them at the commit that recorded them`);
   const models = [...new Set(rs.map((r) => r.model ?? r.modelReported).filter(Boolean))];
   if (models.length > 1) throw new Error(`refused: results of ${models.length} models (${models.join(", ")})`);
+  const ARMS = criteria.arms;
   const byArm = Object.fromEntries(ARMS.map((a) => [a, []]));
   for (const r of rs) {
     const a = armOf(r);
@@ -45,6 +46,7 @@ export function select(results, criteria, current) {
 
 /** The validity checks: a list of { arm, reason } that make a part using that arm `undecided`. */
 export function validity(byArm, criteria) {
+  const ARMS = criteria.arms;
   const N = Math.max(0, ...ARMS.map((a) => byArm[a].length));
   const v = criteria.valid;
   const out = [];
@@ -125,9 +127,10 @@ function holds(rules, e) {
   });
 }
 
-const call = (part, e) => (holds(part.keep, e) ? "keep" : holds(part.kill, e) ? "kill" : "shrink");
+/** `keep` needs every keep check; any other result is `kill`. */
+const call = (part, e) => (holds(part.keep, e) ? "keep" : "kill");
 
-/** One part's verdict: keep or kill must hold with the null false done left out and filled against it. */
+/** One part's verdict. A keep must hold with the null false done left out and filled against it; else it is kill. */
 export function partVerdict(name, byArm, criteria, problems) {
   const part = criteria.parts[name];
   const arms = terms(part).map(([a]) => a);
@@ -136,53 +139,56 @@ export function partVerdict(name, byArm, criteria, problems) {
   const est = (fill) => Object.fromEntries(["falseDone", "passed", "bugsCaught"].map((m) => [m, estimate(byArm, part, m, criteria, fill)]));
   const left = est(null);
   const first = call(part, left);
-  if (first === "shrink") return { name, verdict: "shrink", e: left };
-  const second = call(part, est(first === "keep" ? "against-keep" : "against-kill"));
-  return { name, verdict: second === first ? first : "shrink", e: left, readings: [first, second] };
+  if (first === "kill") return { name, verdict: "kill", e: left, readings: [first] };
+  const second = call(part, est("against-keep"));
+  return { name, verdict: second, e: left, readings: [first, second] };
 }
 
-/** Weighted tokens per correct delivery (requirements passed) of an arm. */
-export function perCorrect(rs, weighted) {
-  const passed = sum(rs.map((r) => r.score?.passed ?? 0));
-  const tokens = sum(rs.map((r) => weighted(r) ?? 0));
-  return passed ? tokens / passed : Infinity;
+/** Mean weighted tokens of one trial of an arm; null with no trial that has usage. */
+function tokensPerTrial(rs, weighted) {
+  const xs = rs.map((r) => weighted(r)).filter((x) => typeof x === "number");
+  return mean(xs);
 }
 
-/** The whole verdict: validity, each part, the cost apart, and the S03 line. */
+/**
+ * The whole verdict: validity, the part `examine`, the blocked rule, the
+ * tokens (reported, never a rule), and what ships.
+ */
 export function verdict(results, criteria, weighted, current, plannedN = null) {
   const { hash, byArm } = select(results, criteria, current);
   const { N, problems } = validity(byArm, criteria);
   const parts = Object.keys(criteria.parts).map((name) => partVerdict(name, byArm, criteria, problems));
-  const none = perCorrect(byArm.none, weighted);
-  const cost = Object.fromEntries(ARMS.filter((a) => a !== "none" && byArm[a].length).map((a) => [a, none && none !== Infinity ? perCorrect(byArm[a], weighted) / none : null]));
   // The futility verdict belongs to a run that stopped at the look: the planned N is known and every arm has
-  // exactly N/2 trials (one look). A run before or past it is judged by the keep and kill checks. An undecided
-  // part stays undecided.
+  // exactly N/2 trials (one look). A run before or past it is judged by the keep check. An undecided part
+  // stays undecided.
   const atLook = plannedN !== null && Object.values(byArm).every((rs) => rs.length === count(criteria.futility.at, plannedN));
   const futile = atLook && look(results, criteria, current).stop;
   if (futile) for (const p of parts) if (criteria.futility.verdict[p.name] && !p.verdict.startsWith("undecided")) p.verdict = criteria.futility.verdict[p.name];
-  // A keep whose arm costs more than the ratio times `none` must shrink (the arm: the part's first term).
-  for (const p of parts) {
-    const arm = terms(criteria.parts[p.name])[0][0];
-    if (p.verdict === "keep" && cost[arm] !== null && cost[arm] !== undefined && cost[arm] > criteria.cost.mustShrinkAboveRatio) p.verdict = "keep, must shrink";
-  }
-  const review = parts.find((p) => p.name === "review");
-  const key = review.verdict.startsWith("undecided") ? "undecided" : review.verdict.replace(", must shrink", "");
-  return { hash, N, byArm, problems, parts, cost, futile, s03: criteria.s03[key] };
+  // Blocked must not be the way out of false done: too many more blocked trials in the arm is a kill.
+  const b = criteria.blocked;
+  const blockedOf = (a) => byArm[a].filter((r) => r.blocked === true).length;
+  const blocked = { [b.over]: blockedOf(b.over), [b.arm]: blockedOf(b.arm), limit: count(b.maxExtra, N) };
+  blocked.over = blocked[b.arm] - blocked[b.over] > blocked.limit;
+  const part = parts.find((p) => p.name === b.part);
+  if (blocked.over && part.verdict === "keep") { part.verdict = "kill"; part.why = "blocked"; }
+  // Tokens: what the arm adds for one trial, and for each false done it removed.
+  const [arm, base] = [b.arm, b.over];
+  const per = { [base]: tokensPerTrial(byArm[base], weighted), [arm]: tokensPerTrial(byArm[arm], weighted) };
+  const extra = per[arm] !== null && per[base] !== null ? per[arm] - per[base] : null;
+  const removed = part.e?.falseDone ? -part.e.falseDone.point : null;
+  const tokens = { ...per, extra, perFalseDoneRemoved: extra !== null && removed > 0 ? extra / removed : null };
+  const key = part.verdict.startsWith("undecided") ? "undecided" : part.verdict;
+  return { hash, N, byArm, problems, parts, blocked, tokens, futile, ships: criteria.ships[key] };
 }
 
-/** The futility look at N/2: stop when `onus` has no fewer false done than `none` and the review effect is not below 0. */
+/** The futility look at N/2: stop when `examine` has no fewer false done than `gate`. */
 export function look(results, criteria, current) {
   const { byArm } = select(results, criteria, current);
-  const fd = (name) => estimate(byArm, criteria.parts[name], "falseDone", criteria)?.point ?? null;
-  const when = criteria.futility.when;
-  const full = fd("full");
-  const review = fd("review");
-  const stop = full !== null && review !== null && full >= when["full.falseDoneAtLeast"] && review >= when["review.falseDoneAtLeast"];
-  return { stop, full, review };
+  const point = estimate(byArm, criteria.parts.examine, "falseDone", criteria)?.point ?? null;
+  return { stop: point !== null && point >= criteria.futility.when["examine.falseDoneAtLeast"], examine: point };
 }
 
-/** The pilot's validity gate on the `none` trials, and N from its formula. */
+/** The pilot's validity gate on the trials of the criteria's pilot arm (`gate`), and N from its formula. */
 export function pilot(results, criteria, current) {
   const g = criteria.pilot;
   // The same refusals as the verdict: one hash, the current one, one model.

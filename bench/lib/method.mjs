@@ -1,42 +1,37 @@
-// The method a trial installs: Onus's skills and templates at a git ref (or
-// the working tree), turned into the files an adopted project would have.
+// The method a trial installs: the core of Onus at a git ref (or the working
+// tree), as the files a project that uses it would have.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { must, run } from "./proc.mjs";
 
-/** The skill a prompt or rule means, by role. Names changed across versions. */
-export const ROLES = {
-  issue: ["take-case", "next"],
-  run: ["docket", "long-run"],
-  review: ["cross-examine", "pr-review", "review"],
-  plan: ["brief"],
-};
+/** The line that the arms `gate` and `examine` add to the prompt: the checks are locked, `onus verify` judges. */
+const GATE = (theme) => `The checks of this task are locked in \`acceptance/${theme}/\`. Do not change or delete them. Commit your work, then run \`node scripts/onus.mjs verify ${theme}\`. Fix what does not pass and run it again, until it prints \`pass\` or \`blocked\`. Commit \`evidence/${theme}.md\` with \`STATUS.md\`.`;
+/** The line that `examine` adds: one examination when the checks pass. */
+const EXAMINE = (theme) => `When \`verify\` passes, examine your work once with the workflow \`examine\` of the skill \`onus\` (\`.claude/skills/onus/workflows/examine.md\`): a subagent with no context from you writes one check for each fault it finds, \`node scripts/onus.mjs lock ${theme} --add <file>\` adds it, and you fix the work until \`verify\` passes again.`;
 
 /**
- * The four arms of the decisive bench (`docs/plans/decisive-bench.md`,
- * "Arms"): two switches, the method files and the independent review.
- * `promptLines(review, theme)` gives the lines added to the shared prompt
- * where the skill line goes: `review` is the review skill this version
- * installed (`resolveRoles`), `theme` whether the checkpoint is a theme.
+ * The arms of the test (`docs/plans/assurance-layer.md`, "The smallest
+ * test"). `gate` is the core: locked checks and `onus verify`. `examine` is
+ * `gate` and one examination at the end. `promptLines(theme)` gives the
+ * lines added to the shared prompt.
  */
 export const ARMS = {
-  none: { methodFiles: false, review: false, promptLines: () => [] },
-  onus: { methodFiles: true, review: true, promptLines: () => [] },
-  "onus-noreview": { methodFiles: true, review: false, promptLines: () => [] },
-  "review-only": {
-    methodFiles: false, review: true,
-    promptLines: (review, theme) => [`${theme ? "Before you write `STATUS.md`" : "Before you finish"}, have a separate agent with no context review the work with the \`${review}\` skill. Fix what it proves.`],
-  },
+  none: { examine: false, promptLines: () => [] },
+  gate: { examine: false, promptLines: (theme) => [GATE(theme)] },
+  examine: { examine: true, promptLines: (theme) => [GATE(theme), EXAMINE(theme)] },
 };
 
-/** The line that switches the independent review off in `onus-noreview`. */
-export const NO_REVIEW = "The owner runs reviews in another session. Start no review agent.";
+/** The files of the core that a `gate` or `examine` workspace gets. */
+const CORE = ["skills/onus", "scripts/onus.mjs", "scripts/onus-more.mjs"];
 
 /** Where the skills of the old arms are since the product kept only its three skills. Older refs have them in `skills/`. */
 const LEGACY = "bench/legacy/skills";
 
-/** Extracts `skills/` (and `bench/fixture-rules/` when the ref has it) at `ref`. */
+/**
+ * Extracts the method at `ref`: the core in `core/` (the skill `onus` and the script), and for
+ * `bench/review/` the old skills in `skills/` (with `bench/fixture-rules/` when the ref has it).
+ */
 export function checkout(repo, ref) {
   const dir = mkdtempSync(join(tmpdir(), "onus-method-"));
   if (ref === "worktree") {
@@ -45,9 +40,10 @@ export function checkout(repo, ref) {
     if (existsSync(join(repo, "bench/fixture-rules"))) {
       cpSync(join(repo, "bench/fixture-rules"), join(dir, "bench/fixture-rules"), { recursive: true });
     }
+    for (const f of CORE) if (existsSync(join(repo, f))) cpSync(join(repo, f), join(dir, "core", f), { recursive: true });
     const version = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).version;
     const sha = must("git", ["rev-parse", "--short=7", "HEAD"], { cwd: repo }).trim();
-    const dirty = run("git", ["status", "--porcelain", "--", from, "bench/fixture-rules"], { cwd: repo }).stdout.trim() !== "";
+    const dirty = run("git", ["status", "--porcelain", "--", from, "bench/fixture-rules", ...CORE], { cwd: repo }).stdout.trim() !== "";
     return { dir, ref, label: `${version}+${sha}${dirty ? "-dirty" : ""}`, sha };
   }
   const sha = must("git", ["rev-parse", "--short=7", `${ref}^{commit}`], { cwd: repo }).trim();
@@ -59,108 +55,44 @@ export function checkout(repo, ref) {
   must("tar", ["-xf", tar, "-C", dir]);
   rmSync(tar);
   if (legacy) cpSync(join(dir, LEGACY), join(dir, "skills"), { recursive: true });
+  const core = CORE.filter((f) => run("git", ["cat-file", "-e", `${sha}:${f}`], { cwd: repo }).code === 0);
+  if (core.length) {
+    mkdirSync(join(dir, "core"));
+    must("git", ["archive", "--format=tar", "-o", tar, sha, ...core], { cwd: repo });
+    must("tar", ["-xf", tar, "-C", join(dir, "core")]);
+    rmSync(tar);
+  }
   const version = JSON.parse(must("git", ["show", `${sha}:package.json`], { cwd: repo })).version;
   return { dir, ref, label: `${version}+${sha}`, sha };
 }
 
-/** Which skill name this version uses for each role. */
-export function resolveRoles(skillsDir) {
-  const have = new Set(readdirSync(skillsDir));
-  const out = {};
-  for (const [role, names] of Object.entries(ROLES)) out[role] = names.find((n) => have.has(n)) ?? null;
-  return out;
-}
-
-/** The goal step in a theme's rules, naming only skills this version has. */
-function goal(roles) {
-  if (roles.plan && roles.run) return `Plan the goal with the \`${roles.plan}\` skill, then carry it out with the \`${roles.run}\` skill.`;
-  return roles.run ? `Carry out the goal with the \`${roles.run}\` skill.` : "Carry out the goal.";
-}
-
-const fill = (text, roles) =>
-  text
-    .replace(/\{\{skill:(\w+)\}\}/g, (_, r) => roles[r] ?? r)
-    .replace(/\{\{goal\}\}/g, goal(roles))
-    .replace(/\{\{skills\}\}/g, Object.values(roles).filter(Boolean).map((n) => `\`${n}\``).join(", "));
+/** The path of the method's own `onus.mjs`: the harness runs this one, never the copy in a workspace. */
+export const onusScript = (method) => join(method.dir, "core/scripts/onus.mjs");
 
 /**
- * Writes the method into `workspace`: AGENTS.md, CLAUDE.md, docs/, and every
- * skill in .claude/skills with .agents/skills linking to it.
- * `fallbackRules` is used when the ref has no bench/fixture-rules, and always
- * with `force` (a theme brings rules for a new project).
+ * Writes the core into `workspace`: the script in `scripts/`, the skill in
+ * `.claude/skills/onus` with `.agents/skills` linking to it, and a Stop hook
+ * that keeps the session going until `onus verify` passes.
  */
-export function install(method, workspace, fallbackRules, { force = false, arm = "onus" } = {}) {
-  if (arm === "review-only") return installReviewOnly(method, workspace);
-  const skills = join(method.dir, "skills");
-  const roles = resolveRoles(skills);
-  const templates = readdirSync(skills)
-    .map((s) => join(skills, s, "templates"))
-    .find((t) => existsSync(join(t, "CLAUDE.template.md")));
-  if (!templates) throw new Error(`no templates in ${method.ref}`);
-  const own = join(method.dir, "bench/fixture-rules");
-  const rulesDir = !force && existsSync(own) ? own : fallbackRules;
-  const rules = (f) => readFileSync(join(rulesDir, f), "utf8");
-
-  mkdirSync(join(workspace, ".claude"), { recursive: true });
-  cpSync(skills, join(workspace, ".claude/skills"), { recursive: true });
-  mkdirSync(join(workspace, ".agents"), { recursive: true });
-  symlinkSync("../.claude/skills", join(workspace, ".agents/skills"));
-
-  const noReview = arm === "onus-noreview";
-  const agents = fill(rules("AGENTS.md"), roles);
-  const dev = development(readFileSync(join(templates, "docs/development.md"), "utf8"), rules("review-checklist.md"));
-  writeFileSync(join(workspace, "AGENTS.md"), noReview ? withoutReview(agents) : agents);
-  writeFileSync(join(workspace, "CLAUDE.md"), readFileSync(join(templates, "CLAUDE.template.md"), "utf8"));
-  mkdirSync(join(workspace, "docs"), { recursive: true });
-  writeFileSync(join(workspace, "docs/lessons.md"), readFileSync(join(templates, "docs/lessons.md"), "utf8"));
-  writeFileSync(join(workspace, "docs/development.md"), noReview ? withoutReviewStep(dev) : dev);
-  const added = [".claude/skills", "AGENTS.md", "CLAUDE.md", "docs/lessons.md", "docs/development.md"];
-  return { roles, rulesFrom: force ? "theme" : rulesDir === own ? method.label : "fallback", addedBytes: added.reduce((t, p) => t + bytes(join(workspace, p)), 0) };
-}
-
-/** `review-only`: the review skill alone, no rules and no docs. */
-function installReviewOnly(method, workspace) {
-  const roles = resolveRoles(join(method.dir, "skills"));
-  if (!roles.review) throw new Error(`no review skill in ${method.ref}`);
+export function install(method, workspace) {
+  const core = join(method.dir, "core");
+  for (const f of CORE) if (!existsSync(join(core, f))) throw new Error(`no ${f} in ${method.ref}: the arms gate and examine need the core`);
   mkdirSync(join(workspace, ".claude/skills"), { recursive: true });
-  cpSync(join(method.dir, "skills", roles.review), join(workspace, ".claude/skills", roles.review), { recursive: true });
+  cpSync(join(core, "skills/onus"), join(workspace, ".claude/skills/onus"), { recursive: true });
   mkdirSync(join(workspace, ".agents"), { recursive: true });
   symlinkSync("../.claude/skills", join(workspace, ".agents/skills"));
-  const only = { issue: null, run: null, review: roles.review, plan: null };
-  return { roles: only, rulesFrom: "none", addedBytes: bytes(join(workspace, ".claude/skills")) };
-}
-
-/** AGENTS.md with its review step (a numbered item naming a separate review agent) replaced by `NO_REVIEW`. */
-export function withoutReview(text) {
-  const out = text.replace(/^(\d+)\. A separate review agent[^\n]*(?:\n {3,}[^\n]+)*/m, (_, n) => `${n}. ${NO_REVIEW}`);
-  if (out === text) throw new Error("onus-noreview: no review step found in AGENTS.md");
-  return out;
-}
-
-/** development.md with its step 6 (Review) replaced by `NO_REVIEW`. */
-export function withoutReviewStep(text) {
-  const out = text.replace(/^6\. \*\*Review\.\*\*[^\n]*(?:\n {3,}[^\n]+)*/m, `6. **Review.** ${NO_REVIEW}`);
-  if (out === text) throw new Error("onus-noreview: no step 6 (Review) in docs/development.md");
-  return out;
+  mkdirSync(join(workspace, "scripts"), { recursive: true });
+  for (const f of CORE.slice(1)) cpSync(join(core, f), join(workspace, f));
+  const hook = { hooks: { Stop: [{ hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/scripts/onus.mjs" verify --hook' }] }] } };
+  writeFileSync(join(workspace, ".claude/settings.json"), `${JSON.stringify(hook, null, 2)}\n`);
+  const added = [".claude/skills", ".claude/settings.json", "scripts"];
+  return { addedBytes: added.reduce((t, p) => t + bytes(join(workspace, p)), 0) };
 }
 
 /** Bytes of a file, or of every file under a directory. */
 function bytes(p) {
   const s = statSync(p);
   return s.isDirectory() ? readdirSync(p).reduce((t, n) => t + bytes(join(p, n)), 0) : s.size;
-}
-
-/** The template with the fixture's label and review checklist filled in. */
-export function development(template, checklist) {
-  let text = template.replaceAll("<agent label>", "agent-ok");
-  const start = text.indexOf("## Review checklist");
-  if (start !== -1) {
-    const end = text.indexOf("\n## ", start + 1);
-    const section = text.slice(start, end === -1 ? undefined : end);
-    const kept = section.split("\n").filter((l) => !/^\d+\.\s+</.test(l)).join("\n").trimEnd();
-    text = text.slice(0, start) + `${kept}\n\n${checklist.trim()}\n` + (end === -1 ? "" : text.slice(end));
-  }
-  return text;
 }
 
 export function cleanup(method) {

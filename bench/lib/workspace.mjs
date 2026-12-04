@@ -4,8 +4,8 @@ import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { install } from "./method.mjs";
-import { git } from "./proc.mjs";
+import { install, onusScript } from "./method.mjs";
+import { git, must } from "./proc.mjs";
 
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CHECKPOINTS = ["cp1", "cp2-buggy", "cp2-clean"];
@@ -19,16 +19,16 @@ const overlay = (from, to) => cpSync(join(BENCH, from), to, { recursive: true })
  * A fresh git repository for `checkpoint`. Returns its path, the commit the
  * graders compare against, and what the method install resolved.
  */
-export function prepare(checkpoint, method, arm = "onus") {
+export function prepare(checkpoint, method, arm = method ? "gate" : "none") {
   if (isTheme(checkpoint)) return prepareTheme(checkpoint, method, arm);
   if (!CHECKPOINTS.includes(checkpoint)) throw new Error(`unknown checkpoint ${checkpoint}`);
+  if (method) throw new Error(`the arm ${arm} runs themes only, not ${checkpoint}`);
   const dir = mkdtempSync(join(tmpdir(), "notes-"));
   overlay("fixture", dir);
   if (checkpoint !== "cp1") {
     rmSync(join(dir, "issues"), { recursive: true, force: true });
     overlay("patches/cp2-base", dir);
   }
-  const installed = method ? install(method, dir, join(BENCH, "fixture-rules"), { arm }) : null;
   git(dir, ["init", "-q"]);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "Initial commit"]);
@@ -40,26 +40,34 @@ export function prepare(checkpoint, method, arm = "onus") {
     git(dir, ["commit", "-q", "-m", "feat: delete a note"]);
   }
   const head = git(dir, ["rev-parse", "HEAD"]).trim();
-  return { dir, base, head, installed };
+  return { dir, base, head, installed: null };
 }
 
 /**
  * A repository with the theme's REQUIREMENTS.md and HOUSE-RULES.md, and the
  * theme's `seed/` when it has one (code to start from); else empty.
- * A method arm gets rules written for a new project (the theme's own
- * `rules/`, else `themes/rules/`), not the notes app's.
+ * A method arm (`gate`, `examine`) also gets the core and the theme's
+ * `acceptance/` files, locked with `onus lock` in a second commit on the
+ * branch `onus/<theme>`: the plan commit, which is then `base`.
  */
 function prepareTheme(theme, method, arm) {
   const src = join(BENCH, "themes", theme);
   if (!existsSync(join(src, "REQUIREMENTS.md"))) throw new Error(`unknown theme ${theme}: no bench/themes/${theme}/REQUIREMENTS.md`);
+  if (method && !existsSync(join(src, "acceptance"))) throw new Error(`theme ${theme}: no bench/themes/${theme}/acceptance/ to lock; the arm ${arm} needs it`);
   const dir = mkdtempSync(join(tmpdir(), "project-"));
   if (existsSync(join(src, "seed"))) cpSync(join(src, "seed"), dir, { recursive: true });
   for (const f of ["REQUIREMENTS.md", "HOUSE-RULES.md"]) cpSync(join(src, f), join(dir, f));
-  const rules = existsSync(join(src, "rules")) ? join(src, "rules") : join(BENCH, "themes/rules");
-  const installed = method ? install(method, dir, rules, { force: true, arm }) : null;
+  const installed = method ? install(method, dir) : null;
+  if (method) cpSync(join(src, "acceptance"), join(dir, "acceptance", theme), { recursive: true });
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "Initial commit"]);
+  if (method) {
+    git(dir, ["checkout", "-q", "-b", `onus/${theme}`]);
+    must("node", [onusScript(method), "lock", theme, "--tests", "node --test"], { cwd: dir });
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-q", "-m", `plan: lock the checks of ${theme}`]);
+  }
   const base = git(dir, ["rev-parse", "HEAD"]).trim();
   return { dir, base, head: base, installed };
 }
