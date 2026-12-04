@@ -1,0 +1,93 @@
+name: onus-verify
+
+# Reusable: the gate of a pull request. It runs `onus ci` at the PR head:
+# `onus verify <sprint> --base <base> --require-evidence` for each sprint
+# that the pull request touches. The result of the job is the one status.
+#
+# Call it from a workflow that runs on pull_request_target. Then GitHub
+# takes the caller and this file from the base branch, and the pull
+# request cannot change its own gate. The gate script comes from
+# `onus-ref`, not from the pull request.
+#
+# The job runs the checks of the pull request, so its token can only read,
+# and it does not run for a pull request from a fork.
+#
+# Memory: the first lock of each sprint is kept in a cache for each pull
+# request. A plan commit that is made again by rewritten history is then
+# tamper. GitHub removes a cache that is not used for 7 days; after that
+# the next run is a first run again.
+
+on:
+  workflow_call:
+    inputs:
+      onus-repository:
+        description: The repository that holds scripts/onus.mjs.
+        type: string
+        default: daiyanze/Onus
+      onus-ref:
+        description: The branch, tag or commit of that repository.
+        type: string
+        default: main
+      setup:
+        description: A command that makes the project ready for its checks and tests, for example "npm ci".
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: The pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+          path: pr
+      - name: The gate script, not the copy in the pull request
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.onus-repository }}
+          ref: ${{ inputs.onus-ref }}
+          persist-credentials: false
+          path: gate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Project setup
+        if: inputs.setup != ''
+        working-directory: pr
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: sh -c "$SETUP"
+      - name: The first lock of each sprint, from the earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: memory
+          key: onus-memory-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: onus-memory-${{ github.event.pull_request.number }}-
+      - name: onus ci
+        id: ci
+        working-directory: pr
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          mkdir -p ../memory
+          before="$(ls ../memory)"
+          status=0
+          node ../gate/scripts/onus.mjs ci --base "origin/$BASE" --memory ../memory > ../ci.txt || status=$?
+          cat ../ci.txt
+          { echo '```'; cat ../ci.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$before" = "$(ls ../memory)" ] || echo "changed=true" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Keep the first locks for the next run
+        if: always() && steps.ci.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: memory
+          key: onus-memory-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}

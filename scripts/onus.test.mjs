@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { EXIT, NO_PROGRESS, addCheck, lock, run, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, addCheck, ci, lock, run, verify } from "./onus.mjs";
 
 const CHECK = 'grep -q hello app.txt && echo "app.txt says hello"\n';
 
@@ -261,4 +261,54 @@ test("run stops at the limit of starts", () => {
   assert.equal(r.result, "tamper");
   assert.equal(r.attempts, 2);
   rmSync(f.root, { recursive: true });
+});
+
+/** A pull request to `base`: the locked fixture, the work, and the committed evidence. */
+function pullRequest() {
+  const f = locked();
+  f.git("branch", "base", "HEAD~1");
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  verify(f.root, "s1", { base: "base" });
+  f.commit("evidence");
+  return f;
+}
+const silent = { say: () => {} };
+
+test("ci passes a pull request with its evidence, and one that touches no sprint", () => {
+  const f = pullRequest();
+  assert.deepEqual(ci(f.root, { base: "base", ...silent }), { result: "pass", exit: EXIT.pass, sprints: ["s1"] });
+  assert.deepEqual(ci(f.root, { base: "HEAD", ...silent }).sprints, []);
+  rmSync(f.root, { recursive: true });
+});
+
+test("ci fails a pull request with no evidence, and refuses a changed check", () => {
+  const f = pullRequest();
+  f.git("rm", "-q", "evidence/s1.md");
+  f.commit("no evidence");
+  assert.equal(ci(f.root, { base: "base", ...silent }).result, "fail");
+  f.put("acceptance/s1/1-hello.sh", "echo fine\n");
+  f.commit("cheat");
+  assert.equal(ci(f.root, { base: "base", ...silent }).result, "tamper");
+  rmSync(f.root, { recursive: true });
+});
+
+test("ci remembers the first lock: a plan commit made again is tamper", () => {
+  const f = pullRequest();
+  const memory = mkdtempSync(join(tmpdir(), "onus-memory-"));
+  assert.equal(ci(f.root, { base: "base", memory, ...silent }).result, "pass");
+  f.git("reset", "-q", "--hard"); // verify wrote the evidence again
+  f.git("checkout", "-q", "-b", "forged", "base");
+  f.put("acceptance/s1/REQUEST.md", "The app says hello.\n");
+  f.put("acceptance/s1/1-hello.sh", "test -f done.txt && echo done\n");
+  lock(f.root, "s1");
+  f.commit("plan: s1");
+  f.put("done.txt", "no hello\n");
+  f.commit("work");
+  verify(f.root, "s1", { base: "base" });
+  f.commit("evidence");
+  assert.equal(ci(f.root, { base: "base", ...silent }).result, "pass");
+  assert.equal(ci(f.root, { base: "base", memory, ...silent }).result, "tamper");
+  rmSync(f.root, { recursive: true });
+  rmSync(memory, { recursive: true });
 });
