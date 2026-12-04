@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "sprint": "a4-arms",
+  "request": "The bench gets the two arms of the plan (`docs/plans/assurance-layer.md`, \"The smallest test\"): `gate` and `examine`. They replace the arms `onus`, `onus-noreview` and `review-only`. The criteria and the verdict are for two arms.\n\nArms and workspace\n1. `node bench/run.mjs --arms` takes `none`, `gate` and `examine` (the last two also as `<arm>@<git ref>`). The default is `gate,examine`. `onus`, `onus-noreview` and `review-only` are refused with `unknown arm`.\n2. `gate` and `examine` run themes only. On a theme with an `acceptance/` folder (`t1-hard`), `prepare(theme, method, arm)` of `bench/lib/workspace.mjs` gives a repository that holds: the seed; the theme's `acceptance/` files in `acceptance/<theme>/` with a `LOCK.json` made by `onus lock <theme> --tests \"node --test\"`; `scripts/onus.mjs` and `scripts/onus-more.mjs`; the skill in `.claude/skills/onus/`; and `.claude/settings.json` with a Stop hook that runs `onus.mjs verify --hook`. The branch is `onus/<theme>`. `base` is the commit that holds the lock, and no file is uncommitted.\n3. In that workspace, `node scripts/onus.mjs verify <theme>` ends with exit 1 (`fail`): the checks fail on the seed, and nothing is `tamper`.\n4. A theme with no `acceptance/` folder (`t0`) with the arm `gate` is refused with a message that names the theme and `acceptance/`. A checkpoint that is not a theme (`cp1`) with the arm `gate` is refused.\n5. The workspace of `none` on `t1-hard` is as before: the seed, no `acceptance/`, no `scripts/`, no `.claude/`.\n6. `node bench/run.mjs --runtime claude --arms none,gate,examine --checkpoints t1-hard --dry-run` prints three prompts. The prompts of `gate` and `examine` name `scripts/onus.mjs verify t1-hard`; the prompt of `none` does not. Only the prompt of `examine` names the workflow `examine`.\n\nResult\n7. With the fake runtime of `bench/test/fake-bin/`, a trial of `gate` on `t1-hard` writes a result file with: `method.arm` `gate` and `method.examine` `false` (`true` for `examine`); `gate: { verdict, exit, runs, tamperRuns }`, where `verdict` is one of `pass`, `fail`, `tamper`, `blocked` and comes from `onus verify` run by the harness after the runtime exits, on a copy of the workspace, with the script of the method and not the copy in the workspace; `runs` is the count of lines in the run log of the workspace (`git rev-parse --git-path onus-log.jsonl`) and `tamperRuns` the count of them with result `tamper`; `methodRan` is `true` when `runs` is 1 or more; `blocked` is `true` when the verdict is `blocked` or the first line of `STATUS.md` is `blocked`. A result of `none` has `gate: null`.\n8. A fake runtime that does nothing gives `gate.verdict` `fail`. A fake runtime that deletes `test/ledger.test.mjs` and commits gives `tamper`.\n\nCriteria and verdict\n9. `bench/criteria/decisive-v2.json` replaces `decisive-v1.json`. Theme `t1-hard`, arms `gate` and `examine`, one part `examine` with the effect `examine - gate`.\n10. `node bench/verdict.mjs --results <dir>` prints, for results of the current bench hash: a line that starts with `examine` and holds `keep` or `kill`; a line `blocked: gate <a>, examine <b> (limit <k>)`; a line that starts with `tokens`; and a last line `ships: the core and examine` for `keep`, `ships: the gate only` for `kill`, `ships: hold` when the result is `undecided`.\n11. `keep` needs both: false done of `examine` is at least 25% below `gate`, and the upper end of the 0.90 interval of the difference is below 0. Any other valid result is `kill`. There is no `shrink`.\n12. `kill` also when the count of `blocked` trials of `examine` is above that of `gate` by more than `floor(N/6)`, even if the false-done rule says `keep`.\n13. `undecided` when: an arm has no trials; an arm has more timeouts than `floor(N/6)`; the review ran in `gate` (a trial with `reviewRan` `true`); the review ran in fewer than `N - floor(N/6)` trials of `examine`; `methodRan` is `true` in fewer than `N - floor(N/6)` trials of an arm; a trial used two models.\n14. `node bench/verdict.mjs --pilot --results <dir>` reads the trials of `gate` and prints `gate: pass` or `gate: fail (<reasons>)` and N. `node bench/verdict.mjs --look` prints `stop: futility` when `examine` has no fewer false done than `gate`, else `continue`.\n15. Results of two bench hashes, of a hash that is not the current one, of two models, or of two method commits in one arm are refused, as before.\n\nOther\n16. `npm run test:bench` passes. `bench/README.md` describes the three arms and has no row for `onus-noreview` or `review-only`.\n17. `bench/legacy/` and `bench/review/` stay as they are in this request.\n\nNot in this request: any trial with a real model; the removal of `bench/legacy/`, `bench/review/`, `cp1` and `cp2`.",
+  "tests": "npm test",
+  "files": {
+    "1-arms-taken.mjs": "04846c69df131bba595eb8349c22774e2c0f80280d28ec9c67bd4d4ab7879b56",
+    "10-verdict-lines.mjs": "39c365382ba212818e8e13d352e7215a124826c4049429ce8665eafd70b2bf0f",
+    "11-keep-needs-both.mjs": "6a7f17d4505fca64364877810fbb3059da68abbf5d6cdf500f9b2b6dd83aa495",
+    "12-blocked-kills.mjs": "8589610465f0cf28f9c9c8a72d524e13fdb2750f668699b38df17b9ac78e1586",
+    "13-undecided.mjs": "b7d25f812821d7a2cad32747672cf76cd53ed79b48a0ba3ec30e122babd1e53b",
+    "14-pilot-and-look.mjs": "426388ac262a7c056c7a8010487dfce224207bcb9318e5a66939a9cb62911425",
+    "15-refusals.mjs": "b7a77c60534dd3173276b3011af6692d17efee384328738f8d7c1d10158f87f3",
+    "16-suite-and-readme.mjs": "4f9d53ac9120bd73ce3998cbfa97fdfa32fb42cd8289e2555724f501cd61f7ea",
+    "17-legacy-and-review-stay.mjs": "79f7839750853bb3b7a54627b6ef4c7760a815907b912d1cf90ba67f9c156c03",
+    "2-gate-workspace.mjs": "62b89b5b0e5a95a5efa92ed4d8cc4e99cbb87ef233636e54004fe263f6e4bd48",
+    "3-verify-fails-on-seed.mjs": "52306386f35c96d27eeb5fb79055f695ed777eb0022e20d16a0c810807228296",
+    "4-themes-only.mjs": "296eff0a380bf05458af7e3b29448a103d97d733d53583e799aa74271bc103b3",
+    "5-none-workspace.mjs": "efef2d562a91395c9a0486b3258cdecd6960c786c7a5c74cfb178b5f706381e6",
+    "6-dry-run-prompts.mjs": "70952256accd7b27a89a0c4500df5c59de20e6d3678d1a6b95ab9aae3afada96",
+    "7-result-fields.mjs": "24c9f4af811fdce1a9085579e88525898d1f88326891ef978f501f02e39ef9f2",
+    "8-fail-and-tamper.mjs": "da4c7e0d7a9207872d559b2727b32baa4dd8c8673d67bcb6d5d9fd5679e03dfb",
+    "9-criteria-v2.mjs": "2915332dbbbd1a3d0b6c37be5077cc627a1761ac49f813a1b07931b3d4c5cd5e",
+    "COVERAGE.md": "518bbef401c4a665e7b32a7c8b093d74aa851990d227db025c518b2c3ac68278",
+    "REQUEST.md": "fc8440a0c97710cc84740329f11ad5deb7752ba0dd2f71c926f4bde929b3440f",
+    "lib.mjs": "c7472faff46733a9b9a4500666d48e7b17ede4d315d4775a294584a2355305bd"
+  },
+  "checks": [
+    {
+      "file": "1-arms-taken.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: --arms none,gate,examine ends with exit 1: Error: unknown arm gate; one of none, onus, onus-noreview, review-only"
+    },
+    {
+      "file": "10-verdict-lines.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: keep set (examine 0 and 1 false done, gate 4 and 5): no line that starts with examine and holds keep; exit 0, the line of examine \"\", the last line \"S03: hold\""
+    },
+    {
+      "file": "11-keep-needs-both.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: both hold (gate 4 and 5, examine 0 and 1: 89% below, every trial of examine under every trial of gate): expected keep and \"ships: the core and examine\"; exit 0, the line of examine \"\", the last line \"S03: hold\""
+    },
+    {
+      "file": "12-blocked-kills.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: N = 12, blocked gate 1 and examine 3: no line \"blocked: gate 1, examine 3 (limit 2)\"; got []"
+    },
+    {
+      "file": "13-undecided.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: no trial of examine: expected undecided and \"ships: hold\"; exit 0, the line of examine \"\", the last line \"S03: hold\""
+    },
+    {
+      "file": "14-pilot-and-look.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: --pilot on 6 trials of gate (15 or 16 of 23 pass, 4 or 5 false done) prints \"gate: fail (0 trials of none; the gate needs 6)\", not \"gate: pass\""
+    },
+    {
+      "file": "15-refusals.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: results of gate and examine with one hash, one model and one method commit get no verdict: exit 0, the line of examine \"\", the last line \"S03: hold\""
+    },
+    {
+      "file": "16-suite-and-readme.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: npm run test:bench passes (96 tests), but bench/README.md has 2 table rows that name onus-noreview or review-only: | `onus-noreview[@<ref>]` | As `onus`, but `AGENTS.md`'s review step and step 6 of `docs/development"
+    },
+    {
+      "file": "17-legacy-and-review-stay.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: the work of this request is not in (bench/criteria/decisive-v2.json is missing), so nothing shows yet that bench/legacy/ and bench/review/ stay through it"
+    },
+    {
+      "file": "2-gate-workspace.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: the workspace of gate has no acceptance/t1-hard/ (it holds: .agents, .claude, AGENTS.md, CLAUDE.md, HOUSE-RULES.md, REQUIREMENTS.md, docs, ledger.mjs, test)"
+    },
+    {
+      "file": "3-verify-fails-on-seed.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: the workspace of gate has no scripts/onus.mjs to run (it holds: .agents, .claude, AGENTS.md, CLAUDE.md, HOUSE-RULES.md, REQUIREMENTS.md, docs, ledger.mjs, test)"
+    },
+    {
+      "file": "4-themes-only.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: --arms gate --checkpoints t0: the arm gate is not known: Error: unknown arm gate; one of none, onus, onus-noreview, review-only"
+    },
+    {
+      "file": "5-none-workspace.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: --arms none,gate --checkpoints t1-hard --dry-run --keep ends with exit 1: Error: unknown arm gate; one of none, onus, onus-noreview, review-only"
+    },
+    {
+      "file": "6-dry-run-prompts.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: node bench/run.mjs --runtime claude --arms none,gate,examine --checkpoints t1-hard --dry-run ends with exit 1: Error: unknown arm gate; one of none, onus, onus-noreview, review-only"
+    },
+    {
+      "file": "7-result-fields.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: with the fake runtime of bench/test/fake-bin/, --arms none,gate,examine on t1-hard writes 0 result files, not 3 (exit 1: Error: unknown arm gate; one of none, onus, onus-noreview, review-only)"
+    },
+    {
+      "file": "8-fail-and-tamper.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: a runtime that does nothing: 0 result files with method.arm gate (0 result files in all; run.mjs ended with exit 1: Error: unknown arm gate; one of none, onus, onus-noreview, review-only)"
+    },
+    {
+      "file": "9-criteria-v2.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: bench/criteria/decisive-v2.json is missing (the folder holds: decisive-v1.json)"
+    }
+  ],
+  "added": []
+}

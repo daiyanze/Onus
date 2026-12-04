@@ -43,11 +43,11 @@ test("methodRan: a transcript that loads brief and docket is true; one that load
 });
 
 /** One t0 trial of an arm on the fake Claude Code, with HOME in a temp folder; returns the result. */
-function claudeTrial(arm, env = {}, args = []) {
+function claudeTrial(arm, env = {}, args = [], checkpoint = "t0") {
   const home = mkdtempSync(join(tmpdir(), "bench-home-"));
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", arm, "--checkpoints", "t0", "--hidden", join(BENCH, "test/onus-test"), "--results", results, "--logs", logs, ...args],
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", arm, "--checkpoints", checkpoint, "--hidden", join(BENCH, "test/onus-test"), "--results", results, "--logs", logs, ...args],
     { env: { ...process.env, HOME: home, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}`, ...env } });
   const file = run("find", [results, "-name", "*.json"]).stdout.trim();
   const json = file ? JSON.parse(readFileSync(file, "utf8")) : null;
@@ -56,21 +56,22 @@ function claudeTrial(arm, env = {}, args = []) {
 }
 
 test("run.mjs: a Claude Code trial killed at the timeout still has usage and tokens by role from its transcripts", () => {
-  const { r, json } = claudeTrial("onus", { FAKE_CLAUDE_HANG: "1" }, ["--timeout-min", "0.05"]);
+  const { r, json } = claudeTrial("examine", { FAKE_CLAUDE_HANG: "1" }, ["--timeout-min", "0.05"], "t1-hard");
   assert.ok(json, r.stderr + r.stdout);
   assert.equal(json.timedOut, true);
   assert.ok(json.usage.total > 0, JSON.stringify(json.usage));
   assert.notEqual(json.tokensByRole, null);
   assert.deepEqual(Object.keys(json.tokensByRole), ["writer", "reviewer", "checks"]);
   assert.equal(json.reviewRan, true);
-  assert.equal(json.methodRan, true);
+  // The fake runtime never ran `onus verify`: the run log is empty.
+  assert.equal(json.methodRan, false);
   // No tool argument reaches the result file: the fixture's reviewer ran a Bash command holding a marker.
   assert.ok(!JSON.stringify(json).includes("SECRET-ARG"));
 });
 
-test("run.mjs: methodRan is false for an arm whose transcript loads its plan and run skills but that installed none", () => {
-  const { json } = claudeTrial("review-only");
-  assert.equal(json.methodRan, false);
+test("run.mjs: methodRan is null for none, whatever its transcript loads; reviewRan comes from the transcript", () => {
+  const { json } = claudeTrial("none");
+  assert.equal(json.methodRan, null);
   assert.equal(json.reviewRan, true);
 });
 

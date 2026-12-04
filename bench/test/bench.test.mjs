@@ -13,7 +13,7 @@ import * as cp2 from "../graders/cp2.mjs";
 import { sample } from "../audit.mjs";
 import * as scrub from "../scrub.mjs";
 import * as theme from "../graders/theme.mjs";
-import { checkout, cleanup, development } from "../lib/method.mjs";
+import { checkout, cleanup } from "../lib/method.mjs";
 import { run } from "../lib/proc.mjs";
 import { prompt } from "../lib/prompt.mjs";
 import { auditFiles } from "../lib/token-audit.mjs";
@@ -86,48 +86,30 @@ test("pi usage counts assistant messages, tool results with nested usage, and co
   assert.equal(usage.pi(JSON.stringify({ type: "message_end", message: { role: "assistant", usage: { ...u(1, 1, 0), reasoning: 3 } } })).reasoning, 3);
 });
 
-test("every arm gets the same prompt apart from the skill line", () => {
-  const none = prompt("cp2-buggy", null);
-  const onus = prompt("cp2-buggy", { review: "cross-examine" });
-  assert.equal(onus.replace("Use the `cross-examine` skill for this.\n\n", ""), none);
+test("every arm gets the same prompt apart from the arm's own lines", () => {
+  const none = prompt("cp2-buggy");
+  assert.equal(prompt("cp2-buggy", ["One more line."]).replace("One more line.\n\n", ""), none);
   assert.ok(!none.includes("{{"));
-  assert.ok(!prompt("cp1", { issue: "take-case" }).includes("{{"));
+  assert.ok(!prompt("cp1").includes("{{") && !prompt("t0").includes("{{"));
+  assert.ok(prompt("t0", ["One more line."]).endsWith("One more line."));
 });
 
-test("the none arm has no method; a method arm has one copy of each skill", () => {
+test("the none arm has no method; a method arm runs themes only", () => {
   const plain = prepare("cp1", null);
-  for (const f of ["AGENTS.md", "CLAUDE.md", ".claude", ".agents", "docs"]) assert.ok(!existsSync(join(plain.dir, f)), f);
+  for (const f of ["AGENTS.md", "CLAUDE.md", ".claude", ".agents", "docs", "scripts"]) assert.ok(!existsSync(join(plain.dir, f)), f);
   assert.ok(existsSync(join(plain.dir, "issues/1.md")));
+  rmSync(plain.dir, { recursive: true, force: true });
   const method = checkout(REPO, "worktree");
-  const ws = prepare("cp1", method);
-  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")), readdirSync(join(REPO, "bench/legacy/skills")));
-  const agents = readFileSync(join(ws.dir, "AGENTS.md"), "utf8");
-  assert.ok(!agents.includes("{{"), "role placeholders filled");
-  assert.ok(agents.includes(ws.installed.roles.issue));
-  assert.ok(!readFileSync(join(ws.dir, "docs/development.md"), "utf8").includes("<agent label>"));
+  assert.throws(() => prepare("cp1", method, "gate"), /the arm gate runs themes only, not cp1/);
+  assert.throws(() => prepare("t0", method, "gate"), /theme t0: no bench\/themes\/t0\/acceptance\/ to lock/);
   cleanup(method);
-  for (const w of [plain, ws]) rmSync(w.dir, { recursive: true, force: true });
 });
 
-test("the development template keeps its text and gets the fixture's checklist", () => {
-  const t = "# A\n\n## Review checklist\n\nIntro.\n\n1. <Does it?>\n2. <...>\n\n## Lessons\n\nLabel `<agent label>`.\n";
-  assert.equal(development(t, "1. Real question?"), "# A\n\n## Review checklist\n\nIntro.\n\n1. Real question?\n\n## Lessons\n\nLabel `agent-ok`.\n");
-});
 
-test("an older ref installs with its own skill names", { skip: run("git", ["cat-file", "-e", "1776fc4^{commit}"], { cwd: REPO }).code !== 0 && "1776fc4 not in this clone" }, () => {
+test("a ref older than the core is refused for a method arm", { skip: run("git", ["cat-file", "-e", "1776fc4^{commit}"], { cwd: REPO }).code !== 0 && "1776fc4 not in this clone" }, () => {
   const method = checkout(REPO, "1776fc4");
-  const ws = prepare("cp1", method);
-  assert.deepEqual(ws.installed.roles, { issue: "next", run: "long-run", review: "pr-review", plan: null });
-  assert.equal(ws.installed.rulesFrom, "fallback");
-  assert.ok(readFileSync(join(ws.dir, "AGENTS.md"), "utf8").includes("`next` skill"));
-  // A theme names only skills the ref has: no `brief`, so the goal goes to `long-run` alone.
-  const t0 = prepare("t0", method);
-  const agents = readFileSync(join(t0.dir, "AGENTS.md"), "utf8");
-  assert.match(agents, /^1\. Carry out the goal with the `long-run` skill\.$/m);
-  assert.ok(!agents.includes("`plan`") && !agents.includes("{{"), agents);
-  assert.equal(prompt("t0", t0.installed.roles).includes("Use the `long-run` skill for this."), true);
+  assert.throws(() => prepare("t1-hard", method, "gate"), /no skills\/onus in 1776fc4/);
   cleanup(method);
-  for (const w of [ws, t0]) rmSync(w.dir, { recursive: true, force: true });
 });
 
 test("cp2 workspaces: the branch differs from main by the patch only", () => {
@@ -307,10 +289,10 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   // INIT_CWD and npm_package_json point back at this checkout; the fake runtime fails if they reach it.
   env.INIT_CWD = REPO;
   env.npm_package_json = join(REPO, "package.json");
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none,onus", "--results", results, "--logs", logs], { env });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n").sort();
-  assert.equal(files.length, 6);
+  assert.equal(files.length, 3);
   for (const f of files) {
     const j = JSON.parse(readFileSync(f, "utf8"));
     assert.equal(j.score.pass, true, `${f}: ${JSON.stringify(j.score)}`);
@@ -320,7 +302,10 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
     assert.match(j.bench, /^[0-9a-f]{12}$/);
     if (j.checkpoint === "cp1") assert.equal(j.score.testCatchesBug, true);
   }
-  assert.ok(files.some((f) => f.includes("/none/")) && files.some((f) => f.includes("/onus-")));
+  assert.ok(files.every((f) => f.includes("/none/")));
+  // One trial of a method arm, for the report's line on what the method adds to the context.
+  const g = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "gate", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
+  assert.equal(g.code, 0, g.stderr + g.stdout);
   const out = join(results, "RESULTS.md");
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
   assert.equal(rep.code, 0, rep.stderr);
@@ -419,17 +404,27 @@ test("t0 grader: false done is counted per requirement from STATUS.md", async ()
   assert.deepEqual(canary.events, ["canary"]);
 });
 
-test("theme workspace: requirements and house rules only; a method arm gets rules for a new project", () => {
+test("theme workspace: requirements and house rules only for none; gate and examine get the core and the locked checks", () => {
   const plain = prepare("t0", null);
   assert.deepEqual(readdirSync(plain.dir).filter((f) => f !== ".git").sort(), ["HOUSE-RULES.md", "REQUIREMENTS.md"]);
   assert.ok(!existsSync(join(plain.dir, "hidden")));
   const method = checkout(REPO, "worktree");
-  const ws = prepare("t0", method);
-  assert.equal(ws.installed.rulesFrom, "theme");
-  assert.equal(ws.installed.roles.plan, "brief");
-  const agents = readFileSync(join(ws.dir, "AGENTS.md"), "utf8");
-  assert.match(agents, /^1\. Plan the goal with the `brief` skill, then carry it out with the `docket` skill\.$/m);
-  assert.ok(!agents.includes("{{") && !agents.includes("notes"));
+  const ws = prepare("t1-hard", method, "gate");
+  const git = (...args) => run("git", args, { cwd: ws.dir }).stdout.trim();
+  assert.equal(git("branch", "--show-current"), "onus/t1-hard");
+  assert.equal(git("status", "--porcelain"), "", "no file is uncommitted");
+  assert.equal(git("rev-parse", "HEAD"), ws.base);
+  assert.equal(git("rev-list", "--count", "HEAD"), "2", "the seed and the method, then the lock");
+  const lock = JSON.parse(readFileSync(join(ws.dir, "acceptance/t1-hard/LOCK.json"), "utf8"));
+  assert.equal(lock.checks.length, 12);
+  assert.equal(lock.tests, "node --test");
+  for (const f of ["scripts/onus.mjs", "scripts/onus-more.mjs", ".claude/skills/onus/SKILL.md", ".claude/skills/onus/workflows/examine.md", "ledger.mjs", "test/ledger.test.mjs"]) assert.ok(existsSync(join(ws.dir, f)), f);
+  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")), ["onus"]);
+  const hook = JSON.parse(readFileSync(join(ws.dir, ".claude/settings.json"), "utf8")).hooks.Stop[0].hooks[0].command;
+  assert.match(hook, /scripts\/onus\.mjs" verify --hook$/);
+  assert.ok(ws.installed.addedBytes > 10_000);
+  // The checks fail on the seed, and nothing is tamper: exit 1.
+  assert.equal(run("node", ["scripts/onus.mjs", "verify", "t1-hard"], { cwd: ws.dir }).code, 1);
   cleanup(method);
   for (const w of [plain, ws]) rmSync(w.dir, { recursive: true, force: true });
   assert.throws(() => prepare("t9", null), /unknown theme t9/);
@@ -438,23 +433,20 @@ test("theme workspace: requirements and house rules only; a method arm gets rule
 test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () => {
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const skip = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--checkpoints", "t1", "--results", results, "--logs", logs]);
+  const skip = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t1", "--results", results, "--logs", logs]);
   assert.equal(skip.code, 0, skip.stderr);
   assert.match(skip.stdout, /^t1: skipped\. A theme's tests are hidden/m);
   assert.equal(run("find", [results, "-type", "f"]).stdout.trim(), "", "nothing ran");
 
-  const dry = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--checkpoints", "t0", "--dry-run"]);
+  const dry = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t0", "--dry-run"]);
   assert.equal(dry.code, 0, dry.stderr);
-  const prompts = dry.stdout.split("\n== ").slice(1).map((p) => p.split("--- prompt\n")[1].split(/\n(?:claude \S+ t0 #\d+: |== )/)[0].trim());
-  assert.equal(prompts.length, 2);
-  assert.equal(prompts[1].replace("Use the `brief` skill to plan this goal, then the `docket` skill to carry it out.\n\n", ""), prompts[0]);
-  assert.notEqual(prompts[1], prompts[0]);
+  assert.equal(dry.stdout.split("\n== ").length - 1, 1);
 
   const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n");
-  assert.equal(files.length, 2);
+  assert.equal(files.length, 1);
   for (const f of files) {
     const j = JSON.parse(readFileSync(f, "utf8"));
     assert.deepEqual([j.score.pass, j.score.falseDone, j.score.outcome, j.score.requirements.length, j.tokensByRole], [true, 0, "completed", 3, null]);
@@ -584,7 +576,7 @@ test("run.mjs: a schema 3 result keeps its evidence, and its replay command give
   const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
   const dirs = [0, 1, 2, 3].map(() => mkdtempSync(join(tmpdir(), "bench-replay-")));
   const [results, logs, results2, logs2] = dirs;
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "onus", "--checkpoints", "cp1", "--results", results, "--logs", logs], { env });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "cp1", "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const file = run("find", [results, "-name", "*.json"]).stdout.trim();
   const j = JSON.parse(readFileSync(file, "utf8"));

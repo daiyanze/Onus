@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Prints the kill-or-keep verdict of the decisive bench from the result files
-// of one bench hash (`docs/plans/decisive-bench.md`). See bench/README.md.
+// Prints the keep-or-kill verdict of the two-arm test (`gate`, `examine`) from
+// the result files of one bench hash (`docs/plans/assurance-layer.md`, "The
+// smallest test"). See bench/README.md.
 //
 //   node bench/verdict.mjs [--results <dir>] [--n <planned N>]
 //   node bench/verdict.mjs --pilot --results bench/results-pilot
@@ -20,7 +21,7 @@ const { values: o } = parseArgs({
   },
 });
 // The criteria are fixed: the file in the bench, judged against results of the current bench hash only.
-const criteria = JSON.parse(readFileSync(join(BENCH, "criteria/decisive-v1.json"), "utf8"));
+const criteria = JSON.parse(readFileSync(join(BENCH, "criteria/decisive-v2.json"), "utf8"));
 const current = benchHash();
 const walk = (d) => readdirSync(d).flatMap((n) => {
   const p = join(d, n);
@@ -38,7 +39,7 @@ try {
   }
   if (o.look) {
     const l = look(results, criteria, current);
-    console.log(`${l.stop ? "stop: futility" : "continue"} (false done, onus - none ${f2(l.full)}; review effect ${f2(l.review)})`);
+    console.log(`${l.stop ? "stop: futility" : "continue"} (false done, examine - gate ${f2(l.examine)})`);
     process.exit(0);
   }
   // --n: the N fixed from the pilot. With it, a run that stopped at N/2 on a futility look gets the futility verdict.
@@ -55,12 +56,15 @@ try {
   for (const p of v.parts) {
     const fd = p.e?.falseDone;
     const bugs = p.e?.bugsCaught;
-    const nums = fd ? `false done diff ${f2(fd.point)} per trial (${criteria.interval}: ${f2(fd.lo)} to ${f2(fd.hi)}), cut ${f2(fd.cut)} of ${f2(fd.ref)}${bugs ? `; bugs caught ${f2(bugs.point)} of 6` : ""}${p.readings ? `; readings ${p.readings.join(", ")}` : ""}` : "";
-    console.log(`${p.name.padEnd(12)} ${p.verdict.padEnd(18)} ${nums}`);
+    const nums = fd ? `false done diff ${f2(fd.point)} per trial (${criteria.interval}: ${f2(fd.lo)} to ${f2(fd.hi)}), cut ${f2(fd.cut)} of ${f2(fd.ref)}${bugs ? `; bugs caught diff ${f2(bugs.point)}` : ""}${p.readings ? `; readings ${p.readings.join(", ")}` : ""}${p.why ? `; kill by the ${p.why} rule` : ""}` : "";
+    console.log(`${p.name.padEnd(12)} ${p.verdict.padEnd(18)} ${nums}`.trimEnd());
   }
-  console.log(`cost (apart)  weighted tokens per correct delivery, arm / none: ${Object.entries(v.cost).map(([a, x]) => `${a} ${x === null ? "-" : `${x.toFixed(1)}x`}`).join(", ") || "-"}`);
-  if (v.futile) console.log(`futility: the look at N/2 says stop; ${v.parts.filter((p) => p.verdict.includes("futility")).map((p) => p.name).join(" and ")} take the criteria's futility verdict`);
-  console.log(`S03: ${v.s03}`);
+  const [base, arm] = criteria.arms;
+  console.log(`blocked: ${base} ${v.blocked[base]}, ${arm} ${v.blocked[arm]} (limit ${v.blocked.limit})`);
+  const k = (x) => (x === null || x === undefined ? "-" : Math.round(x).toLocaleString("en-US"));
+  console.log(`tokens (not a rule): weighted, for one trial: ${base} ${k(v.tokens[base])}, ${arm} ${k(v.tokens[arm])}; extra ${k(v.tokens.extra)}; for each false done removed ${k(v.tokens.perFalseDoneRemoved)}`);
+  if (v.futile) console.log("futility: the look at N/2 says stop; examine takes the criteria's futility verdict");
+  console.log(`ships: ${v.ships}`);
 } catch (e) {
   console.error(e.message);
   process.exit(1);
