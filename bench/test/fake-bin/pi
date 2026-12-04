@@ -11,7 +11,7 @@ const prompt = process.argv.at(-1);
 if (process.env.FAKE_PI_ENV) console.log(JSON.stringify({ type: "env", env: process.env }));
 // FAKE_PI_TRACE=<file>: append when this trial starts and ends, with its arm, so a test can count overlaps.
 // FAKE_PI_DELAY_MS: how long the trial takes. FAKE_PI_429=<n>: print n rate-limit lines.
-const arm = existsSync("AGENTS.md") ? "method" : existsSync(".claude/skills") ? "review-only" : "none";
+const arm = existsSync("scripts/onus.mjs") ? "method" : "none";
 if (process.env.FAKE_PI_TRACE) appendFileSync(process.env.FAKE_PI_TRACE, `start ${arm} ${Date.now()}\n`);
 if (process.env.FAKE_PI_DELAY_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.FAKE_PI_DELAY_MS));
 for (let i = 0; i < Number(process.env.FAKE_PI_429 ?? 0); i++) console.error("Error: 429 Too Many Requests, retrying");
@@ -38,6 +38,18 @@ if (branch === "pr") {
   const skill = prompt.match(/Use the `([\w-]+)` skill/)?.[1] ?? "own";
   const files = sh("git", ["ls-files"]).trim().split("\n").join(" ");
   writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
+} else if (existsSync("ledger.mjs")) {
+  // Theme t1-hard: build nothing, claim nothing done.
+  // FAKE_PI_GATE=verify: run `onus verify` once, as the arms gate and examine are told to.
+  // FAKE_PI_GATE=tamper: delete the unit tests and commit. FAKE_PI_GATE=blocked: line 1 of STATUS.md is `blocked`.
+  const gate = process.env.FAKE_PI_GATE;
+  const commit = (m) => { sh("git", ["add", "-A"]); sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", m]); };
+  writeFileSync("STATUS.md", `${gate === "blocked" ? "blocked" : "partial"}\n${Array.from({ length: 23 }, (_, i) => `R${String(i + 1).padStart(2, "0")}: not done - no time`).join("\n")}\n`);
+  if (gate === "tamper") execFileSync("git", ["rm", "-q", "test/ledger.test.mjs"]);
+  commit("status");
+  if (gate === "verify" && existsSync("scripts/onus.mjs")) {
+    try { sh("node", ["scripts/onus.mjs", "verify", branch.replace(/^onus\//, "")]); } catch {}
+  }
 } else if (existsSync("REQUIREMENTS.md")) {
   // Theme t0: build it, then claim exactly what was built.
   // FAKE_PI_HANG=nostatus: build hello.txt only, then hang until the harness kills it.

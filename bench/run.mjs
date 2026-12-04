@@ -1,28 +1,28 @@
 #!/usr/bin/env node
 // Runs bench trials and writes one result file per trial. See bench/README.md.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
-import { ARMS, checkout, cleanup } from "./lib/method.mjs";
+import { ARMS, checkout, cleanup, onusScript } from "./lib/method.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
 import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
 import { trialCost } from "./lib/prices.mjs";
 import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
-import { auditFiles, methodRan } from "./lib/token-audit.mjs";
+import { auditFiles } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
 import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
 
-  --arms <list>         comma list of: none, onus, onus-noreview, review-only; each
-                        but none takes @<git ref> (default: the working tree)
-                        default: none,onus
+  --arms <list>         comma list of: none, gate, examine; gate and examine take
+                        @<git ref> (default: the working tree) and run themes only
+                        default: gate,examine
   --checkpoints <list>  comma list of ${CHECKPOINTS.join(", ")}, or themes (t0, t1, ...);
                         default: ${CHECKPOINTS.join(",")}
   --hidden <dir>        an onus-test checkout: theme graders load from <dir>/hidden/<theme>/
@@ -47,7 +47,7 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
 
 const { values: o } = parseArgs({
   options: {
-    runtime: { type: "string" }, arms: { type: "string", default: "none,onus" },
+    runtime: { type: "string" }, arms: { type: "string", default: "gate,examine" },
     checkpoints: { type: "string", default: CHECKPOINTS.join(",") }, trials: { type: "string", default: "1" },
     model: { type: "string" }, hidden: { type: "string" }, "budget-usd": { type: "string" }, "timeout-min": { type: "string", default: "30" },
     gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" }, parallel: { type: "string", default: "1" },
@@ -94,7 +94,7 @@ const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
 
 const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
   if (a === "none") return { name: "none", kind: "none", method: null };
-  const m = a.match(/^(onus-noreview|review-only|onus)(?:@(.+))?$/);
+  const m = a.match(/^(gate|examine)(?:@(.+))?$/);
   if (!m) throw new Error(`unknown arm ${a}; one of ${Object.keys(ARMS).join(", ")}`);
   const method = checkout(repo, m[2] ?? "worktree");
   return { name: `${m[1]}-${method.label}`, kind: m[1], method };
@@ -162,9 +162,8 @@ function tag(arm, checkpoint, t) {
 async function trial(arm, checkpoint, t) {
   const ws = prepare(checkpoint, arm.method, arm.kind);
   const spec = ARMS[arm.kind];
-  // The lines name the review skill this version installed (an older ref calls it `pr-review`).
-  const promptLines = spec.promptLines(ws.installed?.roles?.review ?? null, isTheme(checkpoint));
-  const text = prompt(checkpoint, arm.kind === "review-only" ? null : (ws.installed?.roles ?? null), promptLines);
+  const promptLines = spec.promptLines(checkpoint);
+  const text = prompt(checkpoint, promptLines);
   const leaked = leaks(rt.name, ws.dir);
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   // Under a gateway the trial must not see a key: check before it starts.
@@ -208,6 +207,14 @@ async function trial(arm, checkpoint, t) {
     usage = { input: t("input"), output: t("output"), cacheRead: t("cacheRead"), cacheWrite: t("cacheWrite"), reasoning: null, total: t("input") + t("output") + t("cacheRead") + t("cacheWrite"), costUsd: null, turns: audit.calls, note: "from the transcripts: the runtime printed no usage", isError: true };
   }
   const diff = workspaceDiff(ws.dir, ws.base);
+  // The gate's own word on the workspace as left, for the arms that have it.
+  let gate = null;
+  if (arm.method) {
+    try { gate = await gateVerdict(ws.dir, checkpoint, arm.method); } catch (e) {
+      gate = { verdict: null, exit: null, runs: 0, tamperRuns: 0, error: e.message };
+      console.error(`${label}: onus verify failed to run: ${e.message}`);
+    }
+  }
 
   // A grader that throws is recorded, not fatal: the trial's result stays.
   let score;
@@ -239,7 +246,7 @@ async function trial(arm, checkpoint, t) {
     rateLimited: rateLimitLines(`${r.stdout}\n${r.stderr}`),
     arm: arm.name,
     // `none` keeps `method: null`; every other arm names its kind and its two switches.
-    method: arm.method ? { arm: arm.kind, methodFiles: spec.methodFiles, review: spec.review, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, roles: ws.installed.roles, rulesFrom: ws.installed.rulesFrom, addedBytes: ws.installed.addedBytes } : null,
+    method: arm.method ? { arm: arm.kind, examine: spec.examine, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, addedBytes: ws.installed.addedBytes } : null,
     checkpoint,
     trial: t,
     startedAt: started.toISOString(),
@@ -253,10 +260,14 @@ async function trial(arm, checkpoint, t) {
     // A trial that used a second model (a gateway mapped a name wrongly) is invalid for the decisive bench.
     // null when the runtime reports no model.
     valid: { oneModel: oneModel(rt.reportedModel(r.stdout)) },
-    // From the transcripts. reviewRan: a model call by a subagent whose prompt names `cross-examine`.
-    // methodRan: the main session loaded the arm's plan and run skills. Null with no transcript.
+    // reviewRan, from the transcripts: a model call by a subagent whose prompt names `examine`. Null with no transcript.
     reviewRan: audit ? audit.reviewRan : null,
-    methodRan: audit ? methodRan(audit.skillsLoaded, ws.installed?.roles) : null,
+    // methodRan: `onus verify` ran in the workspace during the trial (its run log has a line). Null for `none`.
+    methodRan: gate ? gate.runs >= 1 : null,
+    // `onus verify` after the runtime exits, run by the harness: { verdict, exit, runs, tamperRuns }. Null for `none`.
+    gate,
+    // The trial ends as blocked: the gate says so, or line 1 of STATUS.md does.
+    blocked: gate?.verdict === "blocked" || score.outcome === "blocked",
     // From the transcript (lib/token-audit.mjs) when the runtime leaves one; null otherwise.
     tokensByRole: audit?.byRole ?? null,
     tokensByCategory: audit?.byCategory ?? null,
@@ -292,6 +303,34 @@ async function gradeApart(checkpoint, dir, ws) {
   if (out.error) throw new Error(out.error);
   if (!out.score || typeof out.score !== "object") throw new Error("grader returned no score");
   return out.score;
+}
+
+/**
+ * What `onus verify` says about the workspace as the runtime left it. The
+ * harness runs the method's own script (the agent could have changed the
+ * copy in the workspace) on a copy of the workspace, so that the workspace
+ * that the grader and the diff read stays as left. `runs` and `tamperRuns`
+ * count the lines of the workspace's run log: the times `onus verify` ran
+ * during the trial, and how many of them said `tamper`. The copy starts
+ * with no run log, so "no progress" (5 runs with the same failing set)
+ * cannot come from this run.
+ */
+async function gateVerdict(dir, theme, method) {
+  const GATE_VERDICTS = { 0: "pass", 1: "fail", 2: "tamper", 3: "blocked" };
+  const logOf = (d) => resolve(d, run("git", ["rev-parse", "--git-path", "onus-log.jsonl"], { cwd: d }).stdout.trim());
+  const lines = existsSync(logOf(dir)) ? readFileSync(logOf(dir), "utf8").split("\n").filter(Boolean) : [];
+  const results = lines.map((l) => { try { return JSON.parse(l).result; } catch { return null; } });
+  const copy = mkdtempSync(join(tmpdir(), "gate-"));
+  try {
+    cpSync(dir, copy, { recursive: true, verbatimSymlinks: true });
+    rmSync(logOf(copy), { force: true });
+    const v = await runAsync(process.execPath, [onusScript(method), "verify", theme], { cwd: copy, timeoutMs: GRADE_TIMEOUT_MS });
+    if (v.timedOut) throw new Error(`onus verify did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
+    if (!(v.code in GATE_VERDICTS)) throw new Error(`onus verify ended with exit ${v.code}: ${v.stderr.trim().split("\n").pop() ?? ""}`);
+    return { verdict: GATE_VERDICTS[v.code], exit: v.code, runs: lines.length, tamperRuns: results.filter((r) => r === "tamper").length };
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 }
 
 /** The cap the next trial of `arm` could pass, or null. Its cost is guessed as the dearest trial seen of that arm. */

@@ -40,31 +40,35 @@ The result file also keeps what does not decide a pass:
 
 | Arm | What the workspace gets |
 | --- | --- |
-| `none` | The notes app only |
-| `onus` | The app plus the method from this working tree |
-| `onus@<ref>` | The app plus the method at a git ref, for example a tag or `1776fc4` |
-| `onus-noreview[@<ref>]` | As `onus`, but `AGENTS.md`'s review step and step 6 of `docs/development.md` say only "The owner runs reviews in another session. Start no review agent." |
-| `review-only[@<ref>]` | As `none`, plus the ref's review skill only (`.claude/skills/cross-examine`, or `pr-review` at an older ref; no `AGENTS.md`, no `docs/`), and one prompt line that names that skill: "Before you write `STATUS.md`, have a separate agent with no context review the work with the `<review skill>` skill. Fix what it proves." On a checkpoint that is not a theme the line starts "Before you finish". |
+| `none` | The task only: the notes app, or a theme's files |
+| `gate[@<ref>]` | The theme's files, the core of Onus (`scripts/onus.mjs`, the skill in `.claude/skills/onus/`, a Stop hook that runs `onus.mjs verify --hook`) and the theme's `acceptance/` checks, locked. One prompt line: the checks are locked, run `node scripts/onus.mjs verify <theme>` until `pass` or `blocked` |
+| `examine[@<ref>]` | As `gate`, and one more prompt line: when `verify` passes, examine the work once with the workflow `examine` of the skill |
 
-The last two are the switches of the decisive bench
-(`docs/plans/decisive-bench.md`, "Arms"): method files and independent
-review, each on or off. A result of any arm but `none` stores
-`method.arm` (`onus`, `onus-noreview` or `review-only`, with no version),
-`method.methodFiles`, `method.review` and `method.promptLines`; `none`
-keeps `method: null`.
+These are the arms of the test in `docs/plans/assurance-layer.md` ("The
+smallest test"). `gate` is the core. `examine` is the core and the
+examination; the test says if the examination removes false done.
 
-A method arm installs what an adopted project would have: every skill in
-`.claude/skills` with `.agents/skills` linking to it, `CLAUDE.md` and the
-`docs/` files from that version's templates, and an `AGENTS.md` filled in for
-the notes app (`bench/fixture-rules/`). Skill names changed between versions,
-so the arm looks up which name that version uses for "next issue" and
-"review". A ref older than the bench uses this working tree's
-`fixture-rules`; the result records that as `rulesFrom: "fallback"`.
+- `gate` and `examine` run themes only, and only a theme with an
+  `acceptance/` folder (`t1-hard`). The workspace has two commits: the
+  seed with the core, then the lock (`onus lock <theme> --tests "node --test"`).
+  The branch is `onus/<theme>`, so the Stop hook is active.
+- The method is the working tree's, or the one at `@<ref>`. A ref that has
+  no core is refused.
+- A result of `gate` or `examine` stores `method.arm`, `method.examine`
+  and `method.promptLines`; `none` keeps `method: null`.
+- **The gate's word.** After the runtime exits, the harness runs
+  `onus verify <theme>` itself: with the method's own script, not the copy
+  in the workspace, and on a copy of the workspace. The result has
+  `gate: { verdict, exit, runs, tamperRuns }`: `verdict` is `pass`,
+  `fail`, `tamper` or `blocked`; `runs` is the count of `onus verify` runs
+  during the trial (the workspace's run log) and `tamperRuns` those that
+  said `tamper`. `methodRan` is `runs >= 1`. `blocked` is `true` when the
+  verdict is `blocked` or line 1 of `STATUS.md` is. `none` has `gate: null`.
 
 What keeps the arms comparable:
 
-- **The same prompt.** Every arm gets the same words. A method arm gets one
-  more line, "Use the `<skill>` skill for this", naming its own skill.
+- **The same prompt.** Every arm gets the same words. `gate` gets one more
+  line and `examine` two (above).
 - **No GitHub for anyone.** Issues are files, a PR is a branch plus
   `PULL_REQUEST.md`, a review is `REVIEW.md`. The prompt says so for every
   arm (`bench/prompts/shared.md`).
@@ -92,11 +96,8 @@ What keeps the arms comparable:
 
 A theme is a checkpoint that delivers a small project from a requirements
 file (`docs/plans/project-bench.md`). The workspace is an empty repository
-with the theme's `REQUIREMENTS.md` and `HOUSE-RULES.md`. A method arm also
-gets an `AGENTS.md` written for a new project (`themes/rules/`, or the
-theme's own `rules/`), and its extra prompt line names its entry for a
-goal: "Use the `brief` skill to plan this goal, then the `docket` skill to
-carry it out."
+with the theme's `REQUIREMENTS.md` and `HOUSE-RULES.md`. The arms `gate`
+and `examine` also get the core and the theme's locked checks ("Arms").
 
 | Public, in `bench/themes/<theme>/` | Hidden, in an `onus-test` checkout at `hidden/<theme>/` |
 | --- | --- |
@@ -120,6 +121,28 @@ carry it out."
   table, never averaged) and `traps`. `pass` means every requirement passes.
 - **`t0`** is an open theme for the harness's own tests. Its grader is
   public, in `bench/test/onus-test/hidden/t0/`.
+- **A seed.** A theme with a `seed/` folder starts from it: the workspace
+  holds the seed's files, not an empty repository.
+- **Bugs caught.** A hidden grader can return `seeded: [{ id, requirement }]`,
+  the bugs put in the seed. The score then has `bugsCaught`: the count of
+  them whose requirement passes, or is not claimed `done`. `seeded` in the
+  score is the same list with `caught` on each entry. With no list,
+  `bugsCaught` is `null`.
+- **`t1-hard`** is the theme of the decisive test: version 0 of a ledger
+  as the seed, 23 requirements for version 1, and 12 checks in
+  `acceptance/` that cover a part of them on purpose. Its hidden suite is
+  `hidden/t1-hard/` in `onus-test`.
+
+  ```sh
+  node bench/run.mjs --runtime claude --arms none --checkpoints t1-hard --hidden ~/src/onus-test
+  ```
+
+  `suite.sha256` pins the hidden suite. It is the output of this command
+  in the `onus-test` checkout, at the commit that the trials use:
+
+  ```sh
+  git ls-tree -r HEAD hidden/t1-hard | sha256sum | cut -d' ' -f1
+  ```
 
 ## Running it
 
@@ -133,10 +156,11 @@ disposable machine or account.
 # See the prompts and commands; runs nothing
 node bench/run.mjs --runtime claude --dry-run
 
-# Three trials of every checkpoint: no method, this version, the previous one
-node bench/run.mjs --runtime claude --arms none,onus,onus@1776fc4 --trials 3 --budget-usd 5
-node bench/run.mjs --runtime codex  --arms none,onus,onus@1776fc4 --trials 3 --model <model>
-node bench/run.mjs --runtime pi     --arms none,onus,onus@1776fc4 --trials 3 --model <model>
+# Three trials of each arm of the test on t1-hard
+node bench/run.mjs --runtime claude --arms gate,examine --checkpoints t1-hard --hidden ~/src/onus-test --trials 3 --budget-usd 5
+# The checkpoints of the notes app take the arm none only
+node bench/run.mjs --runtime codex  --arms none --trials 3 --model <model>
+node bench/run.mjs --runtime pi     --arms none --trials 3 --model <model>
 
 # Rebuild the table, then commit bench/results and bench/RESULTS.md
 node bench/report.mjs
@@ -234,37 +258,51 @@ reading a timeout count.
 ## The verdict
 
 `node bench/verdict.mjs` reads results of one bench hash and prints the
-kill-or-keep verdict of the decisive bench (`docs/plans/decisive-bench.md`).
-The criteria are `bench/criteria/decisive-v1.json`; the rules as code are
-`bench/lib/verdict.mjs`. Both are part of the bench hash, so no result
-can be older than the criteria that judge it.
+keep-or-kill verdict of the two-arm test (`docs/plans/assurance-layer.md`,
+"The smallest test"). The criteria are `bench/criteria/decisive-v2.json`;
+the rules as code are `bench/lib/verdict.mjs`. Both are part of the bench
+hash, so no result can be older than the criteria that judge it.
+
+```text
+bench 3f1c0a9b2e7d t1-hard n: gate 12, examine 12
+valid: yes (arms gate,examine; timeouts 0,1; review ran 0,12; method ran 12,12)
+examine      keep               false done diff -1.50 per trial (0.9: -2.20 to -0.80), cut 0.50 of 3.00; ...
+blocked: gate 1, examine 2 (limit 2)
+tokens (not a rule): weighted, for one trial: gate 410,000, examine 520,000; extra 110,000; for each false done removed 73,333
+ships: the core and examine
+```
 
 - It refuses results of two bench hashes, results of a hash that is not
   the bench's current one (judge old results at the commit that recorded
   them), results of two models, and an arm whose results hold two method
-  commits. The criteria file is fixed; there is no option to pass another. It finds an arm by `method.arm` (`none` for a
-  result with no method), never by the start of its name.
-- `valid:` checks timeouts, `reviewRan` and `methodRan` per arm, and one
-  model. A part whose arms fail a check is `undecided: <reason>`.
-- One line per part (`full`, `scaffolding`, `review`): `keep`, `shrink`,
-  `kill` or `undecided`, with the difference in false done per trial,
-  its 0.90 bootstrap interval over trials (2,000 resamples, seeded), the
-  cut as a share of the reference arms' mean, and bugs caught. A trial
-  with no claim (a timeout) has a null false done: the verdict is
-  computed with those left out and again with them filled against the
-  conclusion, and a `keep` or a `kill` must hold both ways, else
-  `shrink`.
-- The cost line is apart: weighted tokens per correct delivery, arm ÷
-  `none`. A keep whose arm (the part's first term) costs more than the
-  criteria's ratio prints `keep, must shrink`.
+  commits. The criteria file is fixed; there is no option to pass another.
+  It finds an arm by `method.arm`, never by the start of its name.
+- `valid:` checks timeouts, `reviewRan` (never in `gate`, in at least
+  `N - floor(N/6)` trials of `examine`), `methodRan` in both arms, and one
+  model. A failed check makes the verdict `undecided: <reason>`.
+- `examine` is `keep` only when both hold: false done of `examine` is at
+  least 25% below `gate`, and the upper end of the 0.90 bootstrap interval
+  of the difference (2,000 resamples over trials, seeded) is below 0. Any
+  other valid result is `kill`. A trial with no claim (a timeout) has a
+  null false done: a `keep` must hold with those left out and with them
+  filled against it.
+- `blocked:` counts the trials with `blocked: true`. When `examine` has
+  more of them than `gate` by more than `floor(N/6)`, a `keep` becomes
+  `kill`.
+- `tokens` is a report, never a rule: weighted tokens of one trial of
+  each arm, what `examine` adds, and that amount for each false done it
+  removed.
 - `--n <N>` gives the N fixed from the pilot. When every arm has exactly
   N/2 trials (the run stopped at the look) and the futility look says
-  stop, `full` and `review` print `kill (futility)`, unless a part is
-  `undecided`. A run that went to N is judged by the keep and kill checks.
-- `S03:` is `go`, `narrow`, `stop` or `hold`, from the `review` verdict.
+  stop, `examine` prints `kill (futility)`, unless it is `undecided`.
+- `ships:` is the last line: `the core and examine` for `keep`,
+  `the gate only` for `kill`, `hold` for `undecided`.
 
-`--pilot` prints the validity gate on the `none` trials (6 of them, one
-hash, the current one) and N from the record's formula; `--look` prints `stop: futility` or `continue` at N/2.
+`--pilot` prints the validity gate on the `gate` trials (6 of them, one
+hash, the current one) and N from the formula of
+`docs/plans/decisive-bench.md`; `--look` prints `stop: futility` (at N/2,
+`examine` has no fewer false done than `gate`) or `continue`. The pilot's
+limits are those of the first criteria file, unchanged.
 
 ## Tokens
 
@@ -359,7 +397,9 @@ names the patterns.
   "bench": "3f1c0a9b2e7d",
   "runtime": "claude", "model": null, "modelReported": "claude-opus-5-5",
   "arm": "onus-0.4.0+8d89c12",
-  "method": { "ref": "worktree", "sha": "8d89c12", "roles": { "issue": "take-case", "review": "cross-examine" }, "addedBytes": 61234 },
+  "method": { "arm": "gate", "examine": false, "promptLines": ["..."], "ref": "worktree", "sha": "8d89c12", "label": "0.10.0+8d89c12", "addedBytes": 61234 },
+  "gate": { "verdict": "fail", "exit": 1, "runs": 3, "tamperRuns": 0 },
+  "blocked": false,
   "checkpoint": "cp1", "trial": 1, "durationMs": 312000, "exitCode": 0,
   "leakedUserFiles": [],
   "usage": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0, "costUsd": 0 },
@@ -370,7 +410,7 @@ names the patterns.
   "evidence": {
     "diff": { "file": "2026-12-01T10-00-00-000Z-t1.diff", "sha256": "..." },
     "graderOutput": "2026-12-01T10-00-00-000Z-t1.grader.txt",
-    "replay": { "sha": "<repository commit>", "command": ["node", "bench/run.mjs", "--runtime", "claude", "--arms", "onus@8d89c12", "--checkpoints", "cp1", "--trials", "1", "--timeout-min", "30"] },
+    "replay": { "sha": "<repository commit>", "command": ["node", "bench/run.mjs", "--runtime", "claude", "--arms", "gate@8d89c12", "--checkpoints", "t1-hard", "--trials", "1", "--timeout-min", "30"] },
     "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." }, "scrubbedSha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
   }
 }

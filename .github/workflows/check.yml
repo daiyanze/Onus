@@ -12,10 +12,14 @@ jobs:
   node:
     runs-on: ubuntu-latest
     steps:
+      # The full history and Bun: a locked check may run the bench's tests (acceptance/a4-theme/8).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: oven-sh/setup-bun@v2
       - run: npm install --ignore-scripts --no-audit --no-fund
       - name: The check scripts' tests
         run: npm test

@@ -1,0 +1,57 @@
+{
+  "theme": "t1-hard",
+  "arms": ["gate", "examine"],
+  "interval": 0.9,
+  "resamples": 2000,
+  "seed": 1,
+  "valid": {
+    "maxTimeouts": "floor(N/6)",
+    "reviewRan": {
+      "gate": { "max": 0 },
+      "examine": { "min": "N-floor(N/6)" }
+    },
+    "methodRan": {
+      "gate": { "min": "N-floor(N/6)" },
+      "examine": { "min": "N-floor(N/6)" }
+    },
+    "oneModel": true,
+    "oneMethodCommit": true
+  },
+  "parts": {
+    "examine": {
+      "effect": ["examine", "-gate"],
+      "keep": {
+        "falseDoneUpperBelow": 0,
+        "falseDoneCutAtLeast": 0.25
+      }
+    }
+  },
+  "blocked": {
+    "part": "examine",
+    "arm": "examine",
+    "over": "gate",
+    "maxExtra": "floor(N/6)"
+  },
+  "futility": {
+    "at": "N/2",
+    "when": { "examine.falseDoneAtLeast": 0 },
+    "verdict": { "examine": "kill (futility)" }
+  },
+  "ships": {
+    "keep": "the core and examine",
+    "kill": "the gate only",
+    "kill (futility)": "the gate only",
+    "undecided": "hold"
+  },
+  "pilot": {
+    "arm": "gate",
+    "trials": 6,
+    "passedShare": [0.5, 0.85],
+    "falseDoneMeanAtLeast": 2.0,
+    "falseDoneIdsAtLeast": 4,
+    "falseDoneOneIdAtMost": 0.5,
+    "bugsCaughtMeanAtMost": 4,
+    "timeoutsAtMost": 0,
+    "n": { "alpha": 1.645, "power": 0.842, "deltaShare": 0.5, "min": 8, "max": 16, "even": true }
+  }
+}
