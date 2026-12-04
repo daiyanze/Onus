@@ -24,6 +24,8 @@ const TAIL = 20;
 export const NO_PROGRESS = 5;
 const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
+/** A line that switches tests off or narrows the run. */
+const TEST_MARK = /\.(skip|only|todo)\b|\bx(it|describe)\(|@pytest\.mark\.skip|\bt\.Skip\(/;
 const UNLOCKED = new Set(["LOCK.json", "BLOCKED.md"]);
 const BLOCKED_FIELDS = ["criterion", "missing", "tried"];
 
@@ -130,6 +132,10 @@ function tamper(root, sprint, current, { base }) {
   for (const f of walk(root, dir)) if (!UNLOCKED.has(f) && !current.files[f]) found.push(`not locked: ${f} (add a check with --add)`);
   const isTest = (f) => TEST_FILE.test(f) && !f.startsWith("acceptance/") && !f.startsWith("evidence/");
   for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f))) found.push(`test file deleted: ${f}`);
+  for (const f of lines(git(root, "ls-files")).filter(isTest)) {
+    const added = lines(tryGit(root, "diff", "-U0", plan, "--", f)).filter((l) => /^\+(?!\+\+)/.test(l)).map((l) => TEST_MARK.exec(l)?.[0]).filter(Boolean);
+    if (added.length) found.push(`test mark added: ${f} (${[...new Set(added)].join(", ")})`);
+  }
   return { plan, found };
 }
 
