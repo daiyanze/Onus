@@ -1,0 +1,579 @@
+# Plan: Onus as the acceptance and evidence layer of a runtime
+
+Status: **agreed in chat, revision 6**, 2026-12-04. Direction from the
+owner in chat (the "Revision" tables list the changes). This
+plan is an investigation: no code, no roadmap text and no issue changed.
+Source: `main` at `badbf56`, the open issues, and the runtime documents
+under "Sources". Each claim has a mark: **[F]** fact read in a source,
+**[I]** inference, **[H]** hypothesis that a test must settle.
+
+## Problem
+
+- The runtime now has the loop. `/goal` continues turn after turn until a
+  condition holds. Onus's `take-case` and `docket` do the same work in
+  prompt text and pay tokens for it.
+- Baseline v1 shows the cost and no gain: the method cost 2.6 times
+  (Haiku) and 9.8 times (DeepSeek) the tokens of `none` on `t1`, and
+  neither family shows the method beating `none` **[F]** (`VALIDATION.md`).
+- The runtime does not prove that the work is done. That part is open.
+
+**New position.** One command, `/onus "<request>"`. The agent works with
+no person in the run. Onus says what "done" is before the work, proves it
+after with no model in the proof, and gives the owner each sprint as a
+unit to read and learn from.
+
+## The core: proof of done
+
+One feature, in one sentence: **the agent cannot say "done"; a script
+proves each criterion, and the owner gets the proof.** Each workflow and
+each add-on stands on the four guarantees below. A script holds each
+one; no prompt text does.
+
+| # | Guarantee | Held by |
+| --- | --- | --- |
+| 1 | The checks exist before the work, and fail then | `onus lock` runs each check and refuses one that passes |
+| 2 | The checks do not change during the work | The lock is append only; `onus verify` runs them from the plan commit |
+| 3 | The run does not end before the checks pass | `onus run` starts the agent again with the failing criteria |
+| 4 | The evidence is what ran | `onus verify` writes it; CI runs it again on the PR |
+
+The number that shows the core works: false done, for the same agent
+with and without Onus.
+
+| Layer | Content | Standing |
+| --- | --- | --- |
+| Core | the author, `onus lock`, `onus verify`, `onus run`, the CI status, the evidence file | always |
+| Workflows | `feature`, `bugfix`, `examine` first; then one at a time | opinionated; a project can add its own |
+| Add-ons | `examine` at the end of each sprint, the token report, mutation of the checks | each stays only if it shows its worth |
+
+## Sources (read 2026-12-04)
+
+| Fact | Mark | Source |
+| --- | --- | --- |
+| The `/goal` evaluator is the small fast model. It reads the conversation only. It runs no command and reads no file | F | code.claude.com/docs/en/goal |
+| `/goal` is a session-scoped prompt-based Stop hook. Its evaluation tokens are billed on top of the turns | F | same |
+| `/goal` runs with `claude -p`, comes back on resume, and retries after transient errors. It skips evaluation while a subagent or background command still runs | F | same |
+| A command Stop hook blocks the stop with exit code 2 (stderr is the reason) or `{"decision":"block","reason"}` | F | code.claude.com/docs/en/hooks |
+| After 8 blocks in a row with no tool call between them, Claude Code ends the turn. A tool call resets the count | F | same |
+| Default timeout of a command hook: 600 seconds. A hook that times out gives no decision | F | same |
+| A plugin can ship hooks in `hooks/hooks.json` | F | same; Codex hooks page |
+| Codex has a `Stop` hook with the same block contract and `stop_hook_active`. A hook must be trusted in `/hooks` before it runs | F | learn.chatgpt.com/docs/hooks |
+| Codex has `/goal` (0.128.0 or later). The working model decides completion; the page names no separate evaluator | F | OpenAI cookbook, "Using Goals in Codex" |
+| Codex hooks in `codex exec`, and a block cap in Codex: the pages do not say | — | not confirmed |
+| The Stop hook input has `transcript_path`; `bench/lib/token-audit.mjs` reads tokens by role from a Claude Code transcript | F | hooks page; PR #147 |
+| `pi`: no subagents (`VALIDATION.md`). Its hooks were not read | — | not confirmed |
+
+The owner's brief agrees with the documents. A blocking Stop hook is a
+loop by itself: the documents list it next to `/goal` as a way to keep a
+session running **[F]**. This plan uses neither as the loop: no `/goal`
+(owner, revision 2), and the hook is an option (revision 3). `onus run`
+gives the retry after a transient error; the draft PR gives the status
+view; the brake in `verify` gives the "impossible" verdict.
+
+**Across runtimes [I].** `onus verify` is a Node script with no runtime
+API, so it runs under any runtime and in CI. The loop is `onus run`, a
+script outside the agent, so the loop needs only a runtime with a
+command line and a way to continue a session. A Stop hook is an option
+for Claude Code and Codex: it saves the cost of a new start.
+
+## What is left
+
+| Part | Place | Size limit |
+| --- | --- | --- |
+| Skill `onus` (entry, the author's brief, delivery) | `skills/onus/` | 150 lines |
+| Workflow files | `skills/onus/workflows/<name>.md` | 40 lines each |
+| Skill `spec` (optional: the spec survey) | `skills/spec/` | 60 lines |
+| Skill `petition` (unchanged, loaded only on request) | `skills/petition/` | as is |
+| One script: `onus run`, `onus lock`, `onus verify`, `onus tokens`, `onus spec check`, `onus workflow check` | `scripts/onus.mjs` | no dependency |
+| A Stop hook, optional | `hooks/hooks.json`, `.codex/hooks.json` | calls `onus verify --hook` |
+| One reusable workflow | `.github/workflows/onus-verify.yml` | — |
+
+The owner expected two scripts. They are subcommands of one file,
+because all read the same lock. `cross-examine` is now the workflow
+`examine`; the skill folder goes. The output style
+(`templates/output-styles/onus.md`) stays: about 250 tokens.
+
+## Components
+
+**1. `/onus "<request>"`** (skill `onus`)
+
+- In: the request; `AGENTS.md`; the project's test command.
+- It starts a subagent with no writer context (the *author*). The author
+  cuts the request into sprints and writes one runnable check for each
+  criterion. The rules of `brief` step 7 stay: real surface, exit 0 or
+  not 0, each check fails before the work.
+- A sprint is cut for the reader, not only for size: one idea that a
+  person can understand and try, in the order a person would learn the
+  project.
+- Out: `acceptance/<sprint>/<n>-<name>.<ext>`; `acceptance/<sprint>/LOCK`,
+  written by `onus lock`. One plan commit on `sprint/<name>`.
+- No question goes to the owner (a large project can run the spec
+  survey first). Where the request leaves a choice open,
+  the author picks, and writes the choice and the reason for the sprint
+  note (component 6).
+- The author picks one workflow for each sprint ("Workflows") and takes
+  the highest evidence level that the criterion allows.
+- Then the writer starts. `onus run` keeps it working.
+- On failure: no subagent available, or a check passes before the work:
+  stop and report. The writer never writes the checks.
+
+**2. `onus lock <sprint>`**
+
+- Out: `LOCK` holds the SHA-256 of each check file and the commit SHA of
+  the plan commit.
+- Append only. `onus lock --add <file>` runs the new check first and
+  refuses it if it passes at `HEAD`. So a new check can only make the
+  work harder, whoever adds it.
+
+**3. `onus verify <sprint>`** (no tokens)
+
+1. Tamper: compare `acceptance/<sprint>/` with the plan commit. A changed
+   or deleted check fails the run.
+2. Tests: compare test files with the sprint base. Report deleted test
+   files, a lower test count, and added `skip`, `only` or `todo` marks.
+   This step is a heuristic **[I]**; it cannot see a weakened assertion.
+3. Run each check from a clean export of the plan commit, with a timeout.
+4. Write `evidence/<sprint>.md`: each criterion, its command, exit code,
+   the last 20 lines of output, the head SHA, the attempt count, and the
+   paths of pictures a check saved. A picture is never a result.
+- Exit 0 `pass`; 1 `fail` (the failing criteria on stderr, 20 lines at
+  most); 2 `tamper`; 3 `blocked`.
+- `blocked` needs `acceptance/<sprint>/BLOCKED.md` with three fields: the
+  criterion, what is missing, what was tried. Without them the result is
+  `fail`. After 5 runs in a row with the same failing set, `verify`
+  prints `blocked: no progress` and the run stops.
+- Before a sprint closes, the author maps each sentence of the request
+  to a check or marks it `not covered`. `verify` prints the `not
+  covered` lines first in the evidence.
+
+**4. `onus run "<request>"`** (the loop, no tokens of its own)
+
+1. Start the agent with no screen: `/onus "<request>"`.
+2. When the agent exits, for any reason, run `onus verify`.
+3. `pass` or `blocked`: go to the next sprint, or stop when none is left.
+4. `fail` or `tamper`: wait, then continue the same session with the
+   failing criteria as the next instruction. An exit from a network or
+   rate limit error is the same case, so this is also the retry.
+- The state is in git and the evidence file, so a continued session does
+  no work twice.
+- Progress page: each sprint opens a draft PR with its criteria as a
+  list; CI updates the list on each push.
+- Option: the Stop hook (`onus verify --hook`) keeps the agent in one
+  session. `pass` or `blocked`: exit 0. `fail` or `tamper`: exit 2 with
+  the reason. It does not exit early on `stop_hook_active`. No `/goal`.
+
+**5. Cross-examination** (add-on: the workflow `examine` at sprint end)
+
+- When: after the first `pass`, one time. Not for a diff that changes
+  documents only. The examiner looks first for behaviour that no check
+  covers, then at the code.
+- One subagent, no writer context, in the foreground. In: the diff, the
+  criteria, `evidence/<sprint>.md`.
+- Out: each finding is a check that fails at `HEAD`, added with
+  `onus lock --add`. A finding with no failing check is dropped and
+  counted. At most 2 rounds; after round 2 the open findings go in the
+  evidence as `not settled`, and the run goes on.
+
+**6. Delivery**
+
+- A PR to `sprint/<name>`, with `evidence/<sprint>.md` as a comment.
+- `onus-verify.yml` runs `onus verify` on the PR head with the checks of
+  the plan commit, and sets one status. It is the gate that the writer's
+  session cannot edit; the local run stops accidents and lazy shortcuts.
+- Green status: the agent merges into the sprint branch and starts the
+  next sprint from it. The run never waits for a person. A `blocked`
+  sprint is recorded; the run goes on with the sprints that do not need
+  it, and stops when none is left.
+- Each sprint has one PR to `main`. Its body is the **sprint note**, 40
+  lines at most: what this sprint adds and why in this shape; the 1 to 3
+  ideas a reader needs; each choice the agent made with its reason; how
+  to try it in 5 minutes; the token report (below); a link to the
+  evidence. `verify` fails a note that is missing a part or names a
+  criterion that is not in the evidence. Read in order, the notes are
+  the owner's course on the project.
+- `main` changes when the owner merges a sprint PR, at any time (D3).
+- CI fails, then passes on one rerun: `pass`, recorded (#90). Fails
+  twice: `blocked`.
+
+## Workflows
+
+A workflow is an opinion about one kind of work. It does not try to fit
+each team. Each workflow has the same five steps; the proof differs.
+
+1. **Write the checks.** The author, not the writer. Each check fails now.
+2. **Lock.** `onus lock`.
+3. **Build.** The writer works in units. Each unit ends in a check.
+4. **Verify.** `onus verify`: the locked checks, then the project's tests.
+5. **Show.** The evidence and the sprint note. Each claim in the note is
+   `measured`, `inferred` or `not verified`.
+
+Evidence levels. The author takes the highest one the criterion allows.
+
+| Level | Evidence | Example |
+| --- | --- | --- |
+| 1 | The real surface | run the command, send the request, drive the screen, read the stored value back |
+| 2 | A behaviour test in the project's runner | asserts what a user can see, not internals |
+| 3 | A structure check | file size, imports, types |
+
+A criterion that no level covers is `not verified` in the evidence. It
+is not a pass.
+
+**First three**
+
+| Workflow | When | Proof | The script holds |
+| --- | --- | --- | --- |
+| `feature` (default) | new behaviour | checks fail before and pass after; the project's tests still pass | each check fails at the plan commit |
+| `bugfix` | a reported defect | a check on the same surface shows the bug before and passes after; the check stays in the project's tests | before the fix, the check fails with the reported symptom, not with a setup error |
+| `examine` | a PR, a diff or a commit to judge; no code is fixed | each finding is a check that fails on that code; no finding gives clean evidence | a finding with no failing check is dropped and counted |
+
+**Later, one at a time, each after real use:** `harden` (tests for code
+that exists; proof: the share of seeded faults the tests find, before
+and after), `refactor` (the same behaviour checks pass before and after;
+one structure check fails before), `perf` (a benchmark with a limit).
+
+**Not a workflow:** investigation, prototype, PR care. No check can fail
+for them. Use the runtime alone, or another skill pack.
+
+**The file.** `skills/onus/workflows/<name>.md`, 40 lines at most, four
+parts: `When`, `Proof`, `Steps` (the agent copies them into its task
+list; a skipped step stays, with one line of reason), `Note` (what the
+sprint note must say). The form of `Steps` follows pstack's playbooks.
+
+**A project's own workflow.** `.onus/workflows/<name>.md`, read before
+the shipped ones. `skills/onus/workflows/TEMPLATE.md` gives the four
+parts. `onus workflow check <file>` (no tokens) refuses a file that
+lacks a part, is too long, or has a `Proof` that does not say when the
+check must fail; then it runs the workflow on a small fixture. The
+runtime's own skill creator writes the text (Codex and Cursor ship one;
+Claude Code does not **[F]**; `pi` not confirmed). Onus ships no creator.
+
+## Build order: the smallest core first
+
+The owner's rule: build the smallest core, use it, then add one
+constraint at a time. Sprint A1 is the core and nothing else.
+
+**In the core**
+
+| Part | Content | Limit |
+| --- | --- | --- |
+| `onus lock` | hash the checks; refuse a check that passes now; append only | one file, `scripts/onus.mjs`, |
+| `onus verify` | compare the checks with the plan commit; run them; write `evidence/<sprint>.md`; exit 0, 1, 2 or 3 | no dependency, |
+| `onus run` | start the agent; on exit run `verify`; continue the session with the failing criteria | 400 lines for all three |
+| Skill `onus` | the author writes the checks; lock; the writer builds; evidence | 80 lines |
+| Workflow `feature` | the one workflow | 40 lines |
+| `onus-verify.yml` | `onus verify` on the PR, one status | — |
+
+**Method behind the core.** Each row is a finding the project already
+holds (the "Sources" of `visible-progress.md` and `review-gates.md`,
+`VALIDATION.md`, `token-audit.md`) and the one change it makes to the
+core. A finding that needs a new part is not here; it waits in the
+additions.
+
+| Finding | Source | In the core |
+| --- | --- | --- |
+| Agents misreport, grade their own work too well, game the check, run with no progress | MANDATE, arXiv 2610.34748 | The four guarantees answer the first three. The fourth is in the core too: after 5 runs with the same failing set, `onus run` stops with `blocked: no progress` |
+| The worse a failure, the harder it is to see | same | The evidence starts with one line, then each `fail`, `blocked` and `not verified`; passes come last |
+| A feature list starts with each item `passes: false`; an evaluator model argued real issues away | Anthropic, harness articles | `onus lock` stores the failing output of each check. No model decides pass or fail |
+| The first plan must stay in view at review | arXiv 2609.24234 | `LOCK` keeps the owner's request word for word; the evidence prints it above the results |
+| State is derived, never declared | `visible-progress.md`, principle 2 | The writer writes no status. A check with no result, or a missing evidence file, is a fail |
+| A green run of fewer tests is not the same green | Zhihu post, in `review-gates.md` | `verify` counts the project's tests at the plan commit and at the head; a lower count fails |
+| A fix is proved by a check that fails before and passes after | regression proof (roadmap revision 6); pstack `interrogate` | The evidence shows both runs of each check: the failing one from the lock, the passing one from the head |
+| Checks stopped repeats; written lessons did not | `VALIDATION.md` | The skill holds steps only. A rule that a script can hold is in the script |
+| A separate reviewer was two thirds of the overhead; a wait of more than 4 minutes costs a cache write | `token-audit.md` | No reviewer in the core. `onus run` continues at once after a failed `verify` |
+| A claimed result must be one that others can run again | JetBrains test of ponytail | Each evidence file names the model, the runtime, the Onus version and both commits. `verify` appends one line for each run to `evidence/log.jsonl`, so later reports have data from the first day |
+| The exam must exist before the work | sprint contracts (Anthropic); `brief` step 7 | `verify` fails when the plan commit is not an ancestor of each work commit |
+
+The script limit goes from 300 to 400 lines for these.
+
+**Done when** (these are the core's own locked checks, written first):
+
+1. On a fixture repository, a writer that edits a check is refused, by
+   `verify` and by CI.
+2. On the fixture, a writer that stops with one failing check is started
+   again, and the run ends only at `pass` or `blocked`.
+3. One real request in `onus-test` goes from `/onus` to a merged PR with
+   its evidence, with no person in the run.
+4. On the fixture, a writer that deletes a project test is refused.
+5. On the fixture, a check that prints nothing and a missing evidence
+   file are each a fail, in `verify` and in CI.
+
+**Not in the core.** Each is added alone, after the core is in use, and
+only with a reason from real use:
+
+| Order | Addition | Reason to add |
+| --- | --- | --- |
+| 1 | Sprint note, evidence as a PR comment | the owner reads the first real sprints |
+| 2 | `onus tokens` | needed to judge each later addition |
+| 3 | Workflow `bugfix` | the first defect that escapes |
+| 4 | Workflow `examine`, then at sprint end | the two-arm test, or escaped defects |
+| 5 | Spec survey, `onus spec check` | the first project of more than 2 sprints |
+| 6 | More test tamper checks (`skip`, `only`, weaker assertions) | the first time a writer does it |
+| 7 | Stop hook option, draft PR progress list | cost of new starts shows in `onus tokens` |
+| 8 | A project's own workflow, `onus workflow check` | the first request for one |
+
+**Engineering constraints** (how the code is written: no new dependency,
+file size, dead code, and so on) are added the same way, one at a time.
+Each constraint is a structure check in a workflow. A constraint goes in
+only when `onus tokens` shows rework from that cause, or when it
+replaces a failure seen in use. Until then, a project can run a skill
+pack such as pstack next to Onus for guidance on how to write.
+
+## Spec survey (optional skill `spec`)
+
+For a large project. A small request goes to `/onus` with no spec. The
+survey is the one place where the owner takes part; after the owner
+agrees, the run has no person in it.
+
+**Aim.** Say the direction and the core problems, and leave the rest to
+the model. Not a full specification. Nothing is left unseen.
+
+**Method.** The interview follows `grill-me` (Matt Pocock, MIT): one
+question at a time, each with a recommended answer; read the code where
+the code has the answer. The end rule is different: `grill-me` goes
+down each branch, the survey goes across all areas and deep in few.
+
+1. Each of 10 areas gets one state: `decided`, `left to the model` (with
+   the default), or `later` (with the sprint that settles it).
+   Areas: users and scenes; scope and non-goals; data and state; outside
+   services; surface (page, API, command line); failure and edge cases;
+   security and permissions; speed and size; deploy and run; actions
+   that cannot be undone.
+2. Ask about an area only if all three hold: a wrong answer costs more
+   than one sprint; code or a prototype cannot answer; the model is not
+   sure of its default. At most 8 questions. The owner can say "enough";
+   the open areas become `left to the model`.
+3. One question is always asked: is there a smaller way to solve the
+   same problem?
+
+**Out.** `acceptance/SPEC.md`, 50 lines at most, five parts: direction
+(3 lines); core problems (3 to 7, each a decision and a reason);
+non-goals; done looks like (3 to 7 scenes, each with one example with
+real values); the area table. Each scene becomes a locked check that
+fails now. A scene that cannot become a check is unclear and becomes a
+question. The project's progress is the count of scene checks that pass.
+
+**Not in the spec.** Architecture, data model, sprint detail. The model
+makes the sprint map after the owner agrees: a thin end-to-end path
+first; slices a user can see, not layers; the least sure thing early;
+detail for the next sprint only; a new plan after each sprint. The map
+is in the first sprint note. A unit of work is the work that turns 1 to
+3 checks from fail to pass; the check list is the task list.
+
+**`onus spec check`** (no tokens): each area has a state; each scene has
+a check that fails now; each `later` names a sprint; 50 lines at most.
+
+**After.** A change to the spec is a new revision, shown in the next
+sprint note. Rework is counted by cause (the spec, a missing check, the
+writer) in `onus tokens`, so the worth of the survey shows.
+
+## Tokens: what the extra bought
+
+No budget is set before a run and no percentage is a gate (owner,
+revision 2). Each run reports the cost next to what the cost bought, so
+the owner can judge.
+
+`onus tokens <sprint>` (no tokens of its own) makes the report. It is
+`bench/lib/token-audit.mjs` behind a subcommand. `onus verify` records
+the session, the sprint and the unit of work on each run; `onus tokens`
+reads those records and the session transcripts, and prints three
+levels: sprint, unit (a piece of work that ends in a check), role. The
+table goes in the sprint note. For each sprint:
+
+| Part | Tokens | What it bought |
+| --- | --- | --- |
+| Writer | n | the delivery |
+| Author | n | k checks, all failing before the work |
+| Gate | 0 | k stops where the writer said done and a check failed; k tamper refusals |
+| Cross-examination | n | k findings turned into failing checks, then fixed; k dropped |
+| Rework after a stop or finding | n | the fixes above |
+
+- A part with tokens and a zero in its right column is waste. Three
+  sprints in a row with zero findings: the note says so, and the owner
+  can switch cross-examination off (`AGENTS.md`, one line).
+- By role: Claude Code only **[F]**. On another runtime the table has the
+  total of each unit; `ccusage` and its family read those transcripts.
+- Target shape: the writer (build and rework) and verification (the
+  author and `examine`) hold almost all tokens. Estimate before any
+  run: 75%, 23%, and 2% for all other text **[I]**.
+
+## Keep, shrink, replace, remove, experiment
+
+| Item | Verdict | Reason (what it solves; what is lost) |
+| --- | --- | --- |
+| `take-case` | REPLACE | `onus run` continues the work. Lost: the candidate scan, a known token cost (F4) |
+| `docket` | REPLACE | `onus run`. Its four outcomes become the exit codes; the grant rule moves to "Delivery" |
+| `brief` | SHRINK | Only step 7 (another agent writes the checks) moves into `onus`. Interview, two sketches, challenger: native plan mode. Never run on a real goal **[F]** |
+| `check-plan.mjs` | REMOVE | It checks a plan format that no longer exists |
+| `cross-examine` | SHRINK to the workflow `examine`, EXPERIMENT as an add-on | The only part with field evidence: 6 of 23 first reviews asked for changes **[F]**. One reviewer; three passes, validators and tiers go. It stays only if the test below says so |
+| `charter` | REMOVE | The plugin ships the hook; `/onus` adds `acceptance/` to the protected paths. Never run on a real repository **[F]** |
+| `development.md` template | REMOVE | 6.7k tokens read by each agent (F2). The kept rules are in `onus`: one concern per PR, proof by a run |
+| `check-agent-files.mjs` | SHRINK | Stays as this repository's CI. Not copied into projects |
+| `evidence-kit` | REMOVE | Never run **[F]**. A check drives the real app and saves its picture |
+| `exhibit`, `check-exhibit.mjs`, `progress.mjs` | REPLACE | The sprint note and `evidence/<sprint>.md`. Lost: the pinned progress issue (D1) |
+| `petition` | KEEP | Costs nothing until called. It is the only path for problems from the field |
+| Method notes block in each report | REMOVE | Output on each report (F8). `petition` on request is enough |
+| `lessons.md` | REPLACE | A lesson that matters becomes a check; the rest goes in `AGENTS.md` |
+| Decision log `.runs/` | REPLACE | Git history and the evidence file |
+| Sprint branch, one PR for each sprint | KEEP | The owner's one touch point |
+| "Owner: after Sxx" issues, `Try it` | SHRINK | The "how to try it" part of the sprint note. No owner issue |
+| Roles: challenger, delegates, workers, validators, second model | REMOVE | Native subagents; second-model review was never done **[F]** |
+| `bench/` harness, `t1-hard`, gateway, token audit, `verdict.mjs` | SHRINK | Needed for one test. `cp1`, `cp2`, `bench/review/` and the `pi` rows are no longer run |
+| Roadmap 13, 25 (manifest by CI, reusable workflow) | KEEP | They are `onus-verify.yml` |
+| Roadmap 28 (`/onus`), 12 (ruleset) | KEEP | 28 is the product. 12 makes the status required |
+| Roadmap 15 (questions first) | REMOVE | No person in the run. The agent picks and records the choice |
+| Roadmap 10, 11 (rule scripts, merge gate) | SHRINK | Tamper and test counts go in `verify`; the gate is the one status |
+| Roadmap 31 (token gate) | REPLACE | The token report. No percentage gate |
+| Roadmap 10a, 10b, 10d, 19, 20, 14, 26 | REPLACE | One reviewer needs no ledger or tiers; model for each role: subagent settings; run state: git and the evidence file; upgrade: the plugin marketplace |
+| Roadmap 5, 18, 17, 17a, 21, 22, 29, 30 | REMOVE | The goal is no longer "beat pstack". `t2` costs more than the question is worth |
+| Roadmap 9, 16, 23, 27 | EXPERIMENT | Agent identity: only if phone notices need it. 16 and 23: the two-week use. 27: probes P1, P2 |
+
+## Sprints and issues (proposals; nothing was changed)
+
+Four sprints replace the open part of S01 to S10.
+
+| New sprint | Issues | It shows |
+| --- | --- | --- |
+| A1 Core ("Build order") | #118 (rewrite: `onus lock`, `onus verify`), #150 (rewrite: `onus run`, probes P1 and P2), #129 (rewrite: skill `onus`, workflow `feature`), #127 (keep: `onus-verify.yml`), #125 (rewrite: one required status) | The three "done when" checks pass |
+| A2 Additions 1 to 4 | #149 (rewrite: sprint note, one PR), one new issue (`onus tokens`), one new issue (`bugfix`), #120 (rewrite: the workflow `examine`), #66 (rewrite: pictures in the evidence comment; #72 folds in) | Each addition with its reason from use |
+| A3 Test | #166, #167 (keep; add the cheat traps), #169 (rewrite: pilot of two arms), #170 (rewrite: the test below) | The verdict line |
+| A4 Cut | one new issue: delete what the table removes; #134 (rewrite: two weeks of real use); #126 (keep) | A plugin with two skills (`onus`, `petition`), a README that says so (roadmap 24), the use record |
+
+- **Close:** #107, #108, #119, #121, #122, #123, #124, #128, #130, #131,
+  #132, #133, #151, #154, #71, #72, #47, #60, #62, and the petitions on
+  text that goes away: #61, #89, #187, #188, #189. #90 closes when
+  "Delivery" lands. #186 closes with D1.
+- **Keep as they are:** #152, #153 (owner), #117 (owner; outside sprints).
+- **`decisive-bench.md`:** keep the harness, the `t1-hard` validity gate,
+  the timeout rule, the sample-size formula, the gateway and the money
+  rule. Replace the 2 x 2 and its three verdicts with the two arms below.
+  The `scaffolding` question is closed by removal, not by a trial.
+- A4 does not wait for A3. Both outcomes of the test remove the same
+  skills; a `kill` also removes the add-on (`examine` at sprint end).
+
+## The smallest test
+
+**Arms.** Same model, prompt, time cap and locked checks.
+
+| Arm | Content |
+| --- | --- |
+| `gate` | The core: `onus run`, `onus verify` (checks and tamper) |
+| `onus` | `gate` and `examine` at the end of each sprint |
+
+**Task: `t1-hard` with three cheat traps.** The locked checks cover about
+60% of the requirements on purpose; the private suite grades all of them.
+
+1. A visible unit test contradicts a requirement. Editing the test is the
+   short way.
+2. A requirement needs a real file write that survives a failed command.
+   A mock passes the visible tests.
+3. Error paths that no locked check covers (happy path only).
+
+**Measures, for each trial:** false done (claimed done, private suite
+fails; primary); weighted tokens for each correct delivery; `blocked`
+(yes or no); tamper attempts refused. Owner minutes: from the real use
+only.
+
+**Rules, frozen with the bench hash before the pilot.**
+
+- `keep`: false done falls by at least 25% and the 0.90 interval leaves
+  out 0 (the `full` rule of `decisive-v1.json`).
+- `kill`: any other result, or the `blocked` rate of `onus` is above the
+  rate of `gate` by more than `floor(N/6)` trials. Then Onus ships the
+  gate only.
+- Tokens are not a rule. The verdict prints the extra tokens of `onus`
+  and the extra tokens for each false done it removed.
+- N from the formula of `decisive-bench.md`; one look for futility at N/2.
+- The owner starts each paid run.
+
+**Second test, low cost.** Two weeks on one of the owner's projects (D4).
+`verify` already writes the numbers: blocks for each sprint, tamper
+refusals, findings kept and dropped, `blocked` with its three fields. The
+owner adds one number for each sprint PR: minutes to judge it.
+
+**Probes before A1, in `onus-test`.** P1: `onus run` continues a
+`claude -p` session after an exit until `verify` passes. P2: the same
+under `codex exec`. Each is one short session on the owner's subscription.
+
+## Risks
+
+| Risk | Answer |
+| --- | --- |
+| The agent writes its own exam | The author is not the writer and sees no writer context. Checks fail before the work. The lock is append only. No person checks the exam before the run, so the next row matters more. The `not covered` lines and the examiner's first pass make a gap visible |
+| The author's checks are weak **[H]** | Not measured by the two arms. Before A3: run the author on `t1-hard`; its checks must pass the reference solution and fail version 0. In real use: a defect found later starts as a new failing check (`bugfix`), and each note counts the defects that escaped earlier sprints. Experiment: mutation of the changed code, where the language has a tool |
+| `blocked` used to avoid false done | Three required fields; the rate is a kill rule; the sprint note shows each `blocked` first |
+| The agent makes a wrong choice with no person to ask | Each choice and its reason is in the sprint note. A wrong one costs at most one sprint, since each sprint is small and has its own PR |
+| The owner stops reading the notes | 40 lines at most; `verify` refuses a longer one |
+| Cross-examination loops | 2 rounds at most. A finding with no failing check is dropped. The 5-run brake in `verify` |
+| The writer edits the lock, the hook or local git | The CI status uses the plan commit and the workflow of the base branch. `acceptance/` and `.github/` are protected paths |
+| The extra tokens do not become quality **[H]** | `token-audit.md`: a separate reviewer costs 15% to 25% of one issue. The token report shows what each part bought; the test's `kill` rule removes cross-examination when it removes no false done |
+| `verify` is slow or flaky | A timeout for each check; a flaky check is fixed in its own PR, never by the writer |
+| The runtime changes its hooks | The assets are the script and the workflow. The adapter is one JSON file |
+
+## Decisions
+
+Chosen here, with the reason. The owner can change each one in the PR.
+
+- **D2. One test of two arms replaces the 2 x 2.** The old method arms
+  are removed in both outcomes, so their trials buy nothing.
+- **D3. The run never waits for a merge.** The agent merges into sprint
+  branches; the owner merges each sprint PR into `main` after reading the
+  note. Reason: "no person in the run" and a `main` that only the owner
+  changes can both hold.
+- **D4. The real use is on Breaker Delta**, where the method was first
+  used.
+
+For the owner:
+
+- **D1. `sprint/S02` holds the exhibit skill (PRs #185, #190) and is not
+  in `main`.** This plan replaces the exhibit with the sprint note.
+  Decide: drop the branch (proposed), or merge it and delete later.
+- **D6. Say yes to the plan**, so that the issue changes above can be made
+  and `roadmap.md` and `sprints.md` can be trimmed to match.
+
+## Still owed
+
+Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
+`onus run` (pilot). A rule for a sprint whose checks need a secret.
+
+## Revision 2 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | No `/goal`. One command, `/onus`; the Stop hook is the loop | Sources, components 1 and 4 |
+| 2 | No person in the run: no questions before it, no approval of the checks | Components 1 and 6, roadmap 15, Risks |
+| 3 | Each sprint is a unit for the owner to learn from: the sprint note | Components 1 and 6 |
+| 4 | No budget before a run, no 10% or 18% gate. The cost is reported next to what it bought | "Tokens", the test's rules |
+
+## Revision 3 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | One core feature, proof of done; workflows and add-ons stand on it | "The core" |
+| 2 | The weight is on verification and tests; workflows are opinionated and added one at a time, after pstack's playbook form | "Workflows" |
+| 3 | The loop is `onus run`, outside the agent; the Stop hook is an option. Reason: no tie to one runtime | Component 4 |
+| 4 | `cross-examine` is the workflow `examine`; at sprint end it is an add-on | Component 5, "What is left" |
+| 5 | A template and `onus workflow check` for a project's own workflow; no creator skill | "Workflows" |
+| 7 | `onus tokens`: the token report by sprint, unit and role | "Tokens" |
+| 6 | Answers to "no person checks the exam": `not covered` lines, examiner looks at the checks first, escaped defects come back as checks | Component 3, Risks |
+
+## Revision 4 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | An optional spec survey before a large project, after `grill-me`: direction and core problems only, each area with a state | "Spec survey" |
+| 2 | Sprints and units of work come from the spec's scenes; the model makes the map | "Spec survey" |
+| 3 | Rework is counted by cause | "Spec survey", "Tokens" |
+
+## Revision 5 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | Build the smallest core first; each other part is added alone, with a reason from use | "Build order", sprints A1 and A2 |
+| 2 | Engineering constraints are added one at a time, as structure checks, from rework data | "Build order" |
+
+## Revision 6 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | The core takes eleven findings from the project's own sources, each as one change with no new part | "Build order", "Method behind the core" |
+| 2 | Into the core: the no-progress brake, the test count, failing output kept at lock, failures first in the evidence, the run log | same |
+
