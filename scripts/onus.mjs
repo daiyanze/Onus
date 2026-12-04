@@ -6,6 +6,7 @@
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
 //   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
+//   onus ci --base <ref> [--memory <dir>]      the gate of a pull request: verify each sprint it touches
 //
 // A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words),
 // checks named <n>-<name>.<ext>, helper files, and LOCK.json. Exit codes of
@@ -231,6 +232,40 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
   return { ...r, attempts: max, note: `stopped after ${max} starts` };
 }
 
+/** The identity of a sprint's first lock: the lock file of the plan commit. `--add` does not change it. */
+function firstLock(root, sprint) {
+  const rel = `${sprintDir(sprint)}/LOCK.json`;
+  const plan = lines(tryGit(root, "log", "--diff-filter=A", "--format=%H", "--", rel)).pop();
+  return plan ? tryGit(root, "rev-parse", `${plan}:${rel}`) : null;
+}
+
+/**
+ * The gate of a pull request, run at its head: verify each sprint that the
+ * diff from `base` touches, with the evidence required. `memory` is a folder
+ * that CI keeps between runs: it holds each sprint's first lock, so a plan
+ * commit that is made again by rewritten history is tamper.
+ */
+export function ci(root, { base, memory = null, timeoutMs = 120_000, say = console.log } = {}) {
+  const from = tryGit(root, "merge-base", base, "HEAD");
+  if (!from) throw new Stop(`no common commit with ${base}`);
+  const touched = lines(git(root, "diff", "--name-only", from, "HEAD")).map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
+  const sprints = [...new Set(touched)].sort();
+  const results = sprints.map((sprint) => {
+    const note = memory ? join(memory, sprint) : null;
+    const first = firstLock(root, sprint);
+    const forged = note && existsSync(note) && readFileSync(note, "utf8").trim() !== first;
+    if (note && first && !existsSync(note)) { mkdirSync(memory, { recursive: true }); writeFileSync(note, `${first}\n`); }
+    // Two sprints or more: a sprint branch on its way to main. The work of one sprint is before the plan commit of the next, so no base.
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true });
+    const result = forged ? "tamper" : r.result;
+    say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
+    for (const line of [...r.found.map((f) => `tamper: ${f}`), ...r.failing.map((f) => `FAIL ${f}`)]) say(`  ${line}`);
+    return result;
+  });
+  const result = ["tamper", "fail", "blocked"].find((x) => results.includes(x)) ?? "pass";
+  return { result, exit: EXIT[result], sprints };
+}
+
 let VERSION = "unknown";
 try { VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version; } catch { /* a copy with no package.json */ }
 
@@ -284,7 +319,15 @@ function main(argv) {
     console.log(`onus run: ${r.result}${r.note ? ` (${r.note})` : ""} after ${r.attempts} starts. Evidence: evidence/${sprint}.md`);
     return r.exit;
   }
-  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint>");
+  if (command === "ci") {
+    const base = flag(args, "--base");
+    const memory = flag(args, "--memory");
+    if (!base) throw new Stop("usage: onus ci --base <ref> [--memory <dir>]");
+    const r = ci(root, { base, memory, timeoutMs });
+    console.log(`ci: ${r.result}, ${r.sprints.length} ${r.sprints.length === 1 ? "sprint" : "sprints"} in this pull request${r.sprints.length ? `: ${r.sprints.join(", ")}` : ""}`);
+    return r.exit;
+  }
+  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus ci --base <ref>");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
