@@ -1,6 +1,6 @@
 # Plan: Onus as the acceptance and evidence layer of a runtime
 
-Status: **agreed in chat, revision 4**, 2026-12-04. Direction from the
+Status: **agreed in chat, revision 5**, 2026-12-04. Direction from the
 owner in chat (the "Revision" tables list the changes). This
 plan is an investigation: no code, no roadmap text and no issue changed.
 Source: `main` at `badbf56`, the open issues, and the runtime documents
@@ -246,6 +246,52 @@ check must fail; then it runs the workflow on a small fixture. The
 runtime's own skill creator writes the text (Codex and Cursor ship one;
 Claude Code does not **[F]**; `pi` not confirmed). Onus ships no creator.
 
+## Build order: the smallest core first
+
+The owner's rule: build the smallest core, use it, then add one
+constraint at a time. Sprint A1 is the core and nothing else.
+
+**In the core**
+
+| Part | Content | Limit |
+| --- | --- | --- |
+| `onus lock` | hash the checks; refuse a check that passes now; append only | one file, `scripts/onus.mjs`, |
+| `onus verify` | compare the checks with the plan commit; run them; write `evidence/<sprint>.md`; exit 0, 1, 2 or 3 | no dependency, |
+| `onus run` | start the agent; on exit run `verify`; continue the session with the failing criteria | 300 lines for all three |
+| Skill `onus` | the author writes the checks; lock; the writer builds; evidence | 80 lines |
+| Workflow `feature` | the one workflow | 40 lines |
+| `onus-verify.yml` | `onus verify` on the PR, one status | — |
+
+**Done when** (these are the core's own locked checks, written first):
+
+1. On a fixture repository, a writer that edits a check is refused, by
+   `verify` and by CI.
+2. On the fixture, a writer that stops with one failing check is started
+   again, and the run ends only at `pass` or `blocked`.
+3. One real request in `onus-test` goes from `/onus` to a merged PR with
+   its evidence, with no person in the run.
+
+**Not in the core.** Each is added alone, after the core is in use, and
+only with a reason from real use:
+
+| Order | Addition | Reason to add |
+| --- | --- | --- |
+| 1 | Sprint note, evidence as a PR comment | the owner reads the first real sprints |
+| 2 | `onus tokens` | needed to judge each later addition |
+| 3 | Workflow `bugfix` | the first defect that escapes |
+| 4 | Workflow `examine`, then at sprint end | the two-arm test, or escaped defects |
+| 5 | Spec survey, `onus spec check` | the first project of more than 2 sprints |
+| 6 | Test tamper heuristics (deleted tests, `skip`) | the first time a writer does it |
+| 7 | Stop hook option, draft PR progress list | cost of new starts shows in `onus tokens` |
+| 8 | A project's own workflow, `onus workflow check` | the first request for one |
+
+**Engineering constraints** (how the code is written: no new dependency,
+file size, dead code, and so on) are added the same way, one at a time.
+Each constraint is a structure check in a workflow. A constraint goes in
+only when `onus tokens` shows rework from that cause, or when it
+replaces a failure seen in use. Until then, a project can run a skill
+pack such as pstack next to Onus for guidance on how to write.
+
 ## Spec survey (optional skill `spec`)
 
 For a large project. A small request goes to `/onus` with no spec. The
@@ -361,8 +407,8 @@ Four sprints replace the open part of S01 to S10.
 
 | New sprint | Issues | It shows |
 | --- | --- | --- |
-| A1 Gate | #118 (rewrite: `onus lock`, `onus verify`), #150 (rewrite: `onus run`, the optional Stop hook, probes P1 and P2, token report), #127 (keep: `onus-verify.yml`), #125 (rewrite: one required status), #66 (rewrite: pictures in the evidence comment; #72 folds in) | A cheat on a fixture is refused, locally and in CI |
-| A2 Entry | #129 (rewrite: `/onus`, the author, `feature` and `bugfix`), #120 (rewrite: the workflow `examine`), #149 (rewrite: sprint note, one PR), one new issue (workflow template and `onus workflow check`) | One request reaches a merged sprint with evidence |
+| A1 Core ("Build order") | #118 (rewrite: `onus lock`, `onus verify`), #150 (rewrite: `onus run`, probes P1 and P2), #129 (rewrite: skill `onus`, workflow `feature`), #127 (keep: `onus-verify.yml`), #125 (rewrite: one required status) | The three "done when" checks pass |
+| A2 Additions 1 to 4 | #149 (rewrite: sprint note, one PR), one new issue (`onus tokens`), one new issue (`bugfix`), #120 (rewrite: the workflow `examine`), #66 (rewrite: pictures in the evidence comment; #72 folds in) | Each addition with its reason from use |
 | A3 Test | #166, #167 (keep; add the cheat traps), #169 (rewrite: pilot of two arms), #170 (rewrite: the test below) | The verdict line |
 | A4 Cut | one new issue: delete what the table removes; #134 (rewrite: two weeks of real use); #126 (keep) | A plugin with two skills (`onus`, `petition`), a README that says so (roadmap 24), the use record |
 
@@ -491,4 +537,11 @@ Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
 | 1 | An optional spec survey before a large project, after `grill-me`: direction and core problems only, each area with a state | "Spec survey" |
 | 2 | Sprints and units of work come from the spec's scenes; the model makes the map | "Spec survey" |
 | 3 | Rework is counted by cause | "Spec survey", "Tokens" |
+
+## Revision 5 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | Build the smallest core first; each other part is added alone, with a reason from use | "Build order", sprints A1 and A2 |
+| 2 | Engineering constraints are added one at a time, as structure checks, from rework data | "Build order" |
 
