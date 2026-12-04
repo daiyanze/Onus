@@ -4,6 +4,7 @@
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and what it bought
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
+//   onus workflow <file>                                       check a workflow file: four parts, a proof that can fail, steps
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -142,6 +143,20 @@ export function specFaults(root, text) {
   return faults;
 }
 
+const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note"];
+
+/** The faults of a workflow file (`skills/onus/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
+export function workflowFaults(text) {
+  const rows = text.split("\n");
+  const at = WORKFLOW_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
+  const faults = partFaults(WORKFLOW_PARTS, at);
+  if (count(text) > 40) faults.unshift(`${count(text)} lines: a workflow is 40 lines at most`);
+  const part = (i) => (at[i] < 0 ? "" : rows.slice(at[i] + 1, Math.min(...at.filter((x) => x > at[i]), rows.length)).join("\n"));
+  if (at[1] >= 0 && !/\bfails?\b/i.test(part(1))) faults.push("Proof does not say when a check must fail");
+  if (at[2] >= 0 && !/^\s*\d+[.)]\s/m.test(part(2))) faults.push("Steps has no numbered step");
+  return faults;
+}
+
 export function main(command, args, root, timeoutMs) {
   if (command === "ci") {
     const base = flag(args, "--base");
@@ -162,6 +177,14 @@ export function main(command, args, root, timeoutMs) {
     const faults = specFaults(root, readFileSync(file, "utf8"));
     for (const f of faults) console.error(`spec: ${f}`);
     if (!faults.length) console.log("spec: ok, acceptance/SPEC.md");
+    return faults.length ? 1 : 0;
+  }
+  if (command === "workflow") {
+    const [file] = args;
+    if (!file || !existsSync(file)) throw new Stop("usage: onus workflow <file>");
+    const faults = workflowFaults(readFileSync(file, "utf8"));
+    for (const f of faults) console.error(`workflow: ${f}`);
+    if (!faults.length) console.log(`workflow: ok, ${file}`);
     return faults.length ? 1 : 0;
   }
   if (command === "note") {
