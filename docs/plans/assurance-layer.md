@@ -82,7 +82,7 @@ for Claude Code and Codex: it saves the cost of a new start.
 | Skill `onus` (entry, the author's brief, delivery) | `skills/onus/` | 150 lines |
 | Workflow files | `skills/onus/workflows/<name>.md` | 40 lines each |
 | Skill `petition` (unchanged, loaded only on request) | `skills/petition/` | as is |
-| One script: `onus run`, `onus lock`, `onus verify`, `onus workflow check` | `scripts/onus.mjs` | no dependency |
+| One script: `onus run`, `onus lock`, `onus verify`, `onus tokens`, `onus workflow check` | `scripts/onus.mjs` | no dependency |
 | A Stop hook, optional | `hooks/hooks.json`, `.codex/hooks.json` | calls `onus verify --hook` |
 | One reusable workflow | `.github/workflows/onus-verify.yml` | — |
 
@@ -250,7 +250,12 @@ No budget is set before a run and no percentage is a gate (owner,
 revision 2). Each run reports the cost next to what the cost bought, so
 the owner can judge.
 
-`onus verify` reads the session transcripts and writes, for each sprint:
+`onus tokens <sprint>` (no tokens of its own) makes the report. It is
+`bench/lib/token-audit.mjs` behind a subcommand. `onus verify` records
+the session, the sprint and the unit of work on each run; `onus tokens`
+reads those records and the session transcripts, and prints three
+levels: sprint, unit (a piece of work that ends in a check), role. The
+table goes in the sprint note. For each sprint:
 
 | Part | Tokens | What it bought |
 | --- | --- | --- |
@@ -263,7 +268,11 @@ the owner can judge.
 - A part with tokens and a zero in its right column is waste. Three
   sprints in a row with zero findings: the note says so, and the owner
   can switch cross-examination off (`AGENTS.md`, one line).
-- Tokens by role on Codex: not confirmed. There the table has totals only.
+- By role: Claude Code only **[F]**. On another runtime the table has the
+  total of each unit; `ccusage` and its family read those transcripts.
+- Target shape: the writer (build and rework) and verification (the
+  author and `examine`) hold almost all tokens. Estimate before any
+  run: 75%, 23%, and 2% for all other text **[I]**.
 
 ## Keep, shrink, replace, remove, experiment
 
@@ -422,5 +431,6 @@ Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
 | 3 | The loop is `onus run`, outside the agent; the Stop hook is an option. Reason: no tie to one runtime | Component 4 |
 | 4 | `cross-examine` is the workflow `examine`; at sprint end it is an add-on | Component 5, "What is left" |
 | 5 | A template and `onus workflow check` for a project's own workflow; no creator skill | "Workflows" |
+| 7 | `onus tokens`: the token report by sprint, unit and role | "Tokens" |
 | 6 | Answers to "no person checks the exam": `not covered` lines, examiner looks at the checks first, escaped defects come back as checks | Component 3, Risks |
 
