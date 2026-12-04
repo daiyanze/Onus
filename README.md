@@ -179,6 +179,7 @@ name: onus
 on: pull_request_target
 permissions:
   contents: read
+  actions: read
 jobs:
   onus:
     uses: daiyanze/Onus/.github/workflows/onus-verify.yml@main
@@ -186,8 +187,12 @@ jobs:
     #   setup: npm ci        # when the checks or the tests need it
 ```
 
-`pull_request_target` makes GitHub take this file from the base branch,
-so a pull request cannot change its own gate.
+`pull_request_target` makes GitHub take this file from the default
+branch for each pull request, so a pull request cannot change its own
+gate. The gate does not run until the file is on the default branch. In
+a public repository GitHub stops this event by default: allow
+`pull_request_target` in the repository's Actions policy. The job has a
+token that can only read, and it does not run for a fork.
 
 **2. Make one setting.** In Settings, Rules, add a ruleset for the
 sprint branches (`sprint/**`) and `main`, with the rule "Require status
