@@ -11,7 +11,7 @@
 // rewrite, is still found. A zip is never rewritten: each entry (and each
 // zip inside it) is read, and any token in it refuses the zip. Output names
 // the file and the pattern, never the token.
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -82,7 +82,7 @@ export function check(file) {
 
 const walk = (p) => (statSync(p).isDirectory() ? readdirSync(p).sort().flatMap((n) => walk(join(p, n))) : [p]);
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { values: o, positionals } = parseArgs({ options: { out: { type: "string" } }, allowPositionals: true });
   if (positionals.length === 0) {
     console.error("usage: node bench/scrub.mjs [--out <dir>] <file|dir>...");

@@ -7,7 +7,7 @@
 // a wait of more than 4 minutes. See bench/README.md, "Evidence".
 //
 //   node bench/lib/token-audit.mjs <session.jsonl> [<subagent.jsonl> ...]
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** Price weights relative to uncached input (`docs/plans/token-audit.md`). */
@@ -181,7 +181,7 @@ const parse = (text) => text.split("\n").filter((l) => l.trim()).flatMap((l) => 
 /** The audit of transcript files: the session's own file and its subagents' files. */
 export const auditFiles = (files) => audit(files.flatMap((f) => parse(readFileSync(f, "utf8"))));
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   if (process.argv.length < 3) {
     console.error("usage: node bench/lib/token-audit.mjs <session.jsonl> [<subagent.jsonl> ...]");
     process.exit(2);

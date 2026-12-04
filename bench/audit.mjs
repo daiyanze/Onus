@@ -3,7 +3,7 @@
 // blank column for a person's verdict. Save the output as
 // bench/results/AUDIT.tsv, fill the `person` column with pass or fail, and
 // `report.mjs` prints how often the person agrees with the grader.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -39,7 +39,7 @@ const walk = (d) => readdirSync(d).flatMap((n) => {
 
 export const HEADER = ["file", "checkpoint", "arm", "grader", "person"];
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { values: o } = parseArgs({
     options: {
       results: { type: "string", default: join(BENCH, "results") },

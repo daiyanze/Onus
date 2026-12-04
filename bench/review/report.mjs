@@ -2,7 +2,8 @@
 // Joins filled grading sheets with the key and prints, per arm, known bugs
 // caught and false positives as counts, and tokens. Holdout cases apart.
 // usage: node bench/review/report.mjs <run folder>...
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { readSheet } from "./lib.mjs";
 
@@ -35,7 +36,7 @@ export function format(rows) {
   return [head, "|---|---|---|---|---|---|---|---|---|", ...lines].join("\n");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const dirs = process.argv.slice(2);
   if (dirs.length === 0) {
     console.log("usage: node bench/review/report.mjs <run folder>...");
