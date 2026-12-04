@@ -36,9 +36,9 @@ folders above this file.
    `onus verify <sprint> --base <base branch>`. Read what did not pass,
    fix the work, run it again. When it passes, commit `evidence/`.
 7. **Deliver.** Push the branch and open a PR to the base branch. The
-   body holds: the last line that `onus verify` printed; each sentence
-   of the request that the author marked `not covered`; each choice you
-   made, with its reason. The evidence file is in the PR's commits.
+   body holds: the last line that `onus verify` printed, and each choice
+   you made, with its reason. The evidence file is in the PR's commits;
+   it starts with what no check proves.
 8. **Merge.** When CI is green and you have the right to merge into the
    base branch, merge. Else leave the PR open. Report in two lines: the
    result, and the link to the PR.
@@ -68,6 +68,9 @@ Give this text to the subagent word for word.
 - A check needs no network and no secret, and it leaves no file behind.
 - Check what a user can see, not the words a writer could choose in
   another way.
-- Report: each check with one line on what it proves; the output of
-  each run now; each sentence of the request that no check covers, as
-  `not covered`.
+- Write `COVERAGE.md`: one line for each sentence of the request that
+  no check proves. `- not covered: <sentence>` when it has no check.
+  `- not verified: <sentence>` when its check cannot see the real thing,
+  for example a text check on a rule about a hosted service.
+- Report: each check with one line on what it proves, and the output of
+  each run now.
