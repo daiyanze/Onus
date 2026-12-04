@@ -1,7 +1,7 @@
 # Evidence: a1-ci
 
-**pass** · 7 of 7 checks pass · head 099cfcd · plan 1aa6eaf · lock 13b111def48e
-2026-12-04T08:43:38.736Z · onus 0.5.0 · node v22.23.5 · runtime claude-code-cloud · model claude-fable-5-2
+**pass** · 8 of 8 checks pass · head 34fc2ce · plan 1aa6eaf · lock 76970102e68b
+2026-12-04T08:53:44.203Z · onus 0.5.0 · node v22.23.5 · runtime claude-code-cloud · model claude-fable-5-2
 
 ## Request
 
@@ -110,4 +110,15 @@ not met: a PR that touches no sprint: wanted exit 0 and a last line "ci: ", got 
 Now (0):
 ```
 onus ci exits 0 with no touched sprint, passes a branch of two sprints, and gives tamper when one of the two is changed
+```
+
+### 8-memory-artifact.mjs: pass
+
+Before, at the lock (1):
+```
+not met: the workflow uses actions/cache: a pull_request_target run cannot write the cache
+```
+Now (0):
+```
+onus-verify.yml keeps the memory as an artifact: before onus ci it reads the earlier artifacts through the API and names pull_request_target, after onus ci it uploads the memory under a name with the pull request number, with read-only contents and actions and no actions/cache
 ```
