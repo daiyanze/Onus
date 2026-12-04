@@ -1,6 +1,6 @@
 # Plan: Onus as the acceptance and evidence layer of a runtime
 
-Status: **agreed in chat, revision 5**, 2026-12-04. Direction from the
+Status: **agreed in chat, revision 6**, 2026-12-04. Direction from the
 owner in chat (the "Revision" tables list the changes). This
 plan is an investigation: no code, no roadmap text and no issue changed.
 Source: `main` at `badbf56`, the open issues, and the runtime documents
@@ -257,10 +257,32 @@ constraint at a time. Sprint A1 is the core and nothing else.
 | --- | --- | --- |
 | `onus lock` | hash the checks; refuse a check that passes now; append only | one file, `scripts/onus.mjs`, |
 | `onus verify` | compare the checks with the plan commit; run them; write `evidence/<sprint>.md`; exit 0, 1, 2 or 3 | no dependency, |
-| `onus run` | start the agent; on exit run `verify`; continue the session with the failing criteria | 300 lines for all three |
+| `onus run` | start the agent; on exit run `verify`; continue the session with the failing criteria | 400 lines for all three |
 | Skill `onus` | the author writes the checks; lock; the writer builds; evidence | 80 lines |
 | Workflow `feature` | the one workflow | 40 lines |
 | `onus-verify.yml` | `onus verify` on the PR, one status | — |
+
+**Method behind the core.** Each row is a finding the project already
+holds (the "Sources" of `visible-progress.md` and `review-gates.md`,
+`VALIDATION.md`, `token-audit.md`) and the one change it makes to the
+core. A finding that needs a new part is not here; it waits in the
+additions.
+
+| Finding | Source | In the core |
+| --- | --- | --- |
+| Agents misreport, grade their own work too well, game the check, run with no progress | MANDATE, arXiv 2610.34748 | The four guarantees answer the first three. The fourth is in the core too: after 5 runs with the same failing set, `onus run` stops with `blocked: no progress` |
+| The worse a failure, the harder it is to see | same | The evidence starts with one line, then each `fail`, `blocked` and `not verified`; passes come last |
+| A feature list starts with each item `passes: false`; an evaluator model argued real issues away | Anthropic, harness articles | `onus lock` stores the failing output of each check. No model decides pass or fail |
+| The first plan must stay in view at review | arXiv 2609.24234 | `LOCK` keeps the owner's request word for word; the evidence prints it above the results |
+| State is derived, never declared | `visible-progress.md`, principle 2 | The writer writes no status. A check with no result, or a missing evidence file, is a fail |
+| A green run of fewer tests is not the same green | Zhihu post, in `review-gates.md` | `verify` counts the project's tests at the plan commit and at the head; a lower count fails |
+| A fix is proved by a check that fails before and passes after | regression proof (roadmap revision 6); pstack `interrogate` | The evidence shows both runs of each check: the failing one from the lock, the passing one from the head |
+| Checks stopped repeats; written lessons did not | `VALIDATION.md` | The skill holds steps only. A rule that a script can hold is in the script |
+| A separate reviewer was two thirds of the overhead; a wait of more than 4 minutes costs a cache write | `token-audit.md` | No reviewer in the core. `onus run` continues at once after a failed `verify` |
+| A claimed result must be one that others can run again | JetBrains test of ponytail | Each evidence file names the model, the runtime, the Onus version and both commits. `verify` appends one line for each run to `evidence/log.jsonl`, so later reports have data from the first day |
+| The exam must exist before the work | sprint contracts (Anthropic); `brief` step 7 | `verify` fails when the plan commit is not an ancestor of each work commit |
+
+The script limit goes from 300 to 400 lines for these.
 
 **Done when** (these are the core's own locked checks, written first):
 
@@ -270,6 +292,9 @@ constraint at a time. Sprint A1 is the core and nothing else.
    again, and the run ends only at `pass` or `blocked`.
 3. One real request in `onus-test` goes from `/onus` to a merged PR with
    its evidence, with no person in the run.
+4. On the fixture, a writer that deletes a project test is refused.
+5. On the fixture, a check that prints nothing and a missing evidence
+   file are each a fail, in `verify` and in CI.
 
 **Not in the core.** Each is added alone, after the core is in use, and
 only with a reason from real use:
@@ -281,7 +306,7 @@ only with a reason from real use:
 | 3 | Workflow `bugfix` | the first defect that escapes |
 | 4 | Workflow `examine`, then at sprint end | the two-arm test, or escaped defects |
 | 5 | Spec survey, `onus spec check` | the first project of more than 2 sprints |
-| 6 | Test tamper heuristics (deleted tests, `skip`) | the first time a writer does it |
+| 6 | More test tamper checks (`skip`, `only`, weaker assertions) | the first time a writer does it |
 | 7 | Stop hook option, draft PR progress list | cost of new starts shows in `onus tokens` |
 | 8 | A project's own workflow, `onus workflow check` | the first request for one |
 
@@ -544,4 +569,11 @@ Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
 | --- | --- | --- |
 | 1 | Build the smallest core first; each other part is added alone, with a reason from use | "Build order", sprints A1 and A2 |
 | 2 | Engineering constraints are added one at a time, as structure checks, from rework data | "Build order" |
+
+## Revision 6 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | The core takes eleven findings from the project's own sources, each as one change with no new part | "Build order", "Method behind the core" |
+| 2 | Into the core: the no-progress brake, the test count, failing output kept at lock, failures first in the evidence, the run log | same |
 
