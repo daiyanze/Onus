@@ -165,6 +165,66 @@ paths, strike any proposed invariant you do not want. Then merge.
 Each issue ends as a pull request with green CI and an independent review
 comment. You read the comment and merge.
 
+## Setup
+
+`onus verify` on the agent's machine stops accidents. The gate that the
+agent cannot edit is CI: it runs the locked checks again on each pull
+request. The owner does two things, one time.
+
+**1. Add the caller workflow**, `.github/workflows/onus.yml`, on the
+default branch:
+
+```yaml
+name: onus
+on: pull_request_target
+permissions:
+  contents: read
+  actions: read
+jobs:
+  onus:
+    uses: daiyanze/Onus/.github/workflows/onus-verify.yml@main
+    # with:
+    #   setup: npm ci        # when the checks or the tests need it
+```
+
+`pull_request_target` makes GitHub take this file from the default
+branch for each pull request, so a pull request cannot change its own
+gate. The gate does not run until the file is on the default branch. In
+a public repository GitHub stops this event by default: allow
+`pull_request_target` in the repository's Actions policy. The job has a
+token that can only read, and it does not run for a fork.
+
+**2. Make one setting.** In Settings, Rules, add a ruleset for the
+sprint branches (`sprint/**`) and `main`, with the rule "Require status
+checks to pass" and the required status check `onus / verify`. That is
+the status of the workflow above, as GitHub shows it. With it, a pull
+request with a failing `onus verify` cannot merge. A private repository
+needs a paid GitHub plan for a ruleset; without one the status shows the
+result but does not refuse the merge.
+
+## Runtimes for `onus run`
+
+`onus run` is the loop outside the agent. It starts the agent, runs
+`onus verify` when the agent exits, and continues the same session with
+the checks that did not pass. It takes the two commands of a runtime as
+configuration. The prompt is in `$ONUS_PROMPT`.
+
+| Runtime | Start | Continue the same session | Probe |
+| --- | --- | --- | --- |
+| Claude Code | `claude -p "$ONUS_PROMPT"` | `claude -p --continue "$ONUS_PROMPT"` | not confirmed yet |
+| Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
+
+```bash
+node scripts/onus.mjs run <sprint> \
+  --start 'claude -p "$ONUS_PROMPT"' \
+  --continue 'claude -p --continue "$ONUS_PROMPT"'
+```
+
+Add the permission flags of your runtime to each command; an agent with
+no screen cannot ask for a permission. `ONUS_START` and `ONUS_CONTINUE`
+in the environment do the same as the two flags. Another runtime needs
+only its own two commands.
+
 ## 📚 The skills
 
 The names come from a courtroom, because the method is about who has to
@@ -194,6 +254,21 @@ How to call one:
 | Codex | `AGENTS.md` | `.agents/skills` | `$take-case`, or pick it from `/skills` |
 
 Pi loads a project's `.agents/skills` only after you trust the project.
+
+### `onus`: proof of done
+
+```text
+/onus add a --json flag to the export command
+```
+
+The agent does not say "done". A subagent that has no context from the
+writer writes one runnable check for each criterion, in
+`acceptance/<sprint>/`. `onus lock` runs each check and refuses one that
+passes before the work; then the checks do not change. The writer
+builds. `onus verify` runs the locked checks and writes
+`evidence/<sprint>.md`, which goes in the pull request. The steps are in
+[`skills/onus/SKILL.md`](skills/onus/SKILL.md); the one workflow now is
+[`feature`](skills/onus/workflows/feature.md).
 
 ### `charter`: adopt the method
 

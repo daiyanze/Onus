@@ -1,0 +1,21 @@
+name: onus
+
+# The gate of this repository's pull requests. pull_request_target: GitHub
+# takes this file from the default branch, so it runs only after it is in
+# main. A public repository must also allow this event (README, "Setup").
+
+on:
+  pull_request_target:
+    branches: [main, 'sprint/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  onus:
+    uses: ./.github/workflows/onus-verify.yml
+    with:
+      onus-repository: ${{ github.repository }}
+      onus-ref: ${{ github.event.pull_request.base.sha }}
+      setup: npm install --ignore-scripts --no-audit --no-fund

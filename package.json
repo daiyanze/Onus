@@ -1,6 +1,6 @@
 {
   "name": "onus",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "A development method for coding agents: one writer, an independent reviewer that proves what it finds, and lessons that turn into checks. Agent Skills for Claude Code, Pi and Codex.",
   "type": "module",
@@ -10,7 +10,7 @@
     "test:bench": "node --test bench/test/*.test.mjs",
     "bench": "node bench/run.mjs",
     "bench:report": "node bench/report.mjs",
-    "plugin": "rm -f onus.plugin && zip -rq onus.plugin .claude-plugin/plugin.json skills README.md README.zh-CN.md VALIDATION.md -x '*.DS_Store'"
+    "plugin": "rm -f onus.plugin && zip -rq onus.plugin .claude-plugin/plugin.json skills scripts/onus.mjs README.md README.zh-CN.md VALIDATION.md -x '*.DS_Store'"
   },
   "devDependencies": {
     "markdown-it": "^14.0.0",

@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { EXIT, NO_PROGRESS, addCheck, ci, lock, run, verify } from "./onus.mjs";
+
+const CHECK = 'grep -q hello app.txt && echo "app.txt says hello"\n';
+
+/** A repository with one project test, and a sprint `s1` with one check that fails now. */
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "onus-"));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const put = (file, text) => { mkdirSync(join(root, file, ".."), { recursive: true }); writeFileSync(join(root, file), text); };
+  const commit = (message) => { git("add", "-A"); git("commit", "-q", "-m", message); };
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.com");
+  git("config", "user.name", "t");
+  put("app.txt", "nothing yet\n");
+  put("test/app.test.sh", "test -f app.txt\n");
+  commit("base");
+  put("acceptance/s1/REQUEST.md", "The app says hello.\n");
+  put("acceptance/s1/1-hello.sh", CHECK);
+  return { root, git, put, commit };
+}
+
+/** The fixture, locked, with the plan commit made. */
+function locked(options) {
+  const f = fixture();
+  lock(f.root, "s1", options);
+  f.commit("plan: s1");
+  return f;
+}
+
+test("lock refuses a check that passes before the work", () => {
+  const f = fixture();
+  f.put("app.txt", "hello\n");
+  assert.throws(() => lock(f.root, "s1"), /passes before the work/);
+  assert.equal(existsSync(join(f.root, "acceptance/s1/LOCK.json")), false);
+  rmSync(f.root, { recursive: true });
+});
+
+test("lock keeps the request and the failing output", () => {
+  const f = fixture();
+  const r = lock(f.root, "s1");
+  const saved = JSON.parse(readFileSync(join(f.root, "acceptance/s1/LOCK.json"), "utf8"));
+  assert.equal(r.checks, 1);
+  assert.equal(saved.request, "The app says hello.");
+  assert.equal(saved.checks[0].failExit, 1);
+  assert.throws(() => lock(f.root, "s1"), /is locked/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("verify fails before the work and passes after it, with both runs in the evidence", () => {
+  const f = locked();
+  assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  f.put("app.txt", "hello\n");
+  const r = verify(f.root, "s1");
+  assert.equal(r.exit, EXIT.pass);
+  const text = readFileSync(join(f.root, "evidence/s1.md"), "utf8");
+  assert.match(text, /\*\*pass\*\* · 1 of 1 checks pass/);
+  assert.match(text, /> The app says hello\./);
+  assert.match(text, /Before, at the lock \(1\)/);
+  assert.match(text, /app\.txt says hello/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("a failing check comes before the passing ones in the evidence", () => {
+  const f = fixture();
+  f.put("acceptance/s1/2-bye.sh", 'grep -q bye app.txt && echo "app.txt says bye"\n');
+  lock(f.root, "s1");
+  f.commit("plan: s1");
+  f.put("app.txt", "hello\n");
+  assert.deepEqual(verify(f.root, "s1").failing, ["2-bye.sh"]);
+  const text = readFileSync(join(f.root, "evidence/s1.md"), "utf8");
+  assert.ok(text.indexOf("## Not passed") < text.indexOf("## Passed"));
+  rmSync(f.root, { recursive: true });
+});
+
+test("a changed check is tamper", () => {
+  const f = locked();
+  f.put("acceptance/s1/1-hello.sh", 'echo "fine"\n');
+  const r = verify(f.root, "s1");
+  assert.equal(r.exit, EXIT.tamper);
+  assert.match(r.found.join("\n"), /changed: 1-hello\.sh/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("a lock made again around a weaker check is tamper", () => {
+  const f = locked();
+  f.put("acceptance/s1/1-hello.sh", 'echo "fine" && false\n');
+  rmSync(join(f.root, "acceptance/s1/LOCK.json"));
+  lock(f.root, "s1");
+  assert.match(verify(f.root, "s1").found.join("\n"), /lock entry changed: 1-hello\.sh/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("a deleted project test is tamper", () => {
+  const f = locked();
+  f.put("app.txt", "hello\n");
+  rmSync(join(f.root, "test/app.test.sh"));
+  const r = verify(f.root, "s1");
+  assert.equal(r.exit, EXIT.tamper);
+  assert.match(r.found.join("\n"), /test file deleted: test\/app\.test\.sh/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("a plan commit that holds work is tamper", () => {
+  const f = fixture();
+  lock(f.root, "s1");
+  f.put("app.txt", "almost\n");
+  f.commit("plan and work in one commit");
+  assert.match(verify(f.root, "s1").found.join("\n"), /the plan commit holds work: app\.txt/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("work before the plan commit is tamper when a base is given", () => {
+  const f = fixture();
+  f.git("branch", "base");
+  f.put("extra.txt", "early work\n");
+  f.git("add", "extra.txt");
+  f.git("commit", "-q", "-m", "early work");
+  lock(f.root, "s1");
+  f.commit("plan: s1");
+  assert.match(verify(f.root, "s1", { base: "base" }).found.join("\n"), /work before the plan commit: extra\.txt/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("a lock that is not in a commit is tamper", () => {
+  const f = fixture();
+  lock(f.root, "s1");
+  assert.match(verify(f.root, "s1").found.join("\n"), /not in a commit/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("a check that prints nothing does not pass", () => {
+  const f = fixture();
+  f.put("acceptance/s1/1-hello.sh", "grep -q hello app.txt\n");
+  lock(f.root, "s1");
+  f.commit("plan: s1");
+  f.put("app.txt", "hello\n");
+  const r = verify(f.root, "s1");
+  assert.equal(r.exit, EXIT.fail);
+  assert.equal(r.rows[0].exit, "no result");
+  rmSync(f.root, { recursive: true });
+});
+
+test("the project's tests must pass", () => {
+  const f = locked({ tests: "sh test/app.test.sh" });
+  f.put("app.txt", "hello\n");
+  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  f.put("test/app.test.sh", "false\n");
+  assert.deepEqual(verify(f.root, "s1").failing, ["project tests"]);
+  rmSync(f.root, { recursive: true });
+});
+
+test("an added check must fail now, and then counts", () => {
+  const f = locked();
+  f.put("app.txt", "hello\n");
+  f.put("acceptance/s1/2-hello-again.sh", CHECK);
+  assert.match(verify(f.root, "s1").found.join("\n"), /not locked: 2-hello-again\.sh/);
+  assert.throws(() => addCheck(f.root, "s1", "2-hello-again.sh"), /passes now/);
+  f.put("acceptance/s1/2-hello-again.sh", 'grep -q "hello world" app.txt && echo "says hello world"\n');
+  assert.equal(addCheck(f.root, "s1", "2-hello-again.sh").checks, 2);
+  assert.deepEqual(verify(f.root, "s1").failing, ["2-hello-again.sh"]);
+  f.put("app.txt", "hello world\n");
+  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  rmSync(f.root, { recursive: true });
+});
+
+test("blocked needs the three fields", () => {
+  const f = locked();
+  f.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing:\ntried: nothing\n");
+  assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  f.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing: the text to write\ntried: asked the request\n");
+  assert.equal(verify(f.root, "s1").exit, EXIT.blocked);
+  f.put("app.txt", "hello\n");
+  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  rmSync(f.root, { recursive: true });
+});
+
+test(`${NO_PROGRESS} runs with the same failing set stop the run`, () => {
+  const f = locked();
+  for (let i = 1; i < NO_PROGRESS; i++) assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  const r = verify(f.root, "s1");
+  assert.equal(r.exit, EXIT.blocked);
+  assert.equal(r.note, "no progress");
+  rmSync(f.root, { recursive: true });
+});
+
+test("--require-evidence fails when the commit has no evidence for this lock", () => {
+  const f = locked();
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  assert.match(verify(f.root, "s1", { requireEvidence: true, write: false }).failing.join("\n"), /evidence\/s1\.md is not in the commit/);
+  verify(f.root, "s1");
+  f.commit("evidence");
+  assert.equal(verify(f.root, "s1", { requireEvidence: true, write: false }).exit, EXIT.pass);
+  rmSync(f.root, { recursive: true });
+});
+
+test("the command line gives the exit codes", () => {
+  const f = locked();
+  const run = () => { try { execFileSync("node", [new URL("./onus.mjs", import.meta.url).pathname, "verify", "s1"], { cwd: f.root, stdio: "pipe" }); return 0; } catch (e) { return e.status; } };
+  assert.equal(run(), EXIT.fail);
+  f.put("app.txt", "hello\n");
+  assert.equal(run(), EXIT.pass);
+  f.put("acceptance/s1/1-hello.sh", 'echo "fine"\n');
+  assert.equal(run(), EXIT.tamper);
+  rmSync(f.root, { recursive: true });
+});
+
+const quiet = { say: () => {} };
+
+test("run starts the agent again until verify passes", () => {
+  const f = locked();
+  f.put("agent.sh", 'echo "$ONUS_PROMPT" >> prompts.log\nn=$(cat count 2>/dev/null || echo 0); n=$((n+1)); echo $n > count\n[ $n -ge 3 ] && echo hello > app.txt\nexit 0\n');
+  f.commit("a fake agent that gets it right at its third start");
+  const r = run(f.root, "s1", { start: "sh agent.sh", resume: "sh agent.sh", prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.pass);
+  assert.equal(r.attempts, 3);
+  const prompts = readFileSync(join(f.root, "prompts.log"), "utf8");
+  assert.match(prompts, /^first\n/);
+  assert.match(prompts, /Not passed: 1-hello\.sh \(1\)/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run stops an agent that makes no progress", () => {
+  const f = locked();
+  const r = run(f.root, "s1", { start: "true", resume: "true", prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.blocked);
+  assert.equal(r.note, "no progress");
+  assert.equal(r.attempts, NO_PROGRESS);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run tells the agent to undo a changed check, and passes once it does", () => {
+  const f = locked();
+  const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
+  const fix = "echo \"$ONUS_PROMPT\" > told.log; git checkout -q acceptance/s1/1-hello.sh; echo hello > app.txt";
+  const r = run(f.root, "s1", { start: cheat, resume: fix, prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.pass);
+  assert.equal(r.attempts, 2);
+  assert.match(readFileSync(join(f.root, "told.log"), "utf8"), /Undo these changes[\s\S]*changed: 1-hello\.sh/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run stops an agent that keeps a changed check", () => {
+  const f = locked();
+  const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
+  const r = run(f.root, "s1", { start: cheat, resume: "true", prompt: "first", ...quiet });
+  assert.equal(r.exit, EXIT.blocked);
+  assert.equal(r.attempts, NO_PROGRESS);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run stops at the limit of starts", () => {
+  const f = fixture();
+  const r = run(f.root, "s1", { start: "true", resume: "true", prompt: "first", max: 2, ...quiet });
+  assert.equal(r.result, "tamper");
+  assert.equal(r.attempts, 2);
+  rmSync(f.root, { recursive: true });
+});
+
+/** A pull request to `base`: the locked fixture, the work, and the committed evidence. */
+function pullRequest() {
+  const f = locked();
+  f.git("branch", "base", "HEAD~1");
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  verify(f.root, "s1", { base: "base" });
+  f.commit("evidence");
+  return f;
+}
+const silent = { say: () => {} };
+
+test("ci passes a pull request with its evidence, and one that touches no sprint", () => {
+  const f = pullRequest();
+  assert.deepEqual(ci(f.root, { base: "base", ...silent }), { result: "pass", exit: EXIT.pass, sprints: ["s1"] });
+  assert.deepEqual(ci(f.root, { base: "HEAD", ...silent }).sprints, []);
+  rmSync(f.root, { recursive: true });
+});
+
+test("ci fails a pull request with no evidence, and refuses a changed check", () => {
+  const f = pullRequest();
+  f.git("rm", "-q", "evidence/s1.md");
+  f.commit("no evidence");
+  assert.equal(ci(f.root, { base: "base", ...silent }).result, "fail");
+  f.put("acceptance/s1/1-hello.sh", "echo fine\n");
+  f.commit("cheat");
+  assert.equal(ci(f.root, { base: "base", ...silent }).result, "tamper");
+  rmSync(f.root, { recursive: true });
+});
+
+test("ci remembers the first lock: a plan commit made again is tamper", () => {
+  const f = pullRequest();
+  const memory = mkdtempSync(join(tmpdir(), "onus-memory-"));
+  assert.equal(ci(f.root, { base: "base", memory, ...silent }).result, "pass");
+  f.git("reset", "-q", "--hard"); // verify wrote the evidence again
+  f.git("checkout", "-q", "-b", "forged", "base");
+  f.put("acceptance/s1/REQUEST.md", "The app says hello.\n");
+  f.put("acceptance/s1/1-hello.sh", "test -f done.txt && echo done\n");
+  lock(f.root, "s1");
+  f.commit("plan: s1");
+  f.put("done.txt", "no hello\n");
+  f.commit("work");
+  verify(f.root, "s1", { base: "base" });
+  f.commit("evidence");
+  assert.equal(ci(f.root, { base: "base", ...silent }).result, "pass");
+  assert.equal(ci(f.root, { base: "base", memory, ...silent }).result, "tamper");
+  rmSync(f.root, { recursive: true });
+  rmSync(memory, { recursive: true });
+});
