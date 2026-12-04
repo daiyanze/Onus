@@ -1,6 +1,6 @@
 // The review bench's parts: the case list, a workspace per review, the arms'
 // skills, and the blind grading sheets. See bench/review/README.md.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,7 +69,7 @@ function stripAgentFiles(src, rev, dir) {
  * project's own agent files (AGENT_FILES) are left out of both commits.
  */
 export function workspace(c, src) {
-  const dir = mkdtempSync(join(tmpdir(), "review-"));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "review-")));
   git(dir, ["init", "-q"]);
   extract(src, `${c.merge}^`, dir);
   stripAgentFiles(src, `${c.merge}^`, dir);
