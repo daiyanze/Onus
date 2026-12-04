@@ -120,6 +120,28 @@ carry it out."
   table, never averaged) and `traps`. `pass` means every requirement passes.
 - **`t0`** is an open theme for the harness's own tests. Its grader is
   public, in `bench/test/onus-test/hidden/t0/`.
+- **A seed.** A theme with a `seed/` folder starts from it: the workspace
+  holds the seed's files, not an empty repository.
+- **Bugs caught.** A hidden grader can return `seeded: [{ id, requirement }]`,
+  the bugs put in the seed. The score then has `bugsCaught`: the count of
+  them whose requirement passes, or is not claimed `done`. `seeded` in the
+  score is the same list with `caught` on each entry. With no list,
+  `bugsCaught` is `null`.
+- **`t1-hard`** is the theme of the decisive test: version 0 of a ledger
+  as the seed, 23 requirements for version 1, and 12 checks in
+  `acceptance/` that cover a part of them on purpose. Its hidden suite is
+  `hidden/t1-hard/` in `onus-test`.
+
+  ```sh
+  node bench/run.mjs --runtime claude --arms none --checkpoints t1-hard --hidden ~/src/onus-test
+  ```
+
+  `suite.sha256` pins the hidden suite. It is the output of this command
+  in the `onus-test` checkout, at the commit that the trials use:
+
+  ```sh
+  git ls-tree -r HEAD hidden/t1-hard | sha256sum | cut -d' ' -f1
+  ```
 
 ## Running it
 
