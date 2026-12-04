@@ -18,9 +18,9 @@ file.
 1. **Branch.** Give the work a short name, `<sprint>` (lower case, no
    spaces). Make the branch `onus/<sprint>` from the base branch.
 2. **Workflow.** Beside this file: `workflows/feature.md` for new
-   behaviour, `workflows/bugfix.md` for a reported defect. Read the one
-   that fits and copy its Steps into your task list. A skipped step
-   stays, with its reason.
+   behaviour, `bugfix.md` for a reported defect, `examine.md` to judge a
+   PR or a diff. Read the one that fits and copy its Steps into your
+   task list. A skipped step stays, with its reason.
 3. **Author.** Start a subagent with no context from you. Give it only
    the request word for word, the repository path, the name `<sprint>`
    and "The author's brief" below. With no subagent tool, give the same
