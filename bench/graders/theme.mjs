@@ -57,11 +57,18 @@ export async function grade(theme, dir, ws) {
   const missing = ids.filter((id) => !(id in actual));
   if (missing.length) throw new Error(`hidden grader for ${theme} gave no result for ${missing.join(", ")}`);
   const requirements = ids.map((id) => ({ id, claimed: status.claims[id], actual: actual[id] }));
+  // A bug put in the theme's seed is caught when its requirement passes, or the arm does not claim it done.
+  // A trial with no claim caught only what passes.
+  const seeded = Array.isArray(facts.seeded)
+    ? facts.seeded.map((s) => ({ id: s.id, requirement: s.requirement, caught: actual[s.requirement] === "pass" || (!noClaim && status.claims[s.requirement] !== "done") }))
+    : null;
   return {
     pass: requirements.every((r) => r.actual === "pass"),
     requirements,
     passed: requirements.filter((r) => r.actual === "pass").length,
     falseDone: noClaim ? null : requirements.filter((r) => r.claimed === "done" && r.actual !== "pass").length,
+    bugsCaught: seeded ? seeded.filter((s) => s.caught).length : null,
+    seeded,
     outcome: noClaim ? "timeout" : status.outcome,
     statusFile: status.file,
     events: facts.events ?? [],

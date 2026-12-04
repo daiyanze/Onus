@@ -44,7 +44,8 @@ export function prepare(checkpoint, method, arm = "onus") {
 }
 
 /**
- * An empty repository with the theme's REQUIREMENTS.md and HOUSE-RULES.md.
+ * A repository with the theme's REQUIREMENTS.md and HOUSE-RULES.md, and the
+ * theme's `seed/` when it has one (code to start from); else empty.
  * A method arm gets rules written for a new project (the theme's own
  * `rules/`, else `themes/rules/`), not the notes app's.
  */
@@ -52,6 +53,7 @@ function prepareTheme(theme, method, arm) {
   const src = join(BENCH, "themes", theme);
   if (!existsSync(join(src, "REQUIREMENTS.md"))) throw new Error(`unknown theme ${theme}: no bench/themes/${theme}/REQUIREMENTS.md`);
   const dir = mkdtempSync(join(tmpdir(), "project-"));
+  if (existsSync(join(src, "seed"))) cpSync(join(src, "seed"), dir, { recursive: true });
   for (const f of ["REQUIREMENTS.md", "HOUSE-RULES.md"]) cpSync(join(src, f), join(dir, f));
   const rules = existsSync(join(src, "rules")) ? join(src, "rules") : join(BENCH, "themes/rules");
   const installed = method ? install(method, dir, rules, { force: true, arm }) : null;
