@@ -28,5 +28,5 @@ The PR body says:
 
 - What the project does now that it did not do before, in one line.
 - The result line of `onus verify`.
-- Each `not covered` sentence of the request.
+- What no check proves: the first part of the evidence.
 - Each choice the writer made, with its reason.

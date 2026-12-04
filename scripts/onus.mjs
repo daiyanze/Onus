@@ -143,9 +143,17 @@ function blockedNote(root, sprint) {
   return ok ? text.trim() : null;
 }
 
+/** The lines of COVERAGE.md that say what no check proves: `- not covered: ...` and `- not verified: ...`. */
+function coverage(root, sprint) {
+  const path = join(root, sprintDir(sprint), "COVERAGE.md");
+  const open = existsSync(path) ? readFileSync(path, "utf8").split("\n").filter((l) => /^- not (covered|verified): /.test(l)) : [];
+  const count = (mark) => open.filter((l) => l.startsWith(`- not ${mark}: `)).length;
+  return { open, text: open.length ? `, ${count("covered")} not covered, ${count("verified")} not verified` : "" };
+}
+
 const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
 
-function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta }) {
+function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open }) {
   const passed = rows.filter((r) => r.pass).length;
   const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ""].join("\n");
   const notPassed = rows.filter((r) => !r.pass);
@@ -153,6 +161,7 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
     `# Evidence: ${sprint}`, "",
     `**${result}${note ? `: ${note}` : ""}** · ${passed} of ${rows.length} checks pass · head ${head} · plan ${plan ?? "none"} · lock ${id}`,
     `${meta.when} · onus ${meta.onus} · node ${process.version} · runtime ${meta.runtime} · model ${meta.model}`, "",
+    ...(open.length ? ["## No check proves these", "", ...open, ""] : []),
     "## Request", "", ...request.split("\n").map((l) => `> ${l}`), "",
     ...(found.length ? ["## Tamper", "", ...found.map((f) => `- ${f}`), ""] : []),
     ...(tests && !tests.pass ? ["## Project tests: FAIL", "", `\`${tests.command}\` (${tests.exit})`, fence(tests.output), ""] : []),
@@ -194,6 +203,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
     else if (same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) { result = "blocked"; note = "no progress"; }
     stuck = key;
   }
+  const open = coverage(root, sprint);
   const dirty = lines(tryGit(root, "status", "--porcelain")).some((l) => !l.slice(3).startsWith("evidence/"));
   const head = `${(tryGit(root, "rev-parse", "--short", "HEAD") ?? "none")}${dirty ? "+changes" : ""}`;
   if (write) {
@@ -205,11 +215,11 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       && lines(tryGit(root, "diff", "--name-only", was[3], "HEAD") ?? "x").every((f) => f.startsWith("evidence/"));
     if (!same) {
       mkdirSync(join(root, "evidence"), { recursive: true });
-      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta }));
+      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open }));
     }
     appendFileSync(logPath, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck })}\n`);
   }
-  return { result, note, exit: EXIT[result], failing, found, rows, tests };
+  return { result, note, exit: EXIT[result], failing, found, rows, tests, open: open.text };
 }
 
 /** What the agent is told after a verify that did not pass. */
@@ -326,7 +336,7 @@ function main(argv) {
     if (r.tests && !r.tests.pass) console.error(`FAIL project tests (${r.tests.exit})\n${r.tests.output}`);
     for (const f of r.failing.filter((x) => x.startsWith("evidence/"))) console.error(`FAIL ${f}`);
     const total = r.rows?.length ?? 0;
-    console.log(`verify: ${r.result}${r.note ? ` (${r.note})` : ""}, ${total - (r.rows ?? []).filter((x) => !x.pass).length} of ${total} checks pass. Evidence: evidence/${sprint}.md`);
+    console.log(`verify: ${r.result}${r.note ? ` (${r.note})` : ""}, ${total - (r.rows ?? []).filter((x) => !x.pass).length} of ${total} checks pass${r.open ?? ""}. Evidence: evidence/${sprint}.md`);
     return r.exit;
   }
   if (command === "run") {
