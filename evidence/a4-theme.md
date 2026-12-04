@@ -1,7 +1,7 @@
 # Evidence: a4-theme
 
-**pass** · 9 of 9 checks pass · head 8f81f32 · plan 8e6c3ca · lock 0f9451661e4f
-2026-12-04T12:53:08.754Z · onus 0.9.0 · node v22.23.5 · runtime claude-code-cloud · model claude-fable-5-2
+**pass** · 9 of 9 checks pass · head 3c736e7 · plan 8e6c3ca · lock 0f9451661e4f
+2026-12-04T12:58:00.924Z · onus 0.9.0 · node v22.23.5 · runtime unknown · model unknown
 
 ## No check proves these
 
