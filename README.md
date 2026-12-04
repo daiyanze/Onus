@@ -165,6 +165,38 @@ paths, strike any proposed invariant you do not want. Then merge.
 Each issue ends as a pull request with green CI and an independent review
 comment. You read the comment and merge.
 
+## Setup
+
+`onus verify` on the agent's machine stops accidents. The gate that the
+agent cannot edit is CI: it runs the locked checks again on each pull
+request. The owner does two things, one time.
+
+**1. Add the caller workflow**, `.github/workflows/onus.yml`, on the
+default branch:
+
+```yaml
+name: onus
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  onus:
+    uses: daiyanze/Onus/.github/workflows/onus-verify.yml@main
+    # with:
+    #   setup: npm ci        # when the checks or the tests need it
+```
+
+`pull_request_target` makes GitHub take this file from the base branch,
+so a pull request cannot change its own gate.
+
+**2. Make one setting.** In Settings, Rules, add a ruleset for the
+sprint branches (`sprint/**`) and `main`, with the rule "Require status
+checks to pass" and the required status check `onus / verify`. That is
+the status of the workflow above, as GitHub shows it. With it, a pull
+request with a failing `onus verify` cannot merge. A private repository
+needs a paid GitHub plan for a ruleset; without one the status shows the
+result but does not refuse the merge.
+
 ## Runtimes for `onus run`
 
 `onus run` is the loop outside the agent. It starts the agent, runs
