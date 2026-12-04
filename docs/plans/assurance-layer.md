@@ -1,7 +1,7 @@
 # Plan: Onus as the acceptance and evidence layer of a runtime
 
-Status: **agreed in chat, revision 3**, 2026-12-04. Direction from the
-owner in chat ("Revision 2" and "Revision 3" list the changes). This
+Status: **agreed in chat, revision 4**, 2026-12-04. Direction from the
+owner in chat (the "Revision" tables list the changes). This
 plan is an investigation: no code, no roadmap text and no issue changed.
 Source: `main` at `badbf56`, the open issues, and the runtime documents
 under "Sources". Each claim has a mark: **[F]** fact read in a source,
@@ -81,8 +81,9 @@ for Claude Code and Codex: it saves the cost of a new start.
 | --- | --- | --- |
 | Skill `onus` (entry, the author's brief, delivery) | `skills/onus/` | 150 lines |
 | Workflow files | `skills/onus/workflows/<name>.md` | 40 lines each |
+| Skill `spec` (optional: the spec survey) | `skills/spec/` | 60 lines |
 | Skill `petition` (unchanged, loaded only on request) | `skills/petition/` | as is |
-| One script: `onus run`, `onus lock`, `onus verify`, `onus tokens`, `onus workflow check` | `scripts/onus.mjs` | no dependency |
+| One script: `onus run`, `onus lock`, `onus verify`, `onus tokens`, `onus spec check`, `onus workflow check` | `scripts/onus.mjs` | no dependency |
 | A Stop hook, optional | `hooks/hooks.json`, `.codex/hooks.json` | calls `onus verify --hook` |
 | One reusable workflow | `.github/workflows/onus-verify.yml` | — |
 
@@ -105,7 +106,8 @@ because all read the same lock. `cross-examine` is now the workflow
   project.
 - Out: `acceptance/<sprint>/<n>-<name>.<ext>`; `acceptance/<sprint>/LOCK`,
   written by `onus lock`. One plan commit on `sprint/<name>`.
-- No question goes to the owner. Where the request leaves a choice open,
+- No question goes to the owner (a large project can run the spec
+  survey first). Where the request leaves a choice open,
   the author picks, and writes the choice and the reason for the sprint
   note (component 6).
 - The author picks one workflow for each sprint ("Workflows") and takes
@@ -243,6 +245,54 @@ lacks a part, is too long, or has a `Proof` that does not say when the
 check must fail; then it runs the workflow on a small fixture. The
 runtime's own skill creator writes the text (Codex and Cursor ship one;
 Claude Code does not **[F]**; `pi` not confirmed). Onus ships no creator.
+
+## Spec survey (optional skill `spec`)
+
+For a large project. A small request goes to `/onus` with no spec. The
+survey is the one place where the owner takes part; after the owner
+agrees, the run has no person in it.
+
+**Aim.** Say the direction and the core problems, and leave the rest to
+the model. Not a full specification. Nothing is left unseen.
+
+**Method.** The interview follows `grill-me` (Matt Pocock, MIT): one
+question at a time, each with a recommended answer; read the code where
+the code has the answer. The end rule is different: `grill-me` goes
+down each branch, the survey goes across all areas and deep in few.
+
+1. Each of 10 areas gets one state: `decided`, `left to the model` (with
+   the default), or `later` (with the sprint that settles it).
+   Areas: users and scenes; scope and non-goals; data and state; outside
+   services; surface (page, API, command line); failure and edge cases;
+   security and permissions; speed and size; deploy and run; actions
+   that cannot be undone.
+2. Ask about an area only if all three hold: a wrong answer costs more
+   than one sprint; code or a prototype cannot answer; the model is not
+   sure of its default. At most 8 questions. The owner can say "enough";
+   the open areas become `left to the model`.
+3. One question is always asked: is there a smaller way to solve the
+   same problem?
+
+**Out.** `acceptance/SPEC.md`, 50 lines at most, five parts: direction
+(3 lines); core problems (3 to 7, each a decision and a reason);
+non-goals; done looks like (3 to 7 scenes, each with one example with
+real values); the area table. Each scene becomes a locked check that
+fails now. A scene that cannot become a check is unclear and becomes a
+question. The project's progress is the count of scene checks that pass.
+
+**Not in the spec.** Architecture, data model, sprint detail. The model
+makes the sprint map after the owner agrees: a thin end-to-end path
+first; slices a user can see, not layers; the least sure thing early;
+detail for the next sprint only; a new plan after each sprint. The map
+is in the first sprint note. A unit of work is the work that turns 1 to
+3 checks from fail to pass; the check list is the task list.
+
+**`onus spec check`** (no tokens): each area has a state; each scene has
+a check that fails now; each `later` names a sprint; 50 lines at most.
+
+**After.** A change to the spec is a new revision, shown in the next
+sprint note. Rework is counted by cause (the spec, a missing check, the
+writer) in `onus tokens`, so the worth of the survey shows.
 
 ## Tokens: what the extra bought
 
@@ -433,4 +483,12 @@ Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
 | 5 | A template and `onus workflow check` for a project's own workflow; no creator skill | "Workflows" |
 | 7 | `onus tokens`: the token report by sprint, unit and role | "Tokens" |
 | 6 | Answers to "no person checks the exam": `not covered` lines, examiner looks at the checks first, escaped defects come back as checks | Component 3, Risks |
+
+## Revision 4 (owner, chat, 2026-12-04)
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | An optional spec survey before a large project, after `grill-me`: direction and core problems only, each area with a state | "Spec survey" |
+| 2 | Sprints and units of work come from the spec's scenes; the model makes the map | "Spec survey" |
+| 3 | Rework is counted by cause | "Spec survey", "Tokens" |
 
