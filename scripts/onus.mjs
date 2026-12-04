@@ -13,7 +13,8 @@
 // verify: 0 pass, 1 fail, 2 tamper, 3 blocked. Plan: docs/plans/assurance-layer.md.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,10 +54,10 @@ function walk(root, dir, prefix = "") {
 }
 
 /** Run one check. It passes only with exit 0 and some output: silence proves nothing. */
-export function runCheck(root, file, timeoutMs) {
+export function runCheck(root, file, timeoutMs, pictures = "") {
   const runner = RUNNERS[extname(file)] ?? [];
   const [cmd, ...args] = [...runner, runner.length ? file : `./${file}`];
-  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ONUS_ROOT: root } });
+  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } });
   const output = tail(`${r.stdout ?? ""}${r.stderr ?? ""}`);
   const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
   const silent = exit === 0 && output.trim() === "";
@@ -160,7 +161,7 @@ const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
 
 function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open }) {
   const passed = rows.filter((r) => r.pass).length;
-  const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ""].join("\n");
+  const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ...(r.pictures ?? []).map((f) => `![${f}](${sprint}/${r.file}/${f})`), ""].join("\n");
   const notPassed = rows.filter((r) => !r.pass);
   return [
     `# Evidence: ${sprint}`, "",
@@ -190,7 +191,15 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       const r = spawnSync("sh", ["-c", current.tests], { cwd: root, encoding: "utf8", timeout: timeoutMs });
       tests = { command: current.tests, exit: r.status ?? r.signal ?? "error", output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 };
     }
-    for (const c of [...current.checks, ...current.added]) rows.push({ ...c, ...runCheck(root, `${sprintDir(sprint)}/${c.file}`, timeoutMs) });
+    for (const c of [...current.checks, ...current.added]) {
+      // A check may save pictures in $ONUS_PICTURES. They are listed in the evidence; they are never a result.
+      const dir = write ? join(root, "evidence", sprint, c.file) : mkdtempSync(join(tmpdir(), "onus-pictures-"));
+      mkdirSync(dir, { recursive: true });
+      const r = runCheck(root, `${sprintDir(sprint)}/${c.file}`, timeoutMs, dir);
+      const pictures = readdirSync(dir).sort();
+      if (!write || !pictures.length) rmSync(dir, { recursive: true, force: true });
+      rows.push({ ...c, ...r, pictures });
+    }
   }
   const failing = rows.filter((r) => !r.pass).map((r) => r.file);
   if (tests && !tests.pass) failing.push("project tests");
