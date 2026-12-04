@@ -1,7 +1,7 @@
 # Evidence: b249-symlink
 
-**pass** · 6 of 6 checks pass · head 558eb44+changes · plan d6f2cbc · lock 8fea979aa537
-2026-12-04T14:32:18.631Z · onus 0.10.0 · node v26.7.0 · runtime unknown · model unknown
+**pass** · 6 of 6 checks pass · head a5e8da0+changes · plan d6f2cbc · lock 8fea979aa537
+2026-12-04T14:48:02.047Z · onus 0.10.0 · node v26.7.0 · runtime unknown · model unknown
 
 ## No check proves these
 
@@ -128,5 +128,5 @@ FAIL: (a) ledger.mjs --version through a link: no output, exit 0 (real path: exi
 ```
 Now (0):
 ```
-with TMPDIR set to a symbolic link, the bench gives the t1-hard trial a real path (/private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-b249-tmp-bPv7li/project-Zq3Dur), so a full-path run of ledger.mjs works
+with TMPDIR set to a symbolic link, the bench gives the t1-hard trial a real path (/private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-b249-tmp-ezZTXF/project-gHT47s), so a full-path run of ledger.mjs works
 ```
