@@ -65,9 +65,9 @@ with and without Onus.
 The owner's brief agrees with the documents. A blocking Stop hook is a
 loop by itself: the documents list it next to `/goal` as a way to keep a
 session running **[F]**. This plan uses neither as the loop: no `/goal`
-(owner, revision 2), and the hook is an option (revision 3). Lost: the retry after a transient error, the status view,
-and the "impossible" verdict; the brake in `verify` stands in for the
-last one.
+(owner, revision 2), and the hook is an option (revision 3). `onus run`
+gives the retry after a transient error; the draft PR gives the status
+view; the brake in `verify` gives the "impossible" verdict.
 
 **Across runtimes [I].** `onus verify` is a Node script with no runtime
 API, so it runs under any runtime and in CI. The loop is `onus run`, a
