@@ -2,7 +2,7 @@
 // A stand-in for `pi --mode json` used by the bench's own tests. It does the
 // task the way a correct agent would and prints Pi-shaped JSONL.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 const sh = (cmd, args) => execFileSync(cmd, args, { stdio: "pipe" }).toString();
@@ -24,7 +24,8 @@ for (const k of ["INIT_CWD", "npm_package_json", "OLDPWD"]) {
     process.exit(3);
   }
 }
-if (process.env.PWD !== process.cwd()) {
+// Compare real paths: under a linked $TMPDIR (macOS) PWD is the linked path of the same folder (#249).
+if (!process.env.PWD || realpathSync(process.env.PWD) !== process.cwd()) {
   console.error(`fake pi: PWD is ${process.env.PWD}`);
   process.exit(3);
 }

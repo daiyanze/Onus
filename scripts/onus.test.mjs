@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { EXIT, NO_PROGRESS, addCheck, lock, run, verify } from "./onus.mjs";
 import { ci } from "./onus-more.mjs";
 
@@ -324,4 +325,17 @@ test("verify leaves the committed evidence when nothing but evidence changed, an
   assert.match(f.git("status", "--porcelain"), /evidence\/s1\.md/);
   assert.equal(existsSync(join(f.root, "evidence/log.jsonl")), false);
   rmSync(f.root, { recursive: true });
+});
+
+test("the CLI runs main through a symbolic link to its folder (#249)", () => {
+  const scripts = dirname(fileURLToPath(import.meta.url));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-link-")));
+  symlinkSync(scripts, join(tmp, "link"), "dir");
+  const cli = (dir) => spawnSync(process.execPath, [join(dir, "onus.mjs"), "--version"], { encoding: "utf8" });
+  const real = cli(scripts);
+  const linked = cli(join(tmp, "link"));
+  assert.match(real.stderr, /^onus: /);
+  assert.equal(linked.status, real.status);
+  assert.equal(linked.stderr, real.stderr);
+  rmSync(tmp, { recursive: true });
 });

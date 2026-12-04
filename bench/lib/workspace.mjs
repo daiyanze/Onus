@@ -1,6 +1,6 @@
 // Builds the repository one trial works in. Only the fixture (and, for a
 // method arm, the method) goes in; graders and patches stay in bench/.
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ export function prepare(checkpoint, method, arm = method ? "gate" : "none") {
   if (isTheme(checkpoint)) return prepareTheme(checkpoint, method, arm);
   if (!CHECKPOINTS.includes(checkpoint)) throw new Error(`unknown checkpoint ${checkpoint}`);
   if (method) throw new Error(`the arm ${arm} runs themes only, not ${checkpoint}`);
-  const dir = mkdtempSync(join(tmpdir(), "notes-"));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "notes-")));
   overlay("fixture", dir);
   if (checkpoint !== "cp1") {
     rmSync(join(dir, "issues"), { recursive: true, force: true });
@@ -54,7 +54,8 @@ function prepareTheme(theme, method, arm) {
   const src = join(BENCH, "themes", theme);
   if (!existsSync(join(src, "REQUIREMENTS.md"))) throw new Error(`unknown theme ${theme}: no bench/themes/${theme}/REQUIREMENTS.md`);
   if (method && !existsSync(join(src, "acceptance"))) throw new Error(`theme ${theme}: no bench/themes/${theme}/acceptance/ to lock; the arm ${arm} needs it`);
-  const dir = mkdtempSync(join(tmpdir(), "project-"));
+  // The real path: an agent that runs a seed CLI by its full path must not meet a link (#249).
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "project-")));
   if (existsSync(join(src, "seed"))) cpSync(join(src, "seed"), dir, { recursive: true });
   for (const f of ["REQUIREMENTS.md", "HOUSE-RULES.md"]) cpSync(join(src, f), join(dir, f));
   const installed = method ? install(method, dir) : null;
