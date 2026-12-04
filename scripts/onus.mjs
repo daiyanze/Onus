@@ -351,7 +351,6 @@ function main(argv) {
   throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus ci --base <ref>");
 }
 
-// Compare real paths: through a symbolic link (macOS $TMPDIR is under /var -> /private/var) argv[1] differs from import.meta.url.
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   Promise.resolve().then(() => main(process.argv.slice(2))).then((code) => process.exit(code), (e) => {
     if (!(e instanceof Stop)) throw e;
