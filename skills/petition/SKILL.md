@@ -56,14 +56,10 @@ tr -d '\r' < SKILL.md | git hash-object --stdin
 
 It names the exact wording that ran, on any line endings, inside or
 outside a repository. `tr` needs a POSIX shell: on Windows use Git Bash.
-For `development.md`, hash the template as installed,
-`templates/docs/development.md` in the `charter` skill's folder: `charter`
-rewrites the project's own `docs/development.md`, so its hash matches no
-Onus commit.
+For a workflow file, hash it the same way.
 
-Then apply the test from `docs/development.md` ("Method notes"): *would an
-agent following Onus to the letter in another project hit the same
-problem?*
+Then apply this test: *would an agent following Onus to the letter in
+another project hit the same problem?*
 
 - **No:** it is a project lesson. Say so, offer to add it to
   `docs/lessons.md` in that file's format, and stop. Write no draft.

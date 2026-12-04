@@ -5,13 +5,13 @@
     "url": "https://github.com/daiyanze"
   },
   "metadata": {
-    "description": "The Onus method for coding agents, as one plugin."
+    "description": "Onus: proof of done for coding agents, as one plugin."
   },
   "plugins": [
     {
       "name": "onus",
       "source": "./",
-      "description": "A development method for coding agents: one writer, an independent reviewer that proves what it finds, and lessons that turn into checks."
+      "description": "Proof of done for coding agents: the agent cannot say done; a script runs each acceptance check and writes the evidence."
     }
   ]
 }

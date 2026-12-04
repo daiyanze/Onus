@@ -33,26 +33,32 @@ export const ARMS = {
 /** The line that switches the independent review off in `onus-noreview`. */
 export const NO_REVIEW = "The owner runs reviews in another session. Start no review agent.";
 
+/** Where the skills of the old arms are since the product kept only its three skills. Older refs have them in `skills/`. */
+const LEGACY = "bench/legacy/skills";
+
 /** Extracts `skills/` (and `bench/fixture-rules/` when the ref has it) at `ref`. */
 export function checkout(repo, ref) {
   const dir = mkdtempSync(join(tmpdir(), "onus-method-"));
   if (ref === "worktree") {
-    cpSync(join(repo, "skills"), join(dir, "skills"), { recursive: true });
+    const from = existsSync(join(repo, LEGACY)) ? LEGACY : "skills";
+    cpSync(join(repo, from), join(dir, "skills"), { recursive: true });
     if (existsSync(join(repo, "bench/fixture-rules"))) {
       cpSync(join(repo, "bench/fixture-rules"), join(dir, "bench/fixture-rules"), { recursive: true });
     }
     const version = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).version;
     const sha = must("git", ["rev-parse", "--short=7", "HEAD"], { cwd: repo }).trim();
-    const dirty = run("git", ["status", "--porcelain", "--", "skills", "bench/fixture-rules"], { cwd: repo }).stdout.trim() !== "";
+    const dirty = run("git", ["status", "--porcelain", "--", from, "bench/fixture-rules"], { cwd: repo }).stdout.trim() !== "";
     return { dir, ref, label: `${version}+${sha}${dirty ? "-dirty" : ""}`, sha };
   }
   const sha = must("git", ["rev-parse", "--short=7", `${ref}^{commit}`], { cwd: repo }).trim();
-  const paths = ["skills"];
+  const legacy = run("git", ["cat-file", "-e", `${sha}:${LEGACY}`], { cwd: repo }).code === 0;
+  const paths = [legacy ? LEGACY : "skills"];
   if (run("git", ["cat-file", "-e", `${sha}:bench/fixture-rules`], { cwd: repo }).code === 0) paths.push("bench/fixture-rules");
   const tar = join(dir, "method.tar");
   must("git", ["archive", "--format=tar", "-o", tar, sha, ...paths], { cwd: repo });
   must("tar", ["-xf", tar, "-C", dir]);
   rmSync(tar);
+  if (legacy) cpSync(join(dir, LEGACY), join(dir, "skills"), { recursive: true });
   const version = JSON.parse(must("git", ["show", `${sha}:package.json`], { cwd: repo })).version;
   return { dir, ref, label: `${version}+${sha}`, sha };
 }
