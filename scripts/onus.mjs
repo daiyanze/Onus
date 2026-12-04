@@ -5,6 +5,7 @@
 //   onus lock <sprint> --tests "<command>" | --no-tests [--symptom "<text>"]   hash the checks; each must fail now
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
+//   onus verify --hook                         for a Stop hook: the sprint is $ONUS_SPRINT or the branch onus/<sprint>
 //   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
 // The gate of a pull request (`onus ci`) and the additions are in onus-more.mjs.
 //
@@ -310,6 +311,15 @@ function main(argv) {
   if (command === "verify") {
     const base = flag(args, "--base");
     const requireEvidence = flag(args, "--require-evidence", false);
+    if (flag(args, "--hook", false)) {
+      // For a Stop hook: silent and exit 0 outside an Onus run; exit 2 with the reason while the work is not done.
+      const hooked = process.env.ONUS_SPRINT || /^onus\/(.+)$/.exec(tryGit(root, "rev-parse", "--abbrev-ref", "HEAD") ?? "")?.[1];
+      if (!hooked || !readLock(root, hooked)) return 0;
+      const r = verify(root, hooked, { timeoutMs });
+      if (r.result === "pass" || r.result === "blocked") return 0;
+      console.error(nextPrompt(hooked, r));
+      return 2;
+    }
     const [sprint] = args;
     if (!sprint) throw new Stop("usage: onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]");
     const r = verify(root, sprint, { base, timeoutMs, requireEvidence });
