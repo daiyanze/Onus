@@ -183,7 +183,8 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
   let result = found.length ? "tamper" : failing.length ? "fail" : "pass";
   let note = "";
   let stuck = null;
-  const logPath = join(root, "evidence", "log.jsonl");
+  // The run log is state of this machine: it is in the git folder, where no commit takes it.
+  const logPath = join(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   if (result !== "pass") {
     const key = JSON.stringify([failing, found]);
     const before = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
@@ -196,8 +197,15 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
   const head = `${(tryGit(root, "rev-parse", "--short", "HEAD") ?? "none")}${dirty ? "+changes" : ""}`;
   if (write) {
     const meta = { when: new Date().toISOString(), onus: VERSION, runtime: process.env.ONUS_RUNTIME ?? "unknown", model: process.env.ONUS_MODEL ?? "unknown" };
-    mkdirSync(join(root, "evidence"), { recursive: true });
-    writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta }));
+    const passed = rows.filter((r) => r.pass).length;
+    // The committed evidence stays when it says the same thing about the same work: only evidence/ changed since its head.
+    const was = /^\*\*(.*?)\*\* · (\d+ of \d+) checks pass · head (\w+) · .* · lock (\w+)$/m.exec(committed ?? "");
+    const same = was && !dirty && was[1] === `${result}${note ? `: ${note}` : ""}` && was[2] === `${passed} of ${rows.length}` && was[4] === id
+      && lines(tryGit(root, "diff", "--name-only", was[3], "HEAD") ?? "x").every((f) => f.startsWith("evidence/"));
+    if (!same) {
+      mkdirSync(join(root, "evidence"), { recursive: true });
+      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta }));
+    }
     appendFileSync(logPath, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck })}\n`);
   }
   return { result, note, exit: EXIT[result], failing, found, rows, tests };
@@ -256,7 +264,7 @@ export function ci(root, { base, memory = null, timeoutMs = 120_000, say = conso
     const forged = note && existsSync(note) && readFileSync(note, "utf8").trim() !== first;
     if (note && first && !existsSync(note)) { mkdirSync(memory, { recursive: true }); writeFileSync(note, `${first}\n`); }
     // Two sprints or more: a sprint branch on its way to main. The work of one sprint is before the plan commit of the next, so no base.
-    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true });
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false });
     const result = forged ? "tamper" : r.result;
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
     for (const line of [...r.found.map((f) => `tamper: ${f}`), ...r.failing.map((f) => `FAIL ${f}`)]) say(`  ${line}`);
