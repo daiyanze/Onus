@@ -312,3 +312,15 @@ test("ci remembers the first lock: a plan commit made again is tamper", () => {
   rmSync(f.root, { recursive: true });
   rmSync(memory, { recursive: true });
 });
+
+test("verify leaves the committed evidence when nothing but evidence changed, and keeps its log out of the work tree", () => {
+  const f = pullRequest();
+  assert.equal(verify(f.root, "s1").result, "pass");
+  assert.equal(f.git("status", "--porcelain"), "");
+  f.put("more.txt", "new work\n");
+  f.commit("more work");
+  verify(f.root, "s1");
+  assert.match(f.git("status", "--porcelain"), /evidence\/s1\.md/);
+  assert.equal(existsSync(join(f.root, "evidence/log.jsonl")), false);
+  rmSync(f.root, { recursive: true });
+});

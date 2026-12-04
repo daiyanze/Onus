@@ -185,6 +185,7 @@ jobs:
     uses: daiyanze/Onus/.github/workflows/onus-verify.yml@main
     # with:
     #   setup: npm ci        # when the checks or the tests need it
+    #   require-sprint: true # a PR that changes code must bring a sprint
 ```
 
 `pull_request_target` makes GitHub take this file from the default

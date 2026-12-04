@@ -18,9 +18,11 @@ is the default workflow.
 2. `onus lock <sprint> --tests "<test command>"`, then the plan commit.
 3. Build one criterion at a time. Each unit of work ends when one more
    check passes.
-4. Add tests for the new behaviour to the project's own tests.
+4. Add tests for the new behaviour to the project's own tests. A
+   project with no tests: skip this step; the locked checks are the
+   proof.
 5. `onus verify <sprint> --base <base branch>` until it passes.
-6. Commit `evidence/`, open the PR.
+6. Commit `evidence/<sprint>.md`, open the PR.
 
 ## Note
 
@@ -28,5 +30,5 @@ The PR body says:
 
 - What the project does now that it did not do before, in one line.
 - The result line of `onus verify`.
-- Each `not covered` sentence of the request.
+- What no check proves: the first part of the evidence.
 - Each choice the writer made, with its reason.

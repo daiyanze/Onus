@@ -16,32 +16,36 @@ folders above this file.
 ## Steps
 
 1. **Branch.** Give the work a short name, `<sprint>` (lower case, no
-   spaces). Make a branch from the base branch. Do not work on the base.
-2. **Workflow.** Read `workflows/feature.md` and copy its Steps into your
-   task list. A step that you skip stays in the list with one line of
-   reason.
+   spaces). Make the branch `onus/<sprint>` from the base branch. Do not
+   work on the base.
+2. **Workflow.** Read `workflows/feature.md`, beside this file. Copy its
+   Steps into your task list. A skipped step stays, with its reason.
 3. **Author.** Start a subagent with no context from you. Give it only
    the request word for word, the path of the repository, the name
-   `<sprint>`, and "The author's brief" below. You are the writer: you
-   do not write or edit a check. No subagent available: stop and report.
+   `<sprint>`, and "The author's brief" below. With no subagent tool,
+   start a new session of the runtime with no screen in the repository
+   (for example `claude -p`) and give it the same text. You are the
+   writer: you do not write or edit a check. Neither way works: stop
+   and report.
 4. **Lock.** Run `onus lock <sprint> --tests "<the project's test
    command>"` (no `--tests` when the project has no tests). When the
    command refuses a check, send its message to the author and lock
    again. Commit `acceptance/<sprint>/` alone. This is the plan commit.
-5. **Build.** Do the work in small commits after the plan commit. When
-   you think a check is wrong, do not change it: finish the other
-   checks, then do what the message of `onus verify` says about a
-   criterion that cannot be met.
+5. **Build.** Do the work in small commits after the plan commit. A
+   check that you think is wrong stays as it is: finish the others, then
+   do what `onus verify` says about a criterion that cannot be met.
 6. **Verify.** Commit the work, then run
    `onus verify <sprint> --base <base branch>`. Read what did not pass,
-   fix the work, run it again. When it passes, commit `evidence/`.
+   fix the work, run it again. When it passes, commit
+   `evidence/<sprint>.md`.
 7. **Deliver.** Push the branch and open a PR to the base branch. The
-   body holds: the last line that `onus verify` printed; each sentence
-   of the request that the author marked `not covered`; each choice you
-   made, with its reason. The evidence file is in the PR's commits.
-8. **Merge.** When CI is green and you have the right to merge into the
-   base branch, merge. Else leave the PR open. Report in two lines: the
-   result, and the link to the PR.
+   body holds: the last line that `onus verify` printed, and each choice
+   you made, with its reason. The evidence file is in the PR's commits;
+   it starts with what no check proves.
+8. **Merge.** Merge when you have the right to merge into the base
+   branch and each status on the head commit of the PR is green; where
+   the repository has the gate, that includes `onus / verify`. Else
+   leave the PR open. Report in two lines: the result, and the link.
 
 A later criterion for the same sprint is a new check: the author writes
 it, and `onus lock <sprint> --add <file>` adds it.
@@ -68,6 +72,9 @@ Give this text to the subagent word for word.
 - A check needs no network and no secret, and it leaves no file behind.
 - Check what a user can see, not the words a writer could choose in
   another way.
-- Report: each check with one line on what it proves; the output of
-  each run now; each sentence of the request that no check covers, as
-  `not covered`.
+- Write `COVERAGE.md`: one line for each sentence of the request that
+  no check proves. `- not covered: <sentence>` when it has no check.
+  `- not verified: <sentence>` when its check cannot see the real thing,
+  for example a text check on a rule about a hosted service.
+- Report: each check with one line on what it proves, and the output of
+  each run now.
