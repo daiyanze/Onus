@@ -2,11 +2,11 @@
 // Onus core: lock the acceptance checks before the work, then prove them
 // after it. No model decides a result here.
 //
-//   onus lock <sprint> [--tests "<command>"]   hash the checks; each must fail now
+//   onus lock <sprint> --tests "<command>" | --no-tests   hash the checks; each must fail now
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
 //   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
-//   onus ci --base <ref> [--memory <dir>]      the gate of a pull request: verify each sprint it touches
+//   onus ci --base <ref> [--memory <dir>] [--require-sprint]   the gate of a pull request: verify each sprint it touches
 //
 // A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words),
 // checks named <n>-<name>.<ext>, helper files, and LOCK.json. Exit codes of
@@ -277,10 +277,11 @@ function provePlan(root, sprint, first, timeoutMs) {
  * that CI keeps between runs: it holds each sprint's first lock, so a plan
  * commit that is made again by rewritten history is tamper.
  */
-export function ci(root, { base, memory = null, timeoutMs = 120_000, say = console.log } = {}) {
+export function ci(root, { base, memory = null, requireSprint = false, timeoutMs = 120_000, say = console.log } = {}) {
   const from = tryGit(root, "merge-base", base, "HEAD");
   if (!from) throw new Stop(`no common commit with ${base}`);
-  const touched = lines(git(root, "diff", "--name-only", from, "HEAD")).map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
+  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
+  const touched = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
   const sprints = [...new Set(touched)].sort();
   const results = sprints.map((sprint) => {
     const note = memory ? join(memory, sprint) : null;
@@ -294,6 +295,8 @@ export function ci(root, { base, memory = null, timeoutMs = 120_000, say = conso
     for (const line of [...r.found, ...early].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`))) say(`  ${line}`);
     return result;
   });
+  // With --require-sprint, a pull request that changes more than documents must bring a sprint.
+  if (requireSprint && !sprints.length && !changed.every((f) => /\.md$|^docs\//.test(f))) results.push("fail");
   const result = ["tamper", "fail", "blocked"].find((x) => results.includes(x)) ?? "pass";
   return { result, exit: EXIT[result], sprints };
 }
@@ -319,8 +322,11 @@ function main(argv) {
   if (command === "lock") {
     const add = flag(args, "--add");
     const tests = flag(args, "--tests");
+    const noTests = flag(args, "--no-tests", false);
     const [sprint] = args;
     if (!sprint) throw new Stop("usage: onus lock <sprint> [--tests \"<command>\"] | --add <file>");
+    const hasTests = lines(git(root, "ls-files")).some((f) => TEST_FILE.test(f) && !/^(acceptance|evidence)\//.test(f));
+    if (!add && !tests && !noTests && hasTests) throw new Stop("this repository has test files. Give --tests \"<command>\" so that verify runs them, or --no-tests to lock with none.");
     const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, timeoutMs });
     console.log(`locked: ${r.checks} checks, lock ${r.id}. Commit ${sprintDir(sprint)}/ alone, before any work.`);
     return 0;
@@ -354,8 +360,8 @@ function main(argv) {
   if (command === "ci") {
     const base = flag(args, "--base");
     const memory = flag(args, "--memory");
-    if (!base) throw new Stop("usage: onus ci --base <ref> [--memory <dir>]");
-    const r = ci(root, { base, memory, timeoutMs });
+    if (!base) throw new Stop("usage: onus ci --base <ref> [--memory <dir>] [--require-sprint]");
+    const r = ci(root, { base, memory, requireSprint: flag(args, "--require-sprint", false), timeoutMs });
     console.log(`ci: ${r.result}, ${r.sprints.length} ${r.sprints.length === 1 ? "sprint" : "sprints"} in this pull request${r.sprints.length ? `: ${r.sprints.join(", ")}` : ""}`);
     return r.exit;
   }
