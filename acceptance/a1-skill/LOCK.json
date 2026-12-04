@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sprint": "a1-skill",
+  "request": "Issue #129: Skill `onus` and the workflow `feature`.\n\nWhat:\n- `skills/onus/SKILL.md`, 80 lines at most: a subagent with no writer context writes the checks; `onus lock`; the plan commit; the writer builds; `onus verify`; the evidence goes in the PR.\n- `skills/onus/workflows/feature.md`, 40 lines at most, four parts: When, Proof, Steps, Note.\n\nOwner's additions:\n- The skill holds steps only. A rule that `onus verify` already holds is not written again in the skill.\n- The checks are written by a subagent with no writer context; the writer never writes the checks.\n\nDone when:\n- One real request in `onus-test` goes from `/onus` to a merged PR with its evidence, with no person in the run.\n- The skill holds steps only: a rule that `onus verify` holds is not written again in the skill.\n- `npm run check` passes with the new skill.\n\nNot in this issue: `bugfix`, `examine`, the spec survey, the sprint note, removal of the old skills.",
+  "tests": null,
+  "files": {
+    "1-skill-steps.mjs": "495359093914cc6b5d172474b2eda5b82b8308761e4e9f0d0a3fdf788bb32110",
+    "2-feature-workflow.mjs": "7f8dbc0b9191b88bcd66f3d9a21d026559f10dff4d0bc531c5e31d189afbaacc",
+    "3-steps-only.mjs": "6df035e05e9cddfc142854f1096f63c607cc236fedb74fcf219a0b3b4e0b40c5",
+    "4-npm-check.mjs": "b7b8b63f688e39e4d9a1fc689ca884908e02d06bffbe9ca561ed88244fe970ee",
+    "REQUEST.md": "3f942f0ca2f63993653da33f6971edd090aa9f886193d7c07abb814ad6a8987f"
+  },
+  "checks": [
+    {
+      "file": "1-skill-steps.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: skills/onus/SKILL.md is missing"
+    },
+    {
+      "file": "2-feature-workflow.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: skills/onus/workflows/feature.md is missing"
+    },
+    {
+      "file": "3-steps-only.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: skills/onus/SKILL.md is missing"
+    },
+    {
+      "file": "4-npm-check.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: skills/onus/SKILL.md is missing: there is no new skill to check"
+    }
+  ],
+  "added": []
+}

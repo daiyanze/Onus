@@ -218,6 +218,21 @@ How to call one:
 
 Pi loads a project's `.agents/skills` only after you trust the project.
 
+### `onus`: proof of done
+
+```text
+/onus add a --json flag to the export command
+```
+
+The agent does not say "done". A subagent that has no context from the
+writer writes one runnable check for each criterion, in
+`acceptance/<sprint>/`. `onus lock` runs each check and refuses one that
+passes before the work; then the checks do not change. The writer
+builds. `onus verify` runs the locked checks and writes
+`evidence/<sprint>.md`, which goes in the pull request. The steps are in
+[`skills/onus/SKILL.md`](skills/onus/SKILL.md); the one workflow now is
+[`feature`](skills/onus/workflows/feature.md).
+
 ### `charter`: adopt the method
 
 - **Reads:** your README, package scripts, CI workflows, any existing
