@@ -102,7 +102,7 @@ export function checkArm(arm, opts) {
     if (!existsSync(join(opts.vcr, VCR.path))) throw new Error(`verified-code-review: no ${VCR.path} in ${opts.vcr}`);
   } else if (arm === "cross-examine") {
     const ref = opts.ref ?? "worktree";
-    const ok = ref === "worktree" ? existsSync(join(opts.repo, "skills/cross-examine")) : run("git", ["cat-file", "-e", `${ref}:skills/cross-examine`], { cwd: opts.repo }).code === 0;
+    const ok = ref === "worktree" ? (existsSync(join(opts.repo, "bench/legacy/skills/cross-examine")) || existsSync(join(opts.repo, "skills/cross-examine"))) : ["bench/legacy/skills", "skills"].some((d) => run("git", ["cat-file", "-e", `${ref}:${d}/cross-examine`], { cwd: opts.repo }).code === 0);
     if (!ok) throw new Error(`cross-examine@${ref}: no skills/cross-examine there`);
   } else throw new Error(`unknown arm ${arm}; one of ${ARMS.join(", ")}`);
 }

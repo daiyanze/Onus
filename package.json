@@ -1,16 +1,16 @@
 {
   "name": "onus",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
-  "description": "A development method for coding agents: one writer, an independent reviewer that proves what it finds, and lessons that turn into checks. Agent Skills for Claude Code, Pi and Codex.",
+  "description": "Proof of done for coding agents: the agent cannot say done; a script runs each acceptance check and writes the evidence. Agent Skills and one script, for Claude Code, Codex and Pi.",
   "type": "module",
   "scripts": {
-    "test": "node --test skills/charter/templates/scripts/*.test.mjs skills/brief/scripts/*.test.mjs skills/exhibit/scripts/*.test.mjs scripts/*.test.mjs",
-    "check": "node skills/charter/templates/scripts/check-agent-files.mjs --skills skills && node scripts/check-version.mjs",
+    "test": "node --test scripts/*.test.mjs",
+    "check": "node scripts/check-agent-files.mjs --skills skills && node scripts/check-version.mjs",
     "test:bench": "node --test --test-concurrency=1 bench/test/*.test.mjs",
     "bench": "node bench/run.mjs",
     "bench:report": "node bench/report.mjs",
-    "plugin": "rm -f onus.plugin && zip -rq onus.plugin .claude-plugin/plugin.json skills hooks scripts/onus.mjs scripts/onus-more.mjs bench/lib/token-audit.mjs README.md README.zh-CN.md VALIDATION.md -x '*.DS_Store'"
+    "plugin": "rm -f onus.plugin && zip -rq onus.plugin .claude-plugin/plugin.json skills hooks output-styles scripts/onus.mjs scripts/onus-more.mjs bench/lib/token-audit.mjs README.md README.zh-CN.md VALIDATION.md -x '*.DS_Store'"
   },
   "devDependencies": {
     "markdown-it": "^14.0.0",

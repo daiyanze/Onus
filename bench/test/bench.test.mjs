@@ -100,7 +100,7 @@ test("the none arm has no method; a method arm has one copy of each skill", () =
   assert.ok(existsSync(join(plain.dir, "issues/1.md")));
   const method = checkout(REPO, "worktree");
   const ws = prepare("cp1", method);
-  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")), readdirSync(join(REPO, "skills")));
+  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")), readdirSync(join(REPO, "bench/legacy/skills")));
   const agents = readFileSync(join(ws.dir, "AGENTS.md"), "utf8");
   assert.ok(!agents.includes("{{"), "role placeholders filled");
   assert.ok(agents.includes(ws.installed.roles.issue));
