@@ -174,11 +174,13 @@ export async function tokens(root, sprint, files) {
   const logPath = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   const runs = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
   const of = (role) => Math.round(a.byRole[role]?.weighted ?? 0);
-  const total = of("writer") + of("checks") + of("reviewer") || 1;
+  const total = of("lead") + of("writer") + of("checks") + of("reviewer") || 1;
   const checks = lock.checks.length + lock.added.length;
   const stops = runs.filter((r) => r.result === "fail" || r.result === "blocked").length;
   const tamper = runs.filter((r) => r.result === "tamper").length;
   const rows = [
+    // A Lead row only when the lead has tokens: with no writer subagent, the main session is the writer.
+    ...(of("lead") > 0 ? [["Lead", of("lead"), "the branch, the lock, the writer's start and verify", true]] : []),
     ["Writer", of("writer"), "the delivery", true],
     ["Author", of("checks"), `${checks} checks, each failing before the work`, checks > 0],
     ["Cross-examination", of("reviewer"), `${lock.added.length} findings kept as checks, ${lock.dropped ?? 0} dropped`, lock.added.length > 0],
