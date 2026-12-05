@@ -7,8 +7,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { check, fixture, git, no, root } from "./lib.mjs";
 
-// sha256 over each tracked path of the two folders and its bytes, at commit 804d7c9.
-const WAS = { "bench/legacy": "eacac05efbccc7262a3c02affeebde42672558fe8a0896070a311b0add792853", "bench/review": "d5835fbb21fe6239ee052b740cc177a7e656b79ed088fe4b6ff81f1b8e51dae8" };
+// sha256 over each tracked path of the two folders and its bytes, at commit 804d7c9;
+// bench/review/ again after the real-path guard in report.mjs (owner, chat, 2026-12-05).
+const WAS = { "bench/legacy": "eacac05efbccc7262a3c02affeebde42672558fe8a0896070a311b0add792853", "bench/review": "c867c94a9ef391e9166f73a37fc40d095f939e32451e7ce4f12fc6e170f5999d" };
 
 await check(() => {
   if (!existsSync(join(root, "bench/criteria/decisive-v2.json"))) no("the work of this request is not in (bench/criteria/decisive-v2.json is missing), so nothing shows yet that bench/legacy/ and bench/review/ stay through it");
