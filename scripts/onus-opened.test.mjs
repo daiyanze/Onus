@@ -17,7 +17,7 @@ function fixture(calls) {
   put("t.jsonl", `${rows.join("\n")}\nnot json\n`);
   return { root, table: () => opened(root, [join(root, "t.jsonl")]), done: () => rmSync(root, { recursive: true, force: true }) };
 }
-const count = (table, file) => Number(new RegExp(`^\\| ${file.replace(/[.]/g, "\\.")}( \\(approach\\))? \\| (\\d+) \\|$`, "m").exec(table)?.[2]);
+const count = (table, file) => Number(new RegExp(`^- ${file.replace(/[.]/g, "\\.")}( \\(approach\\))?: (\\d+)$`, "m").exec(table)?.[2]);
 
 test("opened counts a Read of a skill file and of a project's approach", () => {
   const f = fixture([["1", "Read", { file_path: "/x/skills/onus/SKILL.md" }], ["2", "Read", { file_path: "/x/.onus/approaches/rename.md" }], ["3", "Read", { file_path: "/x/README.md" }]]);

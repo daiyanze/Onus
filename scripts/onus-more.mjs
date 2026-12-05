@@ -150,7 +150,8 @@ export function opened(root, files) {
       for (const f of known) if (hit(f)) counts.set(f, counts.get(f) + 1);
     }
   }
-  return ["| File | Opened |", "| --- | ---: |", ...known.map((f) => `| ${f}${/(^|\/)approaches\/(?!INDEX\.md)/.test(f) ? " (approach)" : ""} | ${counts.get(f)} |`)].join("\n");
+  // A list, not a table: a reader of the token table finds its rows by their first cell.
+  return ["Opened, each skill file and approach:", ...known.map((f) => `- ${f}${/(^|\/)approaches\/(?!INDEX\.md)/.test(f) ? " (approach)" : ""}: ${counts.get(f)}`)].join("\n");
 }
 
 const SPEC_PARTS = ["Direction", "Core problems", "Non-goals", "Done looks like", "Areas"];
