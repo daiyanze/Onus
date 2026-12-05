@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "sprint": "p3-refactor",
+  "request": "Sprint P3, part 2: the approach `refactor`, and `onus lock --keep` (`docs/plans/assurance-layer.md`, revision 8, section \"Approaches\", \"Depth and cover\").\n\n- `skills/onus/approaches/refactor.md` has the five parts of an approach (`When`, `Steps`, `Proof`, `Do not`, `Source`) and 60 lines at most. `onus workflow` accepts it.\n- `When`: the structure changes, the behaviour must not.\n- `Steps`, in this order: pin the behaviour with checks; name the target shape; delete before adding (dead code first); move in small steps, each with the checks green.\n- `Proof`: behaviour checks that pass at the plan commit and at the head; one structure check, the reason for the refactor, that fails at the plan commit; the project's test count does not fall. The file says that this is the one case where a check does not fail first.\n- `Do not`: the parts of the source that are not taken, each with its reason. `Source`: pstack `refactoring` (`cursor/plugins` at `a0ddd1a`), for the order of the steps only. No text of the source is copied.\n- `skills/onus/approaches/INDEX.md` has one line for the approach: its name and its `When`.\n- `onus lock <sprint> --approach refactor --keep <file>` locks a check that passes now. `--keep` can be given more than one time. `LOCK.json` marks each kept check.\n- `onus lock` refuses `--keep` with no approach or with an approach that is not `refactor`; for a file that is not a check of the sprint; when the kept check fails now; and when each check is kept (one check must fail now). A check with no `--keep` must still fail now.\n- `onus verify`: a kept check must pass at the head, like each other check. A kept check that changed after the plan commit is tamper.\n- `onus ci`: a kept check must pass in a clean copy of the plan commit; when it fails there, the result is tamper. Each other check must fail there, as before.\n\nRules for this work:\n- Each new rule in a script has a test. `npm run check` and `npm test` pass.\n- `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`.\n- No new skill, no new dependency.",
+  "tests": "npm test",
+  "files": {
+    "1-approach-file.mjs": "5796f10774e260b79cb13ab1f8315fc4e9f19ace47c1a7f0ea510da7232ff89f",
+    "10-ci-kept.mjs": "cb76dedfd5f3d95a2f34d93d6c4ebb1d5addc890d46aaeb54a1a86b067e329c8",
+    "11-rules.mjs": "004057296c474723467a4d2bf4ddfef6311e741c6bdcdfb421df6b00132fea52",
+    "2-when.mjs": "a8d85a351812824ad8337bdf3b38abcb49351b0b8823dc19bbb1e869f3a3efcc",
+    "3-steps-order.mjs": "444c90b83011990268c697564afd8482e210368371f111fb118a0119465bf77a",
+    "4-proof.mjs": "538d80349f1554c13792dfee9688158801d630d3cc370542accbff80989ad068",
+    "5-do-not-source.mjs": "8c79d808f1de5f91166015c5fec0ec0b1053af981e0645d7eb915e790a5a8b99",
+    "6-index-line.mjs": "02038746aef805202dbef99c24c4b011e7ecb4e8baa6d82c4dbd29435141f2f3",
+    "7-lock-keep.mjs": "0f53cb2e27a78c90ef9723fe73e77106d49189854acacfb15a4bdafb643a74da",
+    "8-lock-refuses.mjs": "b7f6c6cadebcd5a5927326164c6efd73c73e3e776ee40a9d1e8ff3001f8e0d3c",
+    "9-verify-kept.mjs": "ba87efc1a92c96edb5c827940cc7cd68b6ac2e0dfa18a961688732df0e695de7",
+    "COVERAGE.md": "e6d9722f0b3c7b850e806de3611fbc5f0dbe4bbaa824ca6d4182577e22c0ec69",
+    "REQUEST.md": "fc1316ce16fdd1ee8835f08d6f8bff3303abb93e832a639f8dc8ab3a06939939",
+    "lib.mjs": "bf941428d4cd5a2ca9e890c30cb240686583d042983323636df52b08a92fc883",
+    "pstack-shingles.json": "e53f5fe7334a579c7db182e70070624ba757493fbb67d404a71798bc569d44e5"
+  },
+  "checks": [
+    {
+      "file": "1-approach-file.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/refactor.md is not there"
+    },
+    {
+      "file": "10-ci-kept.mjs",
+      "failExit": 1,
+      "failOutput": "not met: an honest refactor: wanted `onus lock s --approach refactor --keep 1-behaviour.sh` to lock (exit 0, a LOCK.json), got exit 1 and \"onus: 1-behaviour.sh passes before the work. A check must fail now.\""
+    },
+    {
+      "file": "11-rules.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no scripts/*.test.mjs has the word `keep`, so the new rules have no test"
+    },
+    {
+      "file": "2-when.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/refactor.md is not there"
+    },
+    {
+      "file": "3-steps-order.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/refactor.md is not there"
+    },
+    {
+      "file": "4-proof.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/refactor.md is not there"
+    },
+    {
+      "file": "5-do-not-source.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/refactor.md is not there"
+    },
+    {
+      "file": "6-index-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/INDEX.md has 0 lines that start with - `refactor`:; wanted 1"
+    },
+    {
+      "file": "7-lock-keep.mjs",
+      "failExit": 1,
+      "failOutput": "not met: one check that passes now, kept, and one that fails now: wanted `onus lock s --approach refactor --keep 1-behaviour.sh` to lock (exit 0, a LOCK.json), got exit 1 and \"onus: 1-behaviour.sh passes before the work. A check must fail now.\""
+    },
+    {
+      "file": "8-lock-refuses.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the twin: the approach refactor and one kept check that passes: wanted `onus lock s --approach refactor --keep 1-behaviour.sh` to lock (exit 0, a LOCK.json), got exit 1 and \"onus: 1-behaviour.sh passes before the work. A check must fail now.\""
+    },
+    {
+      "file": "9-verify-kept.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a behaviour check that passes now, kept, and a structure check that fails now: wanted `onus lock s --approach refactor --keep 1-behaviour.sh` to lock (exit 0, a LOCK.json), got exit 1 and \"onus: 1-behaviour.sh passes before the work. A check must fail now.\""
+    }
+  ],
+  "added": []
+}

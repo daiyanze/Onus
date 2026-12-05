@@ -71,7 +71,7 @@ prints nothing, a missing evidence file: each one fails the run.
 
 | Command | What it does |
 | --- | --- |
-| `onus lock <sprint>` | Lock the checks; each must fail now. `--tests`, `--no-tests`, `--add`, `--symptom`, `--removes` |
+| `onus lock <sprint>` | Lock the checks; each must fail now. `--tests`, `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only |
 | `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
 | `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note |

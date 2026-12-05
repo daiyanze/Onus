@@ -24,12 +24,39 @@ function provePlan(root, sprint, first, timeoutMs) {
   const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
   try {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
-    const { checks } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
-    return checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass).map((c) => `passes at the plan commit: ${c.file}`);
+    const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
+    // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there.
+    const wrong = checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass !== Boolean(c.keep));
+    return [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))];
   } finally {
     tryGit(root, "worktree", "remove", "--force", dir);
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The approach whose behaviour checks pass before the work. No other approach takes `--keep`. */
+export const KEEP_APPROACH = "refactor";
+
+/**
+ * The faults of the kept checks of a lock (`onus lock --keep <file>`). `checks` and `kept` are file names. A kept
+ * check passes at the plan commit, so it proves nothing by a fail: only a refactor has them, each is a check of
+ * the sprint, and one check must still fail before the work (guarantee 1).
+ */
+export function keepFaults(approach, checks, kept) {
+  if (!kept.length) return [];
+  const faults = approach === KEEP_APPROACH ? [] : [`--keep is for the approach ${KEEP_APPROACH} only (this lock: ${approach ?? "no approach"}). A check must fail before the work.`];
+  for (const f of kept) if (!checks.includes(f)) faults.push(`--keep ${f}: not a check of the sprint`);
+  if (checks.every((f) => kept.includes(f))) faults.push("each check is kept. One check must fail before the work.");
+  return faults;
+}
+
+/** `onus lock <sprint> --keep <file>`: stop before the lock when a rule of the kept checks does not hold. */
+export function keepRules(root, sprint, { approach = null, keep = [], add = null } = {}) {
+  if (add) throw new Stop("--keep is for the first lock. A check that --add brings must fail now.");
+  const dir = join(root, sprintDir(sprint));
+  const checks = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d+-/.test(f)) : [];
+  const faults = keepFaults(approach, checks, keep);
+  if (faults.length) throw new Stop(faults.join("\n"));
 }
 
 /**

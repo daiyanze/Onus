@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Onus core: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
-//   onus lock <sprint> --tests "<command>" | --no-tests [--symptom "<text>"] [--removes <path>] [--approach <name>]   each check must fail now
+//   onus lock <sprint> --tests "<command>" | --no-tests [--symptom "<text>"] [--removes <path>] [--approach <name>] [--keep <file>]   each check must fail now; a kept one (refactor) must pass
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
 //   onus verify --hook                         for a Stop hook: the sprint is $ONUS_SPRINT or the branch onus/<sprint>
@@ -75,7 +75,7 @@ function writeLock(root, sprint, lock) {
 }
 
 /** Lock a sprint: every check must fail now, and its failing output is kept. */
-export function lock(root, sprint, { tests = null, symptom = null, removes = [], approach = null, timeoutMs = 120_000 } = {}) {
+export function lock(root, sprint, { tests = null, symptom = null, removes = [], approach = null, keep = [], timeoutMs = 120_000 } = {}) {
   const dir = sprintDir(sprint);
   if (!existsSync(join(root, dir, "REQUEST.md"))) throw new Stop(`no ${dir}/REQUEST.md: the owner's request, word for word`);
   if (readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again.`);
@@ -85,8 +85,9 @@ export function lock(root, sprint, { tests = null, symptom = null, removes = [],
   if (!checkFiles.length) throw new Stop(`no check in ${dir}: name each one <n>-<name>.<ext>`);
   const checks = checkFiles.map((file) => {
     const r = runCheck(root, `${dir}/${file}`, timeoutMs);
-    if (r.pass) throw new Stop(`${file} passes before the work. A check must fail now.`);
-    return { file, failExit: r.exit, failOutput: r.output };
+    // A kept check (`--keep`, the approach refactor) is the one that must pass now; the rules are in onus-more.mjs.
+    if (r.pass !== keep.includes(file)) throw new Stop(r.pass ? `${file} passes before the work. A check must fail now.` : `${file} fails now. A kept check must pass before the work.`);
+    return { file, ...(r.pass ? { keep: true } : {}), failExit: r.exit, failOutput: r.output };
   });
   // A bug's check must fail with the reported symptom, not with a setup error.
   if (symptom && !checks.some((c) => c.failOutput.includes(symptom))) throw new Stop(`no check fails with the symptom "${symptom}". A check must show the bug itself.`);
@@ -170,7 +171,7 @@ const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
 
 function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom, findings, removes, approach }) {
   const passed = rows.filter((r) => r.pass).length;
-  const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ...(r.pictures ?? []).map((f) => `![${f}](${sprint}/${r.file}/${f})`), ""].join("\n");
+  const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.keep ? "kept: it passed, " : ""}${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ...(r.pictures ?? []).map((f) => `![${f}](${sprint}/${r.file}/${f})`), ""].join("\n");
   const notPassed = rows.filter((r) => !r.pass);
   return [
     `# Evidence: ${sprint}`, "",
@@ -291,7 +292,7 @@ export function flag(args, name, takesValue = true) {
   return takesValue ? value : true;
 }
 
-function main(argv) {
+async function main(argv) {
   const args = [...argv];
   const command = args.shift();
   const root = tryGit(process.cwd(), "rev-parse", "--show-toplevel");
@@ -299,16 +300,15 @@ function main(argv) {
   const timeout = flag(args, "--timeout");
   const timeoutMs = timeout ? Number(timeout) * 1000 : 120_000;
   if (command === "lock") {
-    const add = flag(args, "--add");
-    const tests = flag(args, "--tests");
-    const symptom = flag(args, "--symptom");
-    const removes = [];
+    const add = flag(args, "--add"), tests = flag(args, "--tests"), symptom = flag(args, "--symptom"), removes = [], keep = [];
     for (let p; (p = flag(args, "--removes")); ) removes.push(p);
+    for (let p; (p = flag(args, "--keep")); ) keep.push(p.split("/").pop());
     const approach = flag(args, "--approach"), noTests = flag(args, "--no-tests", false), [sprint] = args;
     if (!sprint) throw new Stop("usage: onus lock <sprint> [--tests \"<command>\"] [--approach <name>] | --add <file>");
     const hasTests = lines(git(root, "ls-files")).some((f) => TEST_FILE.test(f) && !/^(acceptance|evidence)\//.test(f));
     if (!add && !tests && !noTests && hasTests) throw new Stop("this repository has test files. Give --tests \"<command>\" so that verify runs them, or --no-tests to lock with none.");
-    const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, symptom, removes, approach, timeoutMs });
+    if (keep.length) (await import("./onus-more.mjs")).keepRules(root, sprint, { approach, keep, add });
+    const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, symptom, removes, approach, keep, timeoutMs });
     console.log(`locked: ${r.checks} checks, lock ${r.id}. Commit ${sprintDir(sprint)}/ alone, before any work.`);
     return 0;
   }
