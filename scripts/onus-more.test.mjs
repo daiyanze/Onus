@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { approachFaults, isApproach, usesFaults } from "./onus-more.mjs";
+import { approachFaults, isApproach, usesFaults, workflowFaults } from "./onus-more.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PARTS = {
@@ -102,3 +102,41 @@ test("a Uses chain of more than one level is refused", () => withProject(FILES, 
 test("more than one Uses line is refused", () => withProject(FILES, (root, shipped) => {
   assert.deepEqual(usesFaults(root, withUses(["leaf", "Uses: far"].join("\n")), shipped), ["2 Uses lines: one at most"]);
 }));
+
+const WF = {
+  When: ["The request reports behaviour that is wrong now."],
+  Proof: ["- Each check must fail at the plan commit."],
+  Steps: ["1. The author writes a check that shows the bug."],
+  Note: ["The PR body says what was wrong, in one line."],
+  Reply: ["- The result line of `onus verify`.", "- The link to the PR."],
+};
+/** A workflow file with the parts in `order` and `over` in place of the usual text. */
+const workflow = ({ order = Object.keys(WF), over = {} } = {}) => `${["# Workflow: mend", "", ...order.flatMap((n) => [`## ${n}`, "", ...(over[n] ?? WF[n]), ""])].join("\n").trimEnd()}\n`;
+const more = (n) => Array.from({ length: n }, (_, i) => `- More for the chat, line ${i + 1}.`);
+
+test("a workflow with a Reply of 1 to 6 lines, the result first, has no fault", () => {
+  assert.deepEqual(workflowFaults(workflow()), []);
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: [WF.Reply[0]] } })), []);
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: [WF.Reply[0], ...more(5)] } })), []);
+});
+
+test("a workflow with no Reply is refused, and Reply before Note too", () => {
+  assert.deepEqual(workflowFaults(workflow({ order: ["When", "Proof", "Steps", "Note"] })), ["no part Reply"]);
+  assert.deepEqual(workflowFaults(workflow({ order: ["When", "Proof", "Steps", "Reply", "Note"] })), ["the parts are not in order: Reply is before Note"]);
+});
+
+test("a Reply of more than 6 lines is refused; a wrapped line counts", () => {
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: [WF.Reply[0], ...more(6)] } })), ["Reply has 7 lines: 6 at most"]);
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: [WF.Reply[0], ...more(5), "  the rest of line 5."] } })), ["Reply has 7 lines: 6 at most"]);
+});
+
+test("a Reply that does not start with the result is refused", () => {
+  const fault = "Reply does not start with the result: its first line names the result line of `onus verify`";
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: ["- The link to the PR.", WF.Reply[0]] } })), [fault]);
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: ["- The link to the PR."] } })), [fault]);
+  assert.deepEqual(workflowFaults(workflow({ over: { Reply: [] } })), [fault]);
+});
+
+test("each shipped workflow has its Reply and passes", () => {
+  for (const name of ["TEMPLATE", "feature", "bugfix", "examine", "sprint"]) assert.deepEqual(workflowFaults(readFileSync(join(ROOT, "skills/onus/workflows", `${name}.md`), "utf8")), [], name);
+});

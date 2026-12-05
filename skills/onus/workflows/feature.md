@@ -26,9 +26,14 @@ is the default workflow.
 
 ## Note
 
-The PR body says:
-
 - What the project does now that it did not do before, in one line.
 - The result line of `onus verify`.
 - What no check proves: the first part of the evidence.
 - Each choice the writer made, with its reason.
+
+## Reply
+
+- The result line of `onus verify`.
+- The link to the PR.
+- The count of lines that no check proves, and the largest one.
+- One choice that the owner would not expect, when there is one.
