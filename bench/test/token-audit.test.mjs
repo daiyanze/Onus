@@ -42,6 +42,58 @@ test("methodRan: a transcript that loads brief and docket is true; one that load
   assert.equal(methodRan(["brief", "docket"], { review: "cross-examine", plan: null, run: null }), false, "an arm that installed neither");
 });
 
+// Transcripts written by hand: weighted = input + 5 output, with no cache.
+const said = (at, content, agentId) => ({ type: "user", isSidechain: Boolean(agentId), timestamp: `2026-12-06T10:${at}:00Z`, message: { role: "user", content }, ...(agentId && { agentId }) });
+const call = (at, id, usage, content, agentId) => ({ type: "assistant", isSidechain: Boolean(agentId), timestamp: `2026-12-06T10:${at}:00Z`, message: { id, usage, content }, ...(agentId && { agentId }) });
+const used = (input, output) => ({ input_tokens: input, output_tokens: output });
+const text = (t) => [{ type: "text", text: t }];
+const MAIN = [said("00", "Run sprint s1."), call("01", "m1", used(1000, 100), text("Start the writer."))];
+/** Transcript files in a temp folder, one per array of entries. */
+function files(...sets) {
+  const dir = mkdtempSync(join(tmpdir(), "token-roles-"));
+  return { dir, files: sets.map((entries, i) => { const f = join(dir, `t${i}.jsonl`); writeFileSync(f, entries.map((e) => JSON.stringify(e)).join("\n")); return f; }) };
+}
+const rolesOf = (...sets) => {
+  const t = files(...sets);
+  const a = auditFiles(t.files);
+  rmSync(t.dir, { recursive: true, force: true });
+  return a;
+};
+const weights = (a) => Object.fromEntries(Object.entries(a.byRole).map(([k, v]) => [k, v.weighted]));
+
+test("a subagent whose first prompt names writer.md is writer, and the main session is lead", () => {
+  const writer = [said("02", "Your brief: skills/onus/writer.md. Do sprint s1.", "w1"), call("03", "w1a", used(500, 100), text("Done."), "w1")];
+  assert.deepEqual(weights(rolesOf(MAIN, writer)), { lead: 1500, writer: 1000 });
+});
+
+test("the writer.md rule comes before the others: a writer prompt that says acceptance checks is writer", () => {
+  const writer = [said("02", "Follow `writer.md`. Make the acceptance checks pass; cross-examine nothing.", "w1"), call("03", "w1a", used(500, 100), text("Done."), "w1")];
+  assert.deepEqual(weights(rolesOf(MAIN, writer)), { lead: 1500, writer: 1000 });
+});
+
+test("with no writer subagent the main session stays writer and there is no lead", () => {
+  const a = auditFiles(FILES);
+  assert.equal(a.byRole.lead, undefined);
+  assert.equal(a.byRole.writer.weighted, 1870);
+  const other = [said("02", "Read plans/lead-writer.md and write the acceptance checks.", "c1"), call("03", "c1a", used(300, 40), text("Done."), "c1")];
+  assert.deepEqual(weights(rolesOf(MAIN, other)), { writer: 1500, checks: 500 }, "lead-writer.md is not writer.md");
+});
+
+test("with a lead, the rework is counted from the writer subagent's failed fix", () => {
+  const bash = (id) => ({ type: "tool_use", id, name: "Bash", input: { command: "npm test" } });
+  const result = (at, id) => said(at, [{ type: "tool_result", tool_use_id: id, is_error: true, content: "Exit code 1" }], "w1");
+  const writer = [
+    said("02", "Follow skills/onus/writer.md.", "w1"),
+    call("03", "w1a", used(100, 0), [bash("b1")], "w1"), result("04", "b1"),
+    call("05", "w1b", used(100, 0), [{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: "a.mjs" } }], "w1"),
+    call("06", "w1c", used(100, 0), [bash("b2")], "w1"), result("07", "b2"),
+    call("08", "w1d", used(200, 0), text("Fixed."), "w1"),
+  ];
+  const a = rolesOf(MAIN, writer);
+  assert.equal(a.byRole.lead.weighted, 1500);
+  assert.equal(a.tokensAfterFirstFailedFix, 200);
+});
+
 /** One t0 trial of an arm on the fake Claude Code, with HOME in a temp folder; returns the result. */
 function claudeTrial(arm, env = {}, args = [], checkpoint = "t0") {
   const home = mkdtempSync(join(tmpdir(), "bench-home-"));
