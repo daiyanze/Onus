@@ -7,3 +7,4 @@ file only when its line fits the request. No line fits: no approach.
 - `root-cause`: a defect whose cause is not known.
 - `refactor`: the structure changes, the behaviour must not.
 - `investigate`: a question; the result is a finding, no code change.
+- `prototype`: one open design choice that a small run can settle.
