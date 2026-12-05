@@ -29,10 +29,10 @@ A number must get better.
 
 - `margin` is stated before the work, with its direction. `spread` is
   the largest distance of a run from the median.
-- One check runs `command` `runs` times at the head and takes the
-  median. It fails unless the median beats the baseline by the margin
-  and by more than the spread. It fails at the plan commit, where the
-  code is the baseline.
+- One check runs the same measure at the head, `runs` times, and takes
+  the median. It fails unless the median beats the baseline by the
+  margin and by more than the spread. It fails at the plan commit,
+  where the code is the baseline.
 - The check prints one line with the command, the machine, the count
   of runs and both numbers. The evidence keeps that line.
 - On a machine that is not the `machine` of the file, the recorded
