@@ -41,7 +41,7 @@
 
 1. **出题。** 一个不带 writer 上下文的 subagent（出题人）为每条标准写一条可运行的检查，放在 `acceptance/<sprint>/`；没有检查能证明的句子写进 `COVERAGE.md`。
 2. **锁定。** `onus lock <sprint>` 运行每条检查，拒绝当下就通过的，并保存每条的失败输出。检查和 lock 在开工前单独提交一次，这就是 plan commit。
-3. **实现。** writer 干活，不能改检查。
+3. **实现。** 主会话（lead）启动一个 writer：一个以 `skills/onus/writer.md` 为说明、只拿到路径的 subagent。writer 干活，反复运行 `onus verify` 直到通过，开 PR，最多回报 3 行。它不能改检查。lead 再运行一次 `onus verify`，然后合并。
 4. **验证。** `onus verify <sprint>` 运行锁定的检查和项目测试，写出 `evidence/<sprint>.md`：先是没有检查能证明的事，然后是每条检查开工前和现在的运行结果。
 5. **交付。** 一个 PR。`onus ci` 在 CI 里全部重跑，给出一个状态 `onus / verify`。
 
