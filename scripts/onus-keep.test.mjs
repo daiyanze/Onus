@@ -144,6 +144,18 @@ test("verify: a kept check that changed after the plan commit is tamper", () => 
   f.done();
 });
 
+test("verify: a mark of a kept check that changed in LOCK.json after the plan commit is tamper", () => {
+  const f = locked();
+  const saved = f.saved();
+  saved.checks[1].keep = true;
+  f.put("acceptance/s1/LOCK.json", `${JSON.stringify(saved, null, 2)}\n`);
+  f.commit("the structure check is now kept");
+  const r = verify(f.root, "s1");
+  assert.equal(r.exit, EXIT.tamper);
+  assert.match(r.found.join("\n"), /the lock changed after the plan commit/);
+  f.done();
+});
+
 /** Finish the refactor of a locked fixture on a branch, with its evidence, and return the result of the gate. */
 function gate(f) {
   f.git("checkout", "-q", "-b", "work");
