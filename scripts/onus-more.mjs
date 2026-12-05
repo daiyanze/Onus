@@ -4,6 +4,7 @@
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
+//   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -57,6 +58,41 @@ export function keepRules(root, sprint, { approach = null, keep = [], add = null
   const checks = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d+-/.test(f)) : [];
   const faults = keepFaults(approach, checks, keep);
   if (faults.length) throw new Stop(faults.join("\n"));
+}
+
+/** The file of a project's own workflow. `onus lock --workflow <name>` names it when no workflow fits (the fallback no-fit). */
+export const workflowPath = (name) => `.onus/workflows/${name}.md`;
+
+/** The faults of a project's own workflow that a lock names: those of `onus workflow`, and a copy of TEMPLATE.md with nothing filled in. */
+export function ownWorkflowFaults(text) {
+  return [...workflowFaults(text), ...(/^# Workflow: <name>\s*$/m.test(text) ? ["it is still the template: give it a name and fill its five parts"] : [])];
+}
+
+/** `onus lock <sprint> --workflow <name>`: stop before the lock when the file is not there, or when `onus workflow` refuses it. */
+export function workflowRules(root, name, add = null) {
+  if (add) throw new Stop("--workflow is for the first lock. The lock names its workflow one time.");
+  if (!/^[\w-]+$/.test(name)) throw new Stop(`--workflow ${name}: give the name of the file, with no folder and no .md`);
+  const file = join(root, workflowPath(name));
+  if (!existsSync(file)) throw new Stop(`no ${workflowPath(name)}. Copy workflows/TEMPLATE.md there and fill its five parts; --workflow is for a project's own workflow.`);
+  const faults = ownWorkflowFaults(readFileSync(file, "utf8"));
+  if (faults.length) throw new Stop(`onus workflow refuses ${workflowPath(name)}:\n${faults.join("\n")}`);
+}
+
+/** The rules of `onus lock` that live beside the core: the kept checks and the named workflow. */
+export function lockRules(root, sprint, { approach = null, keep = [], add = null, workflow = null } = {}) {
+  if (keep.length) keepRules(root, sprint, { approach, keep, add });
+  if (workflow) workflowRules(root, workflow, add);
+}
+
+/**
+ * For `onus verify`: the faults of the workflow that the lock names, read from the plan commit. The file must be
+ * in that commit, and `onus workflow` must accept it as it is there: a file that the work brings or mends is late.
+ */
+export function planWorkflowFaults(root, plan, name) {
+  if (!name) return [];
+  const text = plan ? tryGit(root, "show", `${plan}:${workflowPath(name)}`) : null;
+  if (text === null) return [`workflow ${name}: ${workflowPath(name)} is not in the plan commit`];
+  return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
 }
 
 /**
