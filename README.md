@@ -29,6 +29,9 @@ You need a repository on GitHub, `git`, Node 22, and a coding agent.
 **1. Install the plugin.**
 
 - **Claude Code:** `/plugin install onus --marketplace daiyanze/onus`.
+  Start the author and the writer as a named subagent type (for example
+  `general-purpose`), not as a fork: a fork gets the lead's whole
+  conversation (measured, W1).
 - **Claude (Cowork):** add `daiyanze/Onus` as a plugin marketplace, or
   upload `onus.plugin` (build it with `npm run plugin`).
 - **Another runtime:** copy `skills/`, `scripts/` and `hooks/` into the
