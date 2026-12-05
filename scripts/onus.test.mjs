@@ -339,3 +339,32 @@ test("the CLI runs main through a symbolic link to its folder (#249)", () => {
   assert.equal(linked.stderr, real.stderr);
   rmSync(tmp, { recursive: true });
 });
+
+test("lock --approach names the approach in the lock and in the evidence", () => {
+  const f = fixture();
+  f.put(".onus/approaches/rename.md", "# Approach: rename\n");
+  f.git("add", ".onus");
+  f.git("commit", "-q", "-m", "the project's approach");
+  lock(f.root, "s1", { approach: "rename" });
+  assert.equal(JSON.parse(readFileSync(join(f.root, "acceptance/s1/LOCK.json"), "utf8")).approach, "rename");
+  f.commit("plan: s1");
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  assert.equal(verify(f.root, "s1").result, "pass");
+  assert.match(readFileSync(join(f.root, "evidence/s1.md"), "utf8"), /^Approach: `rename`$/m);
+});
+
+test("lock refuses an approach that is in no approaches folder, and writes no lock", () => {
+  const f = fixture();
+  assert.throws(() => lock(f.root, "s1", { approach: "no-such-way" }), /no approach no-such-way/);
+  assert.ok(!existsSync(join(f.root, "acceptance/s1/LOCK.json")));
+});
+
+test("lock with no approach names none, and a shipped approach is known", () => {
+  const f = fixture();
+  lock(f.root, "s1", { approach: "text-to-checks" });
+  assert.equal(JSON.parse(readFileSync(join(f.root, "acceptance/s1/LOCK.json"), "utf8")).approach, "text-to-checks");
+  const g = fixture();
+  lock(g.root, "s1");
+  assert.equal(JSON.parse(readFileSync(join(g.root, "acceptance/s1/LOCK.json"), "utf8")).approach, undefined);
+});
