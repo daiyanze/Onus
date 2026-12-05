@@ -437,10 +437,16 @@ only with a reason from real use:
 | 11 | The `Uses` line of an approach; the `Reply` part of a workflow; both in `onus workflow` | gaps 4 and 5 of the pstack comparison: a task can need two methods; the chat report has no form now |
 | 12 | Approaches `root-cause`, `refactor`, `investigate` | gap 3: the workflows say when a check fails, not how to find a cause, keep behaviour, or answer a question |
 | 13 | Approaches `perf`, `prototype`, and the fallback `no-fit` | gap 2: no method for a number, a design choice, or a request that no workflow fits |
+| 14 | `.onus/surface.md` with `onus surface`; the level of each new check (`surface`, `test`, `structure`) in `onus lock` and in the evidence (revision 10) | gap 2 of the second pstack comparison: each author finds again how to start the project; the evidence does not say how strong the checks are |
+| 15 | `examine` once at sprint end, on the diff of the whole sprint (the second half of addition 4); `ONUS_EXAMINER`; its count in `onus tokens` | gaps 3 and 7: no adversary looks at the code before delivery; one model does each role |
+| 16 | `onus status`; the diff size line of `onus verify`; `VALIDATION.md` and `output-styles/onus.md` true to the core | gaps 5 and 6: a run that stops has no resume point; nothing measures "small"; two records name parts that are gone |
 
 Additions 9 and 11 to 13 keep these limits: `scripts/onus.mjs` stays at
 360 lines, and new code goes to `scripts/onus-more.mjs`. No new
 dependency. No new skill: each approach is a file of the skill `onus`.
+
+Additions 14 to 16 keep the same limits, and two more: `SKILL.md` stays
+at 80 lines and a workflow at 40.
 
 **Engineering constraints** (how the code is written: no new dependency,
 file size, dead code, and so on) are added the same way, one at a time.
@@ -602,6 +608,23 @@ shows its checks.
 P4 cover: `perf`, `prototype`, `no-fit`. Phone test: a request that no
 workflow fits makes `.onus/workflows/<name>.md` in the plan commit, and
 `onus workflow` accepts it.
+
+**Revision 10: three sprints for the second gap round.** Each sprint
+has its own sprint branch and one PR to `main`.
+
+G1 surface and levels: addition 14. Test: `onus surface` refuses a file
+with four parts; `onus lock` refuses a new check with no level and
+accepts a lock of an earlier sprint; the evidence gives the three
+counts.
+
+G2 examine at sprint end: addition 15. Test: the note of a sprint has
+the part `Examined`; with `ONUS_EXAMINER` set, the evidence of the
+examine run names the command; `onus tokens` gives the count.
+
+G3 status, size and records: addition 16. Test: on a sprint branch,
+`onus status` prints the four states and the next action; the evidence
+has the diff size line; `output-styles/onus.md` names no skill that is
+gone.
 
 ## The smallest test
 
@@ -862,3 +885,142 @@ main session becomes the lead and holds only paths and result lines.
    `SKILL.md` stays at 80 lines at most.
 
 This revision changes only this plan. A later sprint builds it.
+
+## Revision 10 (owner, chat, 2026-12-06)
+
+Reason: a second comparison with pstack (`cursor/plugins` at `a19705b`,
+`pstack/skills/`) found seven gaps. Ideas only are taken. No text is
+copied.
+
+| Gap | What is missing | Where it goes |
+| --- | --- | --- |
+| 1 | No bench data for the new core | The paid run of the test that sprint A4 built (`notes/A4.md`). The owner starts it |
+| 2 | Checks on the real surface: each author finds again how to start the app | G1 |
+| 3 | No adversary looks at the code before delivery | G2 |
+| 4 | The main session is the writer | W1, built (revision 9) |
+| 5 | A run that stops in the middle has no resume point | G3 |
+| 6 | Proof of "works", none of "small" | G3: one measured line |
+| 7 | One model for each role | G2: the examiner command. The other roles wait for the numbers of W1 |
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | Surface: a project file `.onus/surface.md`; `onus surface` checks its form | "The surface and the levels", addition 14, sprint G1 |
+| 2 | Levels: each new check states `surface`, `test` or `structure`; the evidence counts them | same |
+| 3 | `examine` runs once at sprint end, on the diff of the whole sprint | "The examination at sprint end", addition 15, sprint G2 |
+| 4 | Examiner command: `ONUS_EXAMINER` starts the examiner | same |
+| 5 | Removal: 10 sprints with no kept finding remove the step | same |
+| 6 | `onus status`: the state of each request, read from git | "Status, size and records", addition 16, sprint G3 |
+| 7 | Diff size: one line in the evidence. No limit | same |
+| 8 | Records: `VALIDATION.md` and `output-styles/onus.md` become true to the core | same |
+| 9 | Not taken: six groups, each with its reason | "Not taken in revision 10" |
+| 10 | Limits: `scripts/onus.mjs` at 360 lines, new code in `scripts/onus-more.mjs`; `SKILL.md` at 80 lines; a workflow at 40; no new skill; no new dependency | "Not in the core" |
+
+### The surface and the levels
+
+1. The file. `.onus/surface.md` is a file of the project, 40 lines at
+   most, with five parts:
+
+   - `Launch`: the command that starts the project from an empty data
+     folder.
+   - `Ready`: how a script sees that the project can be used.
+   - `Drive`: real commands, routes or selectors of this project.
+   - `Evidence`: what to keep, and where.
+   - `Cleanup`: stop only what the run started.
+
+2. The form. `onus surface` refuses a file with a missing part or with
+   more than 40 lines. It does not start the project.
+
+3. Use. The author reads the file when it is there. When it is not
+   there and the request is about a thing that runs, the author writes
+   it first. The plan commit holds it, as it holds a workflow file.
+
+4. The level. Each new check states one level in its first lines:
+   `surface`, `test` or `structure`. These are the three proofs of the
+   author's brief. `onus lock` refuses a new check with no level. A lock
+   made before this rule stays valid.
+
+5. The evidence. Next to the result line, the evidence gives the count
+   of each level and the words "stated by the author". When each check
+   is a `structure` check, the first part of the evidence says so.
+
+Reasons:
+
+- The level is a claim of the author, not of the writer. It is locked
+  with the check. No script can see if a check drives the real thing,
+  so the evidence says who made the claim.
+- One file and no upkeep skill: a check that uses the file fails when
+  the file is wrong.
+
+### The examination at sprint end
+
+1. When. Before the sprint PR, the workflow `examine` runs once, on the
+   diff of the whole sprint. This is the second half of addition 4.
+
+2. Findings. A kept finding is a new `/onus` request of the same
+   sprint, with the workflow `bugfix`. Or it is a line `not settled` in
+   the sprint note.
+
+3. The note. The sprint note gets a part `Examined`: the findings
+   kept, dropped and not settled, and the tokens of the examiner.
+   `onus note` checks the part.
+
+4. The command. When `ONUS_EXAMINER` is set, the lead starts the
+   examiner with that shell command and not as a subagent. The prompt
+   is in `$ONUS_PROMPT`. The evidence of the examine run names how the
+   examiner was started. Onus names no model.
+
+5. Removal. `onus tokens` counts the examine runs at sprint end and
+   the findings kept. After 10 sprints with no kept finding, the step
+   is removed.
+
+6. Room. `workflows/sprint.md` has 40 lines now, and `examine.md` has
+   39. The new step takes the place of other lines.
+
+Reasons:
+
+- Sprint end, not each request: one pass on the whole sprint diff
+  costs once. The author writes the checks of a request before the
+  code, so those checks cannot see what the code brought in.
+- `ONUS_EXAMINER` is a command, as `--start` of `onus run` is. A
+  project that wants a second model family names it there.
+- The rule of W1 stays: the lead continues the same writer. pstack
+  starts a new subagent for each fix round. The token numbers of W1
+  decide; `notes/W1.md` has only a part of them now.
+
+### Status, size and records
+
+1. Status. `onus status` prints one line for each request of the
+   current sprint branch: `not locked`, `locked`, `verified` or
+   `merged`. Then it prints one line with the next action. It reads
+   the branches, each `LOCK.json` and the evidence files. It writes no
+   log file.
+
+2. Start. A session that starts on a sprint branch runs `onus status`
+   first.
+
+3. Diff size. `onus verify` writes one line in the evidence: the
+   lines added, the lines removed and the files changed between the
+   plan commit and the head. `acceptance/` and `evidence/` are not
+   counted. There is no limit: a limit with no rework data is a guess
+   (revision 5).
+
+4. `VALIDATION.md` gets a section on the core as it is now: what the
+   evidence files show, and what no run has shown. Its table "Status of
+   each part" marks each part that no longer ships.
+
+5. `output-styles/onus.md` names no skill and no folder that is gone.
+   Today it names the skill `cross-examine` and the folder `.runs/`.
+
+### Not taken in revision 10
+
+| From pstack | Reason |
+| --- | --- |
+| `multi-phase-plan` with a dependency graph; `swarm` | More than one writer at a time is parked (`sprints.md`, 2026-12-03) |
+| `how`, `why`, `recall`, `teach`, `ketchup` | `investigate` and the sprint note hold the main cases |
+| `hillclimb`, `eval`, `visual-parity`, the two forensics playbooks | No real use yet |
+| The 24 principle skills; `deslop` (a skill of `cursor-team-kit` that pstack calls) | Text that nothing enforces. A repeated fault goes to `petition`, which asks for a check first |
+| The generated verification skill: `create-verification-skill` writes a project skill and a feature map, and `maintain-verification-skill` keeps them true | Onus takes one file of five parts. The checks that use it fail when it is wrong, so no upkeep skill |
+| The decision log (`show-me-your-work`) and the resume note (`pause-safely`) | Each is text that an agent must remember to write. `onus status` reads the state from git: branches, locks, evidence |
+
+Each locked check of an earlier sprint still passes. This revision
+changes only this plan. Sprints G1 to G3 build it.
