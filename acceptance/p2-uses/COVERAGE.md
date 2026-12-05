@@ -1,0 +1,10 @@
+# Coverage of p2-uses
+
+- not verified: An approach file can have one optional line, `Uses: <name>, <name>`, with 2 names at most. (Check 1 sees 0, 1, 2 and 3 names; no check gives a file two `Uses` lines, because the request does not say that `onus workflow` refuses it.)
+- not verified: The author gets the `Proof` part of the approach and of each name in `Uses`. (Check 2 reads the words of `skills/onus/SKILL.md`; it cannot see what a writer gives the author in a real run.)
+- not verified: The writer opens only the one approach and copies only its `Steps`. (Check 2 reads the words of `skills/onus/SKILL.md`; it cannot see which files a writer opens in a real run.)
+- not verified: `skills/onus/SKILL.md` says so. (Check 2 finds one sentence with `Uses` and `Proof` and one with `Steps` and "only" or "not"; it cannot judge that a reader takes the right meaning from them.)
+- not verified: `onus workflow <file>` refuses an approach file with a `Uses` name that is not in the index (`.onus/approaches/INDEX.md` of the project, then the shipped `skills/onus/approaches/INDEX.md`), with more than 2 names, or with a named approach that has a `Uses` line of its own (one level at most). (Checks 1 and 3 prove each refusal with approaches of a project; no check has a shipped approach with a `Uses` line of its own, because a check writes no file in `skills/`.)
+- not verified: Each new rule in a script has a test. (Check 4 sees a test file with a `Uses:` line and more passing tests than before; it cannot see that each new rule has its own test.)
+- not verified: `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`. (Check 4 counts the lines and sees that `Uses` is named in `onus-more.mjs` and not in `onus.mjs`; it cannot see that no other new code went elsewhere.)
+- not verified: No new skill, no new dependency. (Check 4 compares the skill folders, the `SKILL.md` files and the `package.json` dependency lists with what was there before the work; it does not look at imports.)

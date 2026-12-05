@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "sprint": "p2-reply",
+  "request": "Sprint P2, part 2: reply (`docs/plans/assurance-layer.md`, revision 8, section \"Approaches\", \"Reply\").\n\n- A workflow has a fifth part, `Reply`, after `Note`: the lines of the final report in the chat, 6 lines at most, the result line of `onus verify` first. `Note` stays: it is for the PR body. A workflow is still 40 lines at most.\n- `TEMPLATE.md`, `feature.md`, `bugfix.md`, `examine.md` and `sprint.md` in `skills/onus/workflows/` get their `Reply` part.\n- `onus workflow <file>` refuses a workflow with no `Reply`, a `Reply` of more than 6 lines, or a `Reply` that does not start with the result.\n- Step 8 of `skills/onus/SKILL.md` reports with the `Reply` part of the workflow.\n\nRules for this work:\n- Each new rule in a script has a test. `npm run check` passes.\n- `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`.\n- No new skill, no new dependency.",
+  "tests": "npm test",
+  "files": {
+    "1-fifth-part.mjs": "edb6d716174358627cd3b56b068af883122445d4ee25a8f6556ba40a32aeac21",
+    "2-shipped-reply.mjs": "8ffc295a6feb8d93e05f08c9d4350749a287525ac37a458018c0e4961242e364",
+    "3-refuses-reply.mjs": "35a36f26b08883a4c1841ed4865ca313d2854e0c43364fc4299056df5fdfff3c",
+    "4-skill-step-8.mjs": "e1fd02cc125ce28b9ea2624df546c70c491ca37f870d5784efc18948f3a32b2b",
+    "5-rules.mjs": "59d96a537fae5a5198b829798cb93a68bfe90169eebbe90c908447256aae1c4e",
+    "COVERAGE.md": "bbbd25390f9faf73404b77f23377ed86aa3034642fc4286cb444d5fcb9e66410",
+    "REQUEST.md": "28fd3cd538a53b3af8f6ad9ee759cc171aa67c193bb766bc79e156ac8d449200",
+    "lib.mjs": "9f930a5c422822c87a82b40e631e0481c7d7bff26d6d54de142ec591f677edf6"
+  },
+  "checks": [
+    {
+      "file": "1-fifth-part.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a file with Reply before Note: wanted an exit that is not 0 from `onus workflow`, got exit 0 and \"workflow: ok, .onus/workflows/b1.md\""
+    },
+    {
+      "file": "2-shipped-reply.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/workflows/TEMPLATE.md has the parts \"When, Proof, Steps, Note\"; wanted When, Proof, Steps, Note, Reply, once each and in this order"
+    },
+    {
+      "file": "3-refuses-reply.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a workflow with no Reply: wanted an exit that is not 0 from `onus workflow`, got exit 0 and \"workflow: ok, .onus/workflows/r1.md\""
+    },
+    {
+      "file": "4-skill-step-8.mjs",
+      "failExit": 1,
+      "failOutput": "not met: step 8 of skills/onus/SKILL.md does not name the Reply part of the workflow: \"8. **Merge.** Merge when you have the right and each status on the head commit is green; with the gate, that includes `onus / verify`. Else leave the PR open. Report in two lines: the result, and the link.\""
+    },
+    {
+      "file": "5-rules.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no passing test in scripts/*.test.mjs has \"Reply\" in its name (node --test --test-name-pattern=Reply: # cancelled 0 | # skipped 0 | # todo 0 | # duration_ms 294.123976)"
+    }
+  ],
+  "added": []
+}

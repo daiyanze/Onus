@@ -1,7 +1,7 @@
 # Workflow: <name>
 
 Copy this file to `.onus/workflows/<name>.md` in your project. Keep the
-four parts in this order, 40 lines at most. `onus workflow <file>`
+five parts in this order, 40 lines at most. `onus workflow <file>`
 checks it.
 
 ## When
@@ -23,3 +23,9 @@ proof that cannot fail before the work proves nothing.
 ## Note
 
 What the PR body must say for this kind of work.
+
+## Reply
+
+- The result line of `onus verify`. It is always the first line.
+- The link to the PR.
+- Up to 4 more lines for the chat: 6 at most. `Note` is for the PR.

@@ -28,8 +28,12 @@ code is fixed in this workflow.
 
 ## Note
 
-The report says:
-
 - The count of findings kept and dropped, from the evidence.
 - Each kept finding in one line, with its check file.
 - Each `not settled` finding.
+
+## Reply
+
+- The result line of `onus verify`.
+- The counts: findings kept, dropped and `not settled`.
+- The kept finding that matters most, with its check file.

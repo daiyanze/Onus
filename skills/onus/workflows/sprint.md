@@ -10,8 +10,7 @@ would learn the project. A sprint holds one or more `/onus` requests.
 
 - Each request of the sprint has its own locked checks and evidence, and
   each check must fail before its work.
-- `onus ci` on the sprint's PR verifies each of them again, and
-  `onus note` passes the sprint note.
+- `onus ci` on the sprint's PR verifies each again; `onus note` passes.
 
 ## Steps
 
@@ -33,3 +32,9 @@ would learn the project. A sprint holds one or more `/onus` requests.
 
 The sprint note is the report. Each claim in it is measured, inferred
 or not verified, and says which.
+
+## Reply
+
+- The result line of `onus ci` on the sprint's PR.
+- The link to the sprint's PR.
+- What no check proves, in one line.

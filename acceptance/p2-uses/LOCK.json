@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "sprint": "p2-uses",
+  "request": "Sprint P2, part 1: compose (`docs/plans/assurance-layer.md`, revision 8, section \"Approaches\", \"Compose\").\n\n- An approach file can have one optional line, `Uses: <name>, <name>`, with 2 names at most.\n- The author gets the `Proof` part of the approach and of each name in `Uses`. The writer opens only the one approach and copies only its `Steps`. `skills/onus/SKILL.md` says so.\n- `onus workflow <file>` refuses an approach file with a `Uses` name that is not in the index (`.onus/approaches/INDEX.md` of the project, then the shipped `skills/onus/approaches/INDEX.md`), with more than 2 names, or with a named approach that has a `Uses` line of its own (one level at most).\n\nRules for this work:\n- Each new rule in a script has a test. `npm run check` passes.\n- `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`.\n- No new skill, no new dependency.",
+  "tests": "npm test",
+  "files": {
+    "1-uses-line.mjs": "7abf93b27709be57479fdb7ae0a28e920eb42b6bc8ee92ac4293f7cccdc08d90",
+    "2-skill-says.mjs": "e0b810670c475cd958ed6071e063ea0b9d993c3fac098a38c5080e3f79ac613a",
+    "3-refuses.mjs": "b22ecf2b4d88b6c957d95cb3c4b14343f6772ef44d9b241de1cc0b5737ed8354",
+    "4-rules-and-limits.mjs": "1b05e6e3deef641f1d3329ab1d74c7ff3c27268654379644cfb5a9a32738ff41",
+    "COVERAGE.md": "3b2e04a81209ed288e9e173a65642d0cdf9cb04b9e969188ce9f443a4a77865a",
+    "REQUEST.md": "83901d606676ad8afdd0c4ddd14b069b39d311e7845f9dff095f0ab6a39dcfce",
+    "lib.mjs": "ceefd5738d0708a805cb0f2750a8b951a13c7bbbaf7f41f594b1d6144f6d4f7c"
+  },
+  "checks": [
+    {
+      "file": "1-uses-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: an approach with `Uses: alpha, bravo, charlie`, three names in the index: wanted an exit that is not 0 from `onus workflow .onus/approaches/three.md`, got exit 0 and \"approach: ok, .onus/approaches/three.md\""
+    },
+    {
+      "file": "2-skill-says.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/SKILL.md does not name `Uses`"
+    },
+    {
+      "file": "3-refuses.mjs",
+      "failExit": 1,
+      "failOutput": "not met: `Uses: ghost`, a name in no index: wanted an exit that is not 0 from `onus workflow .onus/approaches/unknown.md`, got exit 0 and \"approach: ok, .onus/approaches/unknown.md\""
+    },
+    {
+      "file": "4-rules-and-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no scripts/*.test.mjs builds an approach with a `Uses:` line, so the new rules have no test"
+    }
+  ],
+  "added": []
+}

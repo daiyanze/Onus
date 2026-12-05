@@ -755,3 +755,15 @@ Reason: a comparison with pstack's playbooks (`cursor/plugins` at
 | 6 | Not taken: the PR, merge, babysit, session and worktree playbooks; forensics, eval, hillclimb, visual parity | "Approaches" |
 | 7 | Each `Proof` is new work; only the order of the steps comes from pstack | "Approaches" |
 | 8 | Limits: `scripts/onus.mjs` at 360 lines, new code in `scripts/onus-more.mjs`, no new dependency, no new skill | "Not in the core" |
+
+## Revision 8 as built: sprint P2 (agent, 2026-12-05)
+
+No new direction. Sprint P2 built changes 2 and 3 of revision 8. Where
+the text above left a choice open, the sprint chose:
+
+| # | Built | Choice |
+| --- | --- | --- |
+| 1 | `Uses` (PR #267): `onus workflow` refuses a name that is not in an index, more than 2 names, a second level | The writer gives the author the names; the author reads each `Proof`, because the writer opens only the one approach. A file with no index line is refused. Two `Uses` lines are refused |
+| 2 | `Reply` (PR #268): the fifth part of a workflow, in the five shipped files; `onus workflow` refuses no `Reply`, more than 6 lines, a first line with no result; step 8 reports with it | A line is each line of text, a wrapped one too. The first line must have the word `result`. `sprint.md` starts with the result line of `onus ci` |
+| 3 | Two locked checks retired: `a3-workflow/1` and `/2` held a workflow at four parts | `p2-reply/1` to `/3` replace them. The owner did not approve the two lines one by one; he decides at the sprint PR |
+| 4 | `npm test` prints TAP on each Node version | A locked check read TAP; CI has Node 24, which prints another form |

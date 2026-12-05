@@ -6,3 +6,5 @@ check below. A check is retired only when it holds for its own PR alone.
 approved each line.
 
 - acceptance/plan-r8/1-revision-8.mjs: it fails when any file under `skills/` or `scripts/` differs from 92bf6a4; that limit was for PR #252 alone (owner, 2026-12-05).
+- acceptance/a3-workflow/1-good-and-faults.mjs: it wants a workflow of four parts, with no `Reply`, to pass; the request of sprint P2 makes `onus workflow` refuse it. `acceptance/p2-reply/1` and `/3` hold the same faults with five parts (the owner's P2 request, 2026-12-05; not approved line by line: the owner decides at the sprint PR).
+- acceptance/a3-workflow/2-shipped-pass.mjs: it wants `TEMPLATE.md` to have the four headings and no more; the request of sprint P2 gives it `Reply`. `acceptance/p2-reply/2` holds each shipped file with five parts (the same reason).

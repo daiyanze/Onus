@@ -4,7 +4,7 @@
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
-//   onus workflow <file>                                       check a workflow file (four parts) or an approach file (five parts)
+//   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -174,7 +174,7 @@ export function specFaults(root, text) {
   return faults;
 }
 
-const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note"];
+const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note", "Reply"];
 
 /** The faults of a workflow file (`skills/onus/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
 export function workflowFaults(text) {
@@ -185,6 +185,10 @@ export function workflowFaults(text) {
   const part = (i) => (at[i] < 0 ? "" : rows.slice(at[i] + 1, Math.min(...at.filter((x) => x > at[i]), rows.length)).join("\n"));
   if (at[1] >= 0 && !/\bfails?\b/i.test(part(1))) faults.push("Proof does not say when a check must fail");
   if (at[2] >= 0 && !/^\s*\d+[.)]\s/m.test(part(2))) faults.push("Steps has no numbered step");
+  // Reply: the lines of the final report in the chat. Each line of text counts, a wrapped one too.
+  const reply = part(4).split("\n").filter((r) => r.trim());
+  if (at[4] >= 0 && reply.length > 6) faults.push(`Reply has ${reply.length} lines: 6 at most`);
+  if (at[4] >= 0 && !/\bresult\b/i.test(reply[0] ?? "")) faults.push("Reply does not start with the result: its first line names the result line of `onus verify`");
   return faults;
 }
 
@@ -200,6 +204,31 @@ export function approachFaults(text) {
   if (count(text) > 60) faults.unshift(`${count(text)} lines: an approach is 60 lines at most`);
   const proof = at[2] < 0 ? "" : rows.slice(at[2] + 1, Math.min(...at.filter((x) => x > at[2]), rows.length)).join("\n");
   if (at[2] >= 0 && !/\bfail(s|ed)?\b/i.test(proof)) faults.push("Proof names no check that can fail");
+  return faults;
+}
+
+const SHIPPED_APPROACHES = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "approaches");
+/** The names on each `Uses:` line of an approach file; one array for each such line. */
+const usesLines = (text) => text.split("\n").filter((r) => /^Uses:/.test(r)).map((r) => r.slice(5).split(",").map((n) => n.trim().replace(/^`|`$/g, "")).filter(Boolean));
+
+/**
+ * The faults of the `Uses` line of an approach file in the project `root`: one line at most, 2 names at most, each
+ * name in an index (the project's `.onus/approaches/INDEX.md`, then the shipped one), and one level: a named
+ * approach has no `Uses` line of its own. `shipped` is the folder of the shipped approaches.
+ */
+export function usesFaults(root, text, shipped = SHIPPED_APPROACHES) {
+  const found = usesLines(text);
+  if (!found.length) return [];
+  const faults = found.length > 1 ? [`${found.length} Uses lines: one at most`] : [];
+  const names = found[0];
+  if (names.length > 2) faults.push(`Uses has ${names.length} names: 2 at most`);
+  const dirs = [join(root, ".onus", "approaches"), shipped];
+  const indexed = new Set(dirs.map((d) => join(d, "INDEX.md")).filter((f) => existsSync(f)).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/^- `([^`]+)`:/gm)].map((m) => m[1])));
+  for (const name of names) {
+    if (!indexed.has(name)) { faults.push(`Uses names \`${name}\`, which is not in the approaches index`); continue; }
+    const file = dirs.map((d) => join(d, `${name}.md`)).find((f) => existsSync(f));
+    if (file && usesLines(readFileSync(file, "utf8")).length) faults.push(`Uses is one level at most: \`${name}\` has a Uses line of its own`);
+  }
   return faults;
 }
 
@@ -230,7 +259,7 @@ export function main(command, args, root, timeoutMs) {
     if (!file || !existsSync(file)) throw new Stop("usage: onus workflow <file>");
     const text = readFileSync(file, "utf8");
     const kind = isApproach(file, text) ? "approach" : "workflow";
-    const faults = kind === "approach" ? approachFaults(text) : workflowFaults(text);
+    const faults = kind === "approach" ? [...approachFaults(text), ...usesFaults(root, text)] : workflowFaults(text);
     for (const f of faults) console.error(`${kind}: ${f}`);
     if (!faults.length) console.log(`${kind}: ok, ${file}`);
     return faults.length ? 1 : 0;
