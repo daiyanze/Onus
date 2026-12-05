@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "sprint": "plan-r8",
+  "request": "Repository: daiyanze/Onus, branch from `main`. Write revision 8 of\n`docs/plans/assurance-layer.md` and open one PR to `main`. Do not merge.\nChange no skill and no script in this PR. Follow `AGENTS.md` and the\ndocument rules of the repository (Simplified Technical English).\n\nReason for the revision: a comparison with pstack's playbooks\n(`cursor/plugins` at `a0ddd1a`, folder `pstack/skills/poteto-mode/`)\nfound five gaps. Read that folder first: `SKILL.md`, and the playbooks\n`bug-fix`, `refactoring`, `investigation`, `perf-issue`, `prototype`,\nand the skill `figure-it-out`.\n\nWrite into the section \"Approaches\" and the table \"Not in the core\",\nand add \"Revision 8 (owner, chat, 2026-12-05)\":\n\n1. Entry (gap 1). Addition 9 is built first, as it is written now.\n2. Compose (gap 4). An approach file gets an optional line\n   `Uses: <name>, <name>`, 2 names at most. The author also gets the\n   `Proof` part of each named approach. The writer opens only the one\n   approach. The file check refuses a name that is not in the index,\n   and a `Uses` chain of more than one level.\n3. Reply (gap 5). A workflow gets a fifth part, `Reply`: the lines of\n   the final report in the chat, 6 lines at most, the result first.\n   `Note` stays for the PR body. The 40-line limit stays.\n4. Depth (gap 3). Three approaches: `root-cause` (reproduce on the real\n   surface, cut the cause in half with runtime evidence, the failing\n   check lands before the fix), `refactor` (behaviour does not change:\n   the checks pass at the plan commit and at the head), `investigate`\n   (the result is a finding with its evidence, no code change).\n5. Cover (gap 2). Two approaches: `perf` (say what limits the number\n   before the measure; the check compares against a recorded baseline)\n   and `prototype` (2 or 3 small versions, one kept, the others\n   deleted). One fallback, `no-fit`: when no workflow fits, the writer\n   makes `.onus/workflows/<name>.md` from `TEMPLATE.md`, `onus workflow`\n   must accept it, and the plan commit holds it.\n6. Not taken, each with its reason: the PR, merge, babysit, session and\n   worktree playbooks (the script and the sprint flow hold them);\n   forensics, eval, hillclimb, visual parity (no real use yet).\n7. For each approach, the `Proof` part is new work: pstack states no\n   proof. Take only the order of the steps from pstack. Copy no text.\n8. Sprints P1 to P4 in the section \"Sprints and issues\", each small\n   enough to test from a phone:\n   P1 entry · P2 `Uses` and `Reply` · P3 depth · P4 cover.\n9. Limits: `scripts/onus.mjs` stays at 360 lines; new code goes to\n   `scripts/onus-more.mjs`. No new dependency. No new skill.\n\nReport in Chinese, 5 lines at most: the PR link, and each choice you\nmade that this prompt left open.",
+  "tests": "npm test",
+  "files": {
+    "1-revision-8.mjs": "d6d0c1c48b8787e445675c2acc3e87bd1054c21d1c023364031cc8f3f29d9e38",
+    "10-not-in-core-rows.mjs": "590d28bd9e8e28996f67850198a2e9a884eeb4e41ee720f385c4bf6882417e38",
+    "11-limits-stated.mjs": "fc6f9cdcf6c11284e1cee190fc5cab332d2667d5f474f94607cab821ab834079",
+    "2-entry-first.mjs": "451b9ffd03842ca2a597e6e6121d593abe48a77b7f2a26989bc2a8621c4bc695",
+    "3-uses.mjs": "81457b52b0504a616359d7f34737fce673236b286f8bdd468f8424eec812c010",
+    "4-reply.mjs": "f31c9a7f3ddea37516847e57d718c0b42bda7e361107d0bdb3c8de9effb66d87",
+    "5-depth.mjs": "0997eb9ca05d692397ae4607a8bdd912c8c758f68030b5ed7efef4def8e480f9",
+    "6-cover.mjs": "98748dc75d44620e967872fcde93238b074adaa78ed422f2d5e4baf9ac58cf4f",
+    "7-not-taken.mjs": "e8ec0a6d7531ee72b970838fa9e0eb2e64858125de4f5934ef6d4e7489fc4ef7",
+    "8-own-proof-no-copy.mjs": "cf67c36cff21198f3dc75a7134bf940a67c5a86da413de190789f37adbb9090f",
+    "9-sprints.mjs": "887c12fd3993cbacf9ca24b3dcf52e5700537f485c8518c5c1d7bc94271b8691",
+    "COVERAGE.md": "3f32b68bc7ce988d3958a784671d30e630d345ff079be1489a4bcae397e251be",
+    "REQUEST.md": "788add2b933aa97f3ab406bf01f970a157300a46ce82b5810f477b8601383258",
+    "approach.mjs": "c17f53cbc066a5580b61bb89548239ed70c9c46b82e17b23012221b426ef7930",
+    "lib.mjs": "b4157f2b3a4322b0fc61ce2a361be5c81c1a195b68b7ab7bc7902a31654e1dbc",
+    "pstack-shingles.json": "e53f5fe7334a579c7db182e70070624ba757493fbb67d404a71798bc569d44e5"
+  },
+  "checks": [
+    {
+      "file": "1-revision-8.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the plan has no heading \"## Revision 8 (owner, chat, 2026-12-05)\""
+    },
+    {
+      "file": "10-not-in-core-rows.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no row names `Uses` in its \"Addition\" cell | no row names `Reply` in its \"Addition\" cell | no row names `root-cause` in its \"Addition\" cell | no row names `refactor` in its \"Addition\" cell | no row names `investigate` in its \"Addition\" cell | no row names `perf` in its \"Addition\" cell | no row names `prototype` in its \"Addition\" cell | no row names `no-fit` in its \"Addition\" cell"
+    },
+    {
+      "file": "11-limits-stated.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the lines added to the plan do not state: 360 lines for scripts/onus.mjs; new code in onus-more.mjs; no new dependency; no new skill"
+    },
+    {
+      "file": "2-entry-first.mjs",
+      "failExit": 1,
+      "failOutput": "not met: addition 9 is row 9 of the table and its row does not say that it is built first"
+    },
+    {
+      "file": "3-uses.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the section \"Approaches\" has no paragraph with the line `Uses: ...`"
+    },
+    {
+      "file": "4-reply.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no paragraph in \"Workflows\" or \"Approaches\" defines the part `Reply` with its limit of 6 lines"
+    },
+    {
+      "file": "5-depth.mjs",
+      "failExit": 1,
+      "failOutput": "not met: `root-cause` is not defined (no bold, heading or table line starts it) | `refactor` is not defined (no bold, heading or table line starts it) | `investigate` is not defined (no bold, heading or table line starts it)"
+    },
+    {
+      "file": "6-cover.mjs",
+      "failExit": 1,
+      "failOutput": "not met: `perf` is not defined (no bold, heading or table line starts it) | `prototype` is not defined (no bold, heading or table line starts it) | `no-fit` is not defined (no bold, heading or table line starts it)"
+    },
+    {
+      "file": "7-not-taken.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no paragraph names the babysit playbook as not taken | no paragraph names hillclimb as not taken"
+    },
+    {
+      "file": "8-own-proof-no-copy.mjs",
+      "failExit": 1,
+      "failOutput": "not met: `root-cause` is not defined | `refactor` is not defined | `investigate` is not defined | `perf` is not defined | `prototype` is not defined"
+    },
+    {
+      "file": "9-sprints.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no line starts with P1 | no line starts with P2 | no line starts with P3 | no line starts with P4 | the section does not say how each sprint is tested from a phone"
+    }
+  ],
+  "added": []
+}
