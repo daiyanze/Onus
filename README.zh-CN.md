@@ -23,7 +23,7 @@
 
 **1. 安装插件。**
 
-- **Claude Code：** `/plugin install onus --marketplace daiyanze/onus`。
+- **Claude Code：** `/plugin install onus --marketplace daiyanze/onus`。出题人和 writer 用具名的 subagent 类型启动（例如 `general-purpose`），不要用 fork：fork 会拿到 lead 的整段对话（已测量，W1）。
 - **Claude（Cowork）：** 把 `daiyanze/Onus` 加为插件市场，或上传 `onus.plugin`（用 `npm run plugin` 构建）。
 - **其他 runtime：** 把 `skills/`、`scripts/` 和 `hooks/` 复制进项目。
 
