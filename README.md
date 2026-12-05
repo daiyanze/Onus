@@ -55,7 +55,11 @@ where the agent cannot edit it.
 2. **Lock.** `onus lock <sprint>` runs each check, refuses one that
    passes now, and keeps each failing output. The checks and the lock go
    in one commit before any work: the plan commit.
-3. **Build.** The writer does the work. It does not edit a check.
+3. **Build.** The lead (the main session) starts one writer: a subagent
+   with `skills/onus/writer.md` as its brief, and paths only. The writer
+   does the work, runs `onus verify` until it passes, opens the PR and
+   reports 3 lines. It does not edit a check. The lead runs `onus verify`
+   again and merges.
 4. **Verify.** `onus verify <sprint>` runs the locked checks and the
    project's tests, and writes `evidence/<sprint>.md`: what no check
    proves, then each check with its run before and its run now.
