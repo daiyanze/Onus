@@ -1,6 +1,6 @@
 # Plan: Onus as the acceptance and evidence layer of a runtime
 
-Status: **agreed in chat, revision 7**, 2026-12-05. Direction from the
+Status: **agreed in chat, revision 8**, 2026-12-05. Direction from the
 owner in chat (the "Revision" tables list the changes). This
 plan is an investigation: no code, no roadmap text and no issue changed.
 Source: `main` at `badbf56`, the open issues, and the runtime documents
@@ -61,6 +61,7 @@ with and without Onus.
 | Codex hooks in `codex exec`, and a block cap in Codex: the pages do not say | — | not confirmed |
 | The Stop hook input has `transcript_path`; `bench/lib/token-audit.mjs` reads tokens by role from a Claude Code transcript | F | hooks page; PR #147 |
 | `pi`: no subagents (`VALIDATION.md`). Its hooks were not read | — | not confirmed |
+| pstack's playbooks give an order of steps and a reply for each kind of task; they state no proof (read 2026-12-05) | F | `cursor/plugins` at `a0ddd1a`, `pstack/skills/poteto-mode/`, `pstack/skills/figure-it-out/` |
 
 The owner's brief agrees with the documents. A blocking Stop hook is a
 loop by itself: the documents list it next to `/goal` as a way to keep a
@@ -228,19 +229,20 @@ is not a pass.
 
 **Later, one at a time, each after real use:** `harden` (tests for code
 that exists; proof: the share of seeded faults the tests find, before
-and after), `refactor` (the same behaviour checks pass before and after;
-one structure check fails before), `perf` (a benchmark with a limit).
+and after). Revision 8 makes `refactor` and `perf` approaches, not
+workflows ("Approaches").
 
-**Not a workflow:** investigation, prototype, PR care. No check can fail
-for them. Use the runtime alone, or another skill pack.
+**Not a workflow:** investigation, prototype, PR care. Revision 8 gives
+investigation and prototype a check as approaches. PR care stays out.
 
-**The file.** `skills/onus/workflows/<name>.md`, 40 lines at most, four
+**The file.** `skills/onus/workflows/<name>.md`, 40 lines at most, five
 parts: `When`, `Proof`, `Steps` (the agent copies them into its task
 list; a skipped step stays, with one line of reason), `Note` (what the
-sprint note must say). The form of `Steps` follows pstack's playbooks.
+sprint note must say), `Reply` (revision 8, "Approaches"). The form of
+`Steps` follows pstack's playbooks.
 
 **A project's own workflow.** `.onus/workflows/<name>.md`, read before
-the shipped ones. `skills/onus/workflows/TEMPLATE.md` gives the four
+the shipped ones. `skills/onus/workflows/TEMPLATE.md` gives the five
 parts. `onus workflow check <file>` (no tokens) refuses a file that
 lacks a part, is too long, or has a `Proof` that does not say when the
 check must fail; then it runs the workflow on a small fixture. The
@@ -321,6 +323,52 @@ ablation).
   - Do not delete the text of a skill that is the product. Move its
     rules to the script where a script can hold them.
 
+**Entry (revision 8).** Addition 9 is built first, as it is written
+above: the folder, the index, the call in step 2, the opened count, and
+`text-to-checks`. The other parts of this section wait for it (sprint
+P1).
+
+**Compose.** An approach file can have one optional line,
+`Uses: <name>, <name>`, with 2 names at most. The author gets the
+`Proof` part of the approach and of each name in `Uses`, and writes the
+checks of all of them. The writer opens only the one approach and copies
+only its `Steps`. `onus workflow` refuses a `Uses` name that is not in
+the index, and a named approach that has a `Uses` line of its own (one
+level at most). Example: `perf` with `Uses: refactor`, for a speed change
+that must keep the behaviour.
+
+**Reply.** A workflow has a fifth part, `Reply`: the lines of the final
+report in the chat, 6 lines at most, the result line of `onus verify`
+first. `Note` stays: it is for the PR body. A workflow is still 40 lines
+at most. `onus workflow` refuses a workflow with no `Reply`, a `Reply`
+of more than 6 lines, or a `Reply` that does not start with the result.
+
+**Depth and cover: six approaches (revision 8).** pstack's playbooks
+give the order of the steps. pstack states no proof, so each `Proof`
+below is new work, and it becomes locked checks. No text is copied.
+
+| Approach | When | Steps, in order | Proof (the author's checks) | Source |
+| --- | --- | --- | --- | --- |
+| `root-cause` | a defect whose cause is not known | reproduce on the real surface; list the possible causes; cut the set in half each pass, with runtime evidence (a log line, a value read while the code runs); the failing check in a commit before the fix; the smallest fix; the same surface again | a check on the reported surface fails at the plan commit with the reported symptom, not a setup error, and passes at the head; the note names the cause and the runtime line that showed it, and each cause that was dropped with the evidence that dropped it | pstack `bug-fix` |
+| `refactor` | the structure changes, the behaviour must not | pin the behaviour with checks; name the target shape; delete before adding; move in small steps, each with the checks green | the behaviour checks pass at the plan commit and at the head (`onus lock --keep <file>` marks them; guarantee 1 holds because one structure check, the reason for the refactor, fails at the plan commit); the project's test count does not fall | pstack `refactoring` |
+| `investigate` | a question; the result is a finding, no code change | trace the code; run what answers the question; write the finding with its evidence | the finding is `findings/<sprint>.md`; each claim in it has a command and the line it prints, and the check runs each command again and finds the line; the diff from the plan commit touches only `findings/` and `evidence/` | pstack `investigation` |
+| `perf` | a number must get better | record the baseline; say what limits the number before the measure; try the cheapest change first; measure after each change; stop when the target holds | the author records `baseline.json` at the plan commit (the measure, the runs, the median and the spread) and writes what limits the number; the check runs the same measure at the head and fails unless the median beats the baseline by the target and by more than the spread | pstack `perf-issue` |
+| `prototype` | a design choice that a small run can settle | name the choice; make 2 or 3 small versions in `prototype/<sprint>/`; observe each on its surface; keep one; delete the others | each version has its own commit in the sprint; at the head one version is left and the others are deleted; the note names each version, what was observed, and why one was kept | pstack `prototype` |
+| `no-fit` (fallback) | no workflow fits the request | the writer copies `TEMPLATE.md` to `.onus/workflows/<name>.md` and fills its five parts; `onus workflow` accepts it; the plan commit holds it | `onus verify` fails when the workflow that `LOCK` names is not in the plan commit, or when `onus workflow` refuses it | pstack `figure-it-out` (the idea only) |
+
+Each approach file has the five parts of "The file" above, 60 lines at
+most, and one line in `INDEX.md`. `no-fit` is in the index as the line
+that fits when no other line does.
+
+**Not taken from pstack**, each with its reason:
+
+| Playbook | Reason |
+| --- | --- |
+| Opening a PR, Shipping, Babysit, the autopilot runs | the script and the sprint flow hold them: `onus verify`, the CI status, the merge rule in "Delivery" |
+| Session pickup, Pause safely | the state is in git and the evidence file; `onus run` continues the session |
+| Worktree cleanup | one branch for each sprint; no worktree to clean |
+| Runtime forensics, Trace forensics, Eval, Hillclimb, Visual parity | no real use yet. Each can come later as one approach, with a reason from use |
+
 ## Build order: the smallest core first
 
 The owner's rule: build the smallest core, use it, then add one
@@ -384,8 +432,15 @@ only with a reason from real use:
 | 6 | More test tamper checks (`skip`, `only`, weaker assertions) | the first time a writer does it |
 | 7 | Stop hook option, draft PR progress list | cost of new starts shows in `onus tokens` |
 | 8 | A project's own workflow, `onus workflow check` | the first request for one |
-| 9 | Approaches: the folder, the index, the call in step 2, the opened count in `onus tokens`; one approach, `text-to-checks` | the owner's request (2026-12-05); first use: the text for agents of Onus itself |
+| 9 | Approaches: the folder, the index, the call in step 2, the opened count in `onus tokens`; one approach, `text-to-checks`. Built first, before addition 1 (revision 8) | the owner's request (2026-12-05); first use: the text for agents of Onus itself |
 | 10 | `petition` asks first if a check can hold the problem; text is the answer only when no check can | a repeated failure must become a check, not new text |
+| 11 | The `Uses` line of an approach; the `Reply` part of a workflow; both in `onus workflow` | gaps 4 and 5 of the pstack comparison: a task can need two methods; the chat report has no form now |
+| 12 | Approaches `root-cause`, `refactor`, `investigate` | gap 3: the workflows say when a check fails, not how to find a cause, keep behaviour, or answer a question |
+| 13 | Approaches `perf`, `prototype`, and the fallback `no-fit` | gap 2: no method for a number, a design choice, or a request that no workflow fits |
+
+Additions 9 and 11 to 13 keep these limits: `scripts/onus.mjs` stays at
+360 lines, and new code goes to `scripts/onus-more.mjs`. No new
+dependency. No new skill: each approach is a file of the skill `onus`.
 
 **Engineering constraints** (how the code is written: no new dependency,
 file size, dead code, and so on) are added the same way, one at a time.
@@ -526,6 +581,28 @@ Four sprints replace the open part of S01 to S10.
 - A4 does not wait for A3. Both outcomes of the test remove the same
   skills; a `kill` also removes the add-on (`examine` at sprint end).
 
+**Revision 8: four small sprints for approaches.** Each has one issue
+and one PR to `main`. The owner can test each from a phone: open a cloud
+session on the repository, send the one `/onus` request named below, and
+read the result in the chat and the PR in 5 minutes or less.
+
+P1 entry: addition 9 as written (the folder, `INDEX.md`, the call in
+step 2, the opened count, `text-to-checks`). Phone test: `/onus` on a
+request about agent text; the PR body names `text-to-checks`.
+
+P2 `Uses` and `Reply`: the line, the part, and their faults in
+`onus workflow`. Phone test: an approach file with a name not in the
+index is refused; the chat report of a run is 6 lines at most, the
+result first.
+
+P3 depth: `root-cause`, `refactor`, `investigate`. Phone test: one small
+`/onus` request for each; each PR names its approach, and the evidence
+shows its checks.
+
+P4 cover: `perf`, `prototype`, `no-fit`. Phone test: a request that no
+workflow fits makes `.onus/workflows/<name>.md` in the plan commit, and
+`onus workflow` accepts it.
+
 ## The smallest test
 
 **Arms.** Same model, prompt, time cap and locked checks.
@@ -663,3 +740,18 @@ Probes P1 and P2. `pi` hooks. The price of one `t1-hard` trial with
 | 3 | `onus tokens` counts the times each approach and skill file was opened; 10 sprints with no use removes an approach | "Approaches", addition 9 |
 | 4 | `petition` asks for a check before text | addition 10 |
 
+## Revision 8 (owner, chat, 2026-12-05)
+
+Reason: a comparison with pstack's playbooks (`cursor/plugins` at
+`a0ddd1a`, `pstack/skills/poteto-mode/`) found five gaps.
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | Entry (gap 1): addition 9 is built first, as it is written | "Approaches", addition 9, sprint P1 |
+| 2 | Compose (gap 4): an optional `Uses` line, 2 names at most, one level | "Approaches", addition 11, sprint P2 |
+| 3 | Reply (gap 5): a fifth part of a workflow, 6 lines at most, the result first; `Note` stays for the PR | "Approaches", "Workflows", addition 11, sprint P2 |
+| 4 | Depth (gap 3): approaches `root-cause`, `refactor`, `investigate` | "Approaches", addition 12, sprint P3 |
+| 5 | Cover (gap 2): approaches `perf`, `prototype`; fallback `no-fit` | "Approaches", addition 13, sprint P4 |
+| 6 | Not taken: the PR, merge, babysit, session and worktree playbooks; forensics, eval, hillclimb, visual parity | "Approaches" |
+| 7 | Each `Proof` is new work; only the order of the steps comes from pstack | "Approaches" |
+| 8 | Limits: `scripts/onus.mjs` at 360 lines, new code in `scripts/onus-more.mjs`, no new dependency, no new skill | "Not in the core" |
