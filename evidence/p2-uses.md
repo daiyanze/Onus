@@ -1,7 +1,7 @@
 # Evidence: p2-uses
 
-**pass** · 4 of 4 checks pass · head db96b9f · plan b893e23 · lock 462ab0165004
-2026-12-05T08:22:09.757Z · onus 0.11.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 4 of 4 checks pass · head 532cdc8 · plan b893e23 · lock 462ab0165004
+2026-12-05T08:36:00.130Z · onus 0.11.0 · node v22.23.5 · runtime unknown · model unknown
 
 ## No check proves these
 
