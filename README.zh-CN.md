@@ -53,7 +53,7 @@
 
 | 命令 | 作用 |
 | --- | --- |
-| `onus lock <sprint>` | 锁定检查，每条当下必须失败。参数：`--tests`、`--no-tests`、`--add`、`--symptom`、`--removes` |
+| `onus lock <sprint>` | 锁定检查，每条当下必须失败。参数：`--tests`、`--no-tests`、`--add`、`--symptom`、`--removes`、`--approach`。`--keep <file>`：当下就通过的行为检查，仅限 `refactor` approach |
 | `onus verify <sprint>` | 运行检查并写证据。退出码 0 通过、1 失败、2 tamper、3 blocked。`--hook` 用于 Stop hook |
 | `onus run <sprint>` | agent 外面的循环：启动、验证、续接，直到通过或 blocked |
 | `onus ci --base <ref>` | PR 的门禁：它触及的每个 sprint、plan commit、sprint 说明 |
