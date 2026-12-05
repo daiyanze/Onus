@@ -2,13 +2,14 @@
 // scripts/onus.mjs hands the command line to `main` here.
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
-//   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and what it bought
+//   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus workflow <file>                                       check a workflow file (four parts) or an approach file (five parts)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { EXIT, Stop, flag, git, lines, runCheck, sprintDir, tryGit, verify } from "./onus.mjs";
 
 /** The plan commit of a sprint and the identity of its first lock. `--add` does not change them. */
@@ -125,6 +126,33 @@ export async function tokens(root, sprint, files) {
     ...rows.map(([part, n, bought, worth]) => `| ${part} | ${n} | ${Math.round((n / total) * 100)}% | ${bought}${n > 0 && !worth ? " `waste?`" : ""} |`)].join("\n");
 }
 
+/** The `.md` files under `dir`, as paths relative to `base`. */
+const mdFiles = (base, dir) => !existsSync(join(base, dir)) ? [] : readdirSync(join(base, dir), { recursive: true }).map(String).filter((f) => f.endsWith(".md")).map((f) => relative(base, join(base, dir, f)).split("\\").join("/"));
+
+/**
+ * How often agents opened each skill file and each approach: the project's `skills/` (else the plugin's, two folders
+ * above this file) and its `.onus/approaches/`. One open is a `Read` of the file, a `Skill` call that loads the
+ * SKILL.md, or a Bash command that names its path. Each tool call counts once, across all the transcripts.
+ */
+export function opened(root, files) {
+  const plugin = existsSync(join(root, "skills")) ? root : join(dirname(fileURLToPath(import.meta.url)), "..");
+  const known = [...mdFiles(plugin, "skills"), ...mdFiles(root, ".onus/approaches")].sort();
+  const counts = new Map(known.map((f) => [f, 0]));
+  const seen = new Set();
+  for (const file of files) for (const row of lines(readFileSync(file, "utf8"))) {
+    let e; try { e = JSON.parse(row); } catch { continue; }
+    for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
+      if (b.type !== "tool_use" || seen.has(b.id)) continue;
+      seen.add(b.id);
+      const path = `/${String(b.input?.file_path ?? "").split("\\").join("/")}`;
+      const hit = (f) => (b.name === "Read" && path.endsWith(`/${f}`)) || (b.name === "Skill" && f === `skills/${String(b.input?.skill ?? "").split(":").pop()}/SKILL.md`)
+        || (b.name === "Bash" && String(b.input?.command ?? "").includes(f));
+      for (const f of known) if (hit(f)) counts.set(f, counts.get(f) + 1);
+    }
+  }
+  return ["| File | Opened |", "| --- | ---: |", ...known.map((f) => `| ${f}${/(^|\/)approaches\/(?!INDEX\.md)/.test(f) ? " (approach)" : ""} | ${counts.get(f)} |`)].join("\n");
+}
+
 const SPEC_PARTS = ["Direction", "Core problems", "Non-goals", "Done looks like", "Areas"];
 const STATES = ["decided", "left to the model", "later"];
 
@@ -186,7 +214,7 @@ export function main(command, args, root, timeoutMs) {
   if (command === "tokens") {
     const [sprint, ...files] = args;
     if (!sprint || !files.length || !files.every((f) => existsSync(f))) throw new Stop("usage: onus tokens <sprint> <transcript.jsonl>...  Give the transcript files of the sprint's session and of its subagents.");
-    return tokens(root, sprint, files).then((table) => { console.log(table); return 0; });
+    return tokens(root, sprint, files).then((table) => { console.log(`${table}\n\n${opened(root, files)}`); return 0; });
   }
   if (command === "spec") {
     const file = join(root, "acceptance", "SPEC.md");
