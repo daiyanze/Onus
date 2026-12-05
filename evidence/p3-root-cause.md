@@ -1,7 +1,7 @@
 # Evidence: p3-root-cause
 
-**pass** · 8 of 8 checks pass · head 3b44f43 · plan 7bbed4e · lock 66afd197e4b4
-2026-12-05T09:42:25.158Z · onus 0.12.0 · node v22.23.5 · runtime claude-code · model claude-fable-5-2
+**pass** · 8 of 8 checks pass · head 0e48283 · plan 7bbed4e · lock 66afd197e4b4
+2026-12-05T09:43:43.412Z · onus 0.12.0 · node v22.23.5 · runtime claude-code · model claude-fable-5-2
 
 ## No check proves these
 
