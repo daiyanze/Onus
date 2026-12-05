@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "sprint": "w1-writer",
+  "request": "U3: `writer.md`, the steps of `SKILL.md`, and the same flow in `README.md`, `README.zh-CN.md` and `AGENTS.md`.\n\nThe design (plan revision 9, \"The lead and the writer\"):\n\n1. Lead: branch, workflow, starts the author, `onus lock`, starts the\n   writer, runs `onus verify`, merges, replies. Writer: builds, runs\n   `onus verify` until it passes, opens the PR, reports 3 lines at most\n   (the last line of `onus verify`, the PR link, the count of choices).\n2. The lead gives paths: the request, `acceptance/<sprint>/`, the\n   workflow file, the approach file, the brief. It reads the index line\n   of an approach and does not open the file.\n3. The writer's brief is a new file, `skills/onus/writer.md`, 40 lines\n   at most. The steps Build, Verify and Deliver move there. The\n   author's brief stays in `SKILL.md`: locked checks read it there.\n4. One writer at a time.\n5. `onus verify` does not pass: continue the same writer where the\n   runtime can; give it the result line and the path of the evidence\n   file. The writer was interrupted, or a new request: a new writer.\n6. No subagent tool: a new session, as the author step says. Neither\n   works: the lead follows `writer.md` itself (today's behaviour).\n8. No change: `workflows/sprint.md`, `scripts/onus.mjs` (360 lines),\n   `hooks/`. `SKILL.md` stays at 80 lines at most.\n\nEach locked check of each earlier sprint must still pass. Choose wording that keeps them. No new skill. `npm run check`, `npm test` and `npm run test:bench` pass.",
+  "tests": "npm test",
+  "files": {
+    "1-writer-file.mjs": "8ca4de898cf730a32ed5a14065ada9f98d360cf8ae8f5eebd8d7e3b473776884",
+    "2-report.mjs": "cb779067d32b27d925082814a92a3cc92cd8b8149aa142e8fb438688f218e017",
+    "3-lead-steps.mjs": "151f5e50f23ebe2ff097ac65424402abd696d09328492254e9d0e2f7b63bc0ee",
+    "4-paths.mjs": "25c020fef9dc1b3708bcca9071b9489ed6bb8f80aca3f7754b55111b3827addd",
+    "5-one-writer.mjs": "fb079686edfe78f7c66414a9711346ab31c726de35176f7cf2add4ab515dc350",
+    "6-continue.mjs": "26080ad36f79f4951a3ef63a1171cad9a361fae44e2f9c5faa1a964ae3944cae",
+    "7-fallback.mjs": "b2352fe7e43195ed89cdfbbe2bc68113673385f939d6c263bd4eaceab4542fa7",
+    "8-docs.mjs": "3ef4630d28f6444bceaf68a6f57b623974f77f380b818311c631c7e58844bf7c",
+    "9-no-change.mjs": "a8d38a88b9c9b7db4a2df8bb4ce5c274bc83f155dd2f284345e01bef69bca775",
+    "COVERAGE.md": "7cd60cd73a8fc3a4361e38e08b592514cc9fca0ba14d59d93ab5a8817cb1af9c",
+    "REQUEST.md": "60225e931661c6a80813906404ebd3d68d834176c55fae1439430d5f52f1fc77",
+    "lib.mjs": "15d00d57a3918b05cff4037834d0dbcedb9eff61e6487c095dce51b7a11002f7"
+  },
+  "checks": [
+    {
+      "file": "1-writer-file.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/writer.md is missing"
+    },
+    {
+      "file": "2-report.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/writer.md is missing"
+    },
+    {
+      "file": "3-lead-steps.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no step of skills/onus/SKILL.md at or after step 4 does this: start the writer with writer.md"
+    },
+    {
+      "file": "4-paths.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no step of skills/onus/SKILL.md names writer.md: the lead does not start a writer with its brief"
+    },
+    {
+      "file": "5-one-writer.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no step of skills/onus/SKILL.md names writer.md: the lead does not start a writer with its brief"
+    },
+    {
+      "file": "6-continue.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no step of skills/onus/SKILL.md names writer.md: the lead does not start a writer with its brief"
+    },
+    {
+      "file": "7-fallback.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no step of skills/onus/SKILL.md names writer.md: the lead does not start a writer with its brief"
+    },
+    {
+      "file": "8-docs.mjs",
+      "failExit": 1,
+      "failOutput": "not met: README.md does not name writer.md: it does not tell the flow of the lead and the writer"
+    },
+    {
+      "file": "9-no-change.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/writer.md is missing"
+    }
+  ],
+  "added": []
+}
