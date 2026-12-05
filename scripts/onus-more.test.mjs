@@ -67,7 +67,7 @@ function withProject(files, body) {
     return body(root, join(root, "shipped"));
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
-const withUses = (uses) => approach().replace("# Approach: rename\n", `# Approach: rename\n\nUses: ${uses}\n`);
+const withUses = (uses) => approach().replace("# Approach: rename", ["# Approach: rename", "", "Uses: " + uses].join("\n"));
 const index = (...names) => `# Approaches\n\n${names.map((n) => `- \`${n}\`: when ${n} fits.`).join("\n")}\n`;
 const FILES = {
   ".onus/approaches/INDEX.md": index("leaf", "middle"),
@@ -100,5 +100,5 @@ test("a Uses chain of more than one level is refused", () => withProject(FILES, 
 }));
 
 test("more than one Uses line is refused", () => withProject(FILES, (root, shipped) => {
-  assert.deepEqual(usesFaults(root, withUses("leaf\nUses: far"), shipped), ["2 Uses lines: one at most"]);
+  assert.deepEqual(usesFaults(root, withUses(["leaf", "Uses: far"].join("\n")), shipped), ["2 Uses lines: one at most"]);
 }));
