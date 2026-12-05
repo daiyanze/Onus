@@ -14,8 +14,8 @@ The request reports a defect: the project does a thing wrong now.
 
 ## Steps
 
-1. Find the symptom: the words or the value a user sees when the bug
-   shows. Give it to the author with the request.
+1. Find the symptom: what a user sees when the bug shows. Give it to
+   the author. A cause that is not known: the approach `root-cause`.
 2. The author writes a check that drives the real surface and fails
    with the symptom, and one check for each other criterion.
 3. `onus lock <sprint> --tests "<test command>" --symptom "<text>"`, then
