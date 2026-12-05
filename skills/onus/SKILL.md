@@ -23,14 +23,14 @@ when the file is there, else the plugin folder, two folders up.
    task list. A skipped step stays, with its reason. Then read the
    approaches index: `.onus/approaches/INDEX.md` first, then
    `approaches/INDEX.md` beside this file. A line fits: open that one
-   file, copy its Steps into your task list, and give the author its
-   Proof part. No line fits: no approach.
+   file; copy only its Steps into the task list. Else: no approach.
 3. **Author.** Start a subagent with no context from you. Give it only
    the request word for word, the repository path, the name `<sprint>`,
-   "The author's brief" below and the approach's Proof. With no subagent
-   tool, give the same text to a new session of the runtime with no
-   screen (for example `claude -p`). You are the writer: you do not
-   write or edit a check. Neither way works: stop and report.
+   "The author's brief" below, the approach's Proof, and each name on
+   its `Uses` line: the author reads the Proof of each. With no subagent
+   tool, give the same text to a new session of the runtime (for
+   example `claude -p`). You are the writer: you do not write or edit a
+   check. Neither way works: stop and report.
 4. **Lock.** Run `onus lock <sprint> --tests "<test command>"`, or
    `--no-tests` when the project has none; add `--approach <name>` with
    an approach. When it refuses a check, send its message to the author
