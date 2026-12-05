@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "sprint": "p1-retire",
+  "request": "Sprint P1, part 0: retire a locked check that holds only for its own PR.\n\n`acceptance/plan-r8/1-revision-8.mjs` fails when any file under `skills/` or `scripts/` differs from commit 92bf6a4. So the CI step \"Each locked check of each sprint still passes\" (`.github/workflows/check.yml`) fails for every PR after it that changes a skill or a script.\n\n- `acceptance/RETIRED.md`: one line for each retired check, `- <path of the check>: <reason>`. It holds `acceptance/plan-r8/1-revision-8.mjs`.\n- The CI step skips each check on that list and prints one line for each check it skips. It still fails on any other check that fails.\n- No locked file changes.\n\nRules for this work:\n- `npm run check` passes.\n- No new skill, no new dependency.",
+  "tests": "npm test",
+  "files": {
+    "1-retired-list.mjs": "81de91069839bc0ce97036ea0d373f90e82ee987ee43de6f2a3d4f300a60c80d",
+    "2-ci-skips.mjs": "2cb567054fb79cd47aff1a3c6be859d13939acea1b269be44d853bb4d8284e32",
+    "COVERAGE.md": "4ab298702c9094b2329d3baa91ffe12f6b00037cee68c744bec8ac9c425d343a",
+    "REQUEST.md": "171f53b84ddf1f533500352520bf7c8b81f460282e25df8310975d697c1b8db6",
+    "lib.mjs": "6c5e66c45a370615dc085ce46cdf0def2464616e94388c66b1d63dba5aada525"
+  },
+  "checks": [
+    {
+      "file": "1-retired-list.mjs",
+      "failExit": 1,
+      "failOutput": "not met: acceptance/RETIRED.md is missing"
+    },
+    {
+      "file": "2-ci-skips.mjs",
+      "failExit": 1,
+      "failOutput": "not met: acceptance/RETIRED.md is missing, so the step has no list to skip"
+    }
+  ],
+  "added": []
+}

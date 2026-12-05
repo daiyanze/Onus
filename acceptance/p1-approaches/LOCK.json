@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "sprint": "p1-approaches",
+  "request": "Sprint P1, part 1: the approach files (addition 9 of `docs/plans/assurance-layer.md`, section \"Approaches\").\n\n- `skills/onus/approaches/INDEX.md`: one line for each approach, its name and its `When`.\n- `skills/onus/approaches/text-to-checks.md`, as the plan writes it.\n- `onus workflow <file>` also checks an approach file: five parts (`When`, `Steps`, `Proof`, `Do not`, `Source`), 60 lines at most, a `Proof` that names at least one check that can fail.\n\nRules for this work:\n- Each new rule in a script has a test. `npm run check` passes.\n- `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`.\n- No new skill, no new dependency.",
+  "tests": "npm test",
+  "files": {
+    "1-index.mjs": "a0be421c475fc9453c21cfa5133e3c2779145bea1b32b2db2fd8d3babf472b62",
+    "2-text-to-checks.mjs": "855b1a73f6af96076318ba8089cf7fa420b641ee13cd8427f440784b6bcc11fd",
+    "3-approach-faults.mjs": "b64dfc4fea95c21951ea1b95178dd26f5db555fc9dbca7dac162779db463c88a",
+    "4-rules-and-limits.mjs": "6052130e98a39fedb887c0edd4708938d0514dce69d57af14c266f4d2e737c98",
+    "COVERAGE.md": "1b9b90b19d4e6f2ab156d2b309ff586f31438a620c3f4183a1357a9e31e4590d",
+    "REQUEST.md": "8f700a90f3f1edbdc41abf58642573650abdd3c2f9e77aacc13cacfe91713131",
+    "lib.mjs": "9a7cb6fbbf157ee1d8bf7b7349bdc6521044c18fd1b300634c80298c0701e877"
+  },
+  "checks": [
+    {
+      "file": "1-index.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/ is not there"
+    },
+    {
+      "file": "2-text-to-checks.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/approaches/text-to-checks.md is not there"
+    },
+    {
+      "file": "3-approach-faults.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a good approach of 15 lines: wanted exit 0 from `onus workflow .onus/approaches/good.md`, got exit 1 and \"workflow: no part Note | workflow: the parts are not in order: Steps is before Proof\""
+    },
+    {
+      "file": "4-rules-and-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no passing test in scripts/*.test.mjs has \"approach\" in its name (node --test --test-name-pattern=approach: # cancelled 0 | # skipped 0 | # todo 0 | # duration_ms 184.285995)"
+    }
+  ],
+  "added": []
+}

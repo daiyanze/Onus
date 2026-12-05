@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "sprint": "p1-call",
+  "request": "Sprint P1, part 2: the call (addition 9 of `docs/plans/assurance-layer.md`, section \"Approaches\").\n\n- Step 2 of `skills/onus/SKILL.md` also reads the index (`skills/onus/approaches/INDEX.md`). A line fits: the author gets the `Proof` part with the brief, the writer copies the `Steps` into the task list. No line fits: no approach.\n- A project's own: `.onus/approaches/`, read before the shipped ones.\n- `LOCK` and the evidence name the approach.\n\nRules for this work:\n- Each new rule in a script has a test. `npm run check` passes.\n- `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`.\n- No new skill, no new dependency.",
+  "tests": "npm test",
+  "files": {
+    "1-skill-call.mjs": "f84c312f337057035062267f02c92f9bbd1ed3da716eb315243310d5498dc08f",
+    "2-project-own.mjs": "03331987a5144581b88586c8eed34b61032fe4cd08ac16404fb062a0552a20e6",
+    "3-lock-evidence.mjs": "dd495a95c887d13af660e25842c11d0c5239a6559bc15a206efde043f5086e48",
+    "4-rules.mjs": "de26208876856a6a2eaac8edb4badedb92dbfb25def80b22cce3692c5d592e66",
+    "COVERAGE.md": "126c256c5ca21f56e21ce60f8b7d94783bee621c8a066b62a18c3c435a15a3f9",
+    "REQUEST.md": "8673c064038dffc39020a3ac7afe508300f6d3f59dd19d34f9fee3283f748b3f",
+    "lib.mjs": "64d497c3d92f306d5c72f30b2112a19ec3d7a6187f18a2af3cefcbebb64eb9b9"
+  },
+  "checks": [
+    {
+      "file": "1-skill-call.mjs",
+      "failExit": 1,
+      "failOutput": "not met: step 2 of skills/onus/SKILL.md does not read approaches/INDEX.md: \"2. **Workflow.** The project's own are in `.onus/workflows/`; look there first. Beside this file: `workflows/feature.md` for new behaviour, `bugfix.md` for a reported defect, `examine.md` to judge a PR or a diff. Read the one that fits and copy its Steps into your task list. A skipped step stays, with its reason.\""
+    },
+    {
+      "file": "2-project-own.mjs",
+      "failExit": 1,
+      "failOutput": "not met: LOCK.json of a sprint locked with --approach own-rename-way does not name it: {\n  \"version\": 1,\n  \"sprint\": \"own\",\n  \"request\": \"Write the file done.txt.\",\n  \"tests\": null,\n  \"files\": {\n    \"1-done.mjs\": \"7230f1bfdebcf3b0bedfb40bebbfe90faed38b01b65acc340dd825f337cbab24\",\n    \"REQUEST.md\": \"a7c29ac718daff7d5a4e98063f0330f4aa95b48b46cfb6a6fee954b73ab4033b\"\n  },\n  \"checks\": ["
+    },
+    {
+      "file": "3-lock-evidence.mjs",
+      "failExit": 1,
+      "failOutput": "not met: LOCK.json of a sprint locked with --approach text-to-checks does not name it: {\n  \"version\": 1,\n  \"sprint\": \"s1\",\n  \"request\": \"Write the file done.txt.\",\n  \"tests\": null,\n  \"files\": {\n    \"1-done.mjs\": \"7230f1bfdebcf3b0bedfb40bebbfe90faed38b01b65acc340dd825f337cbab24\",\n    \"REQUEST.md\": \"a7c29ac718daff7d5a4e98063f0330f4aa95b48b46cfb6a6fee954b73ab4033b\"\n  },\n  \"checks\": ["
+    },
+    {
+      "file": "4-rules.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no passing test in scripts/*.test.mjs has \"approach\" and \"lock\" or \"evidence\" in its name (# cancelled 0 | # skipped 0 | # todo 0 | # duration_ms 193.999372)"
+    }
+  ],
+  "added": []
+}
