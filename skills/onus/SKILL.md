@@ -23,7 +23,7 @@ when the file is there, else the plugin folder, two folders up.
    task list. A skipped step stays, with its reason. Then read the
    approaches index: `.onus/approaches/INDEX.md` first, then
    `approaches/INDEX.md` beside this file. A line fits: open that one
-   file and copy only its Steps. No line fits: no approach.
+   file; copy only its Steps into the task list. Else: no approach.
 3. **Author.** Start a subagent with no context from you. Give it only
    the request word for word, the repository path, the name `<sprint>`,
    "The author's brief" below, the approach's Proof, and each name on
