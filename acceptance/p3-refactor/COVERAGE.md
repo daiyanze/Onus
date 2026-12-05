@@ -1,0 +1,15 @@
+# Coverage of p3-refactor
+
+- not verified: `When`: the structure changes, the behaviour must not. (Check 2 reads the words of the `When` part; it cannot judge that a reader takes the right meaning from them.)
+- not verified: `Steps`, in this order: pin the behaviour with checks; name the target shape; delete before adding (dead code first); move in small steps, each with the checks green. (Check 3 finds four numbered steps with the terms of the request, in order; it cannot see that a writer who follows them works in that order.)
+- not verified: `Proof`: behaviour checks that pass at the plan commit and at the head; one structure check, the reason for the refactor, that fails at the plan commit; the project's test count does not fall. (Check 4 reads the words of the `Proof` part; it cannot see the checks that an author writes from it, and it does not look for the words "the reason for the refactor".)
+- not verified: The file says that this is the one case where a check does not fail first. (Check 4 finds one sentence with "one" or "only" and a check that does not fail; it cannot judge its meaning.)
+- not verified: `Do not`: the parts of the source that are not taken, each with its reason. (Check 5 sees list items, each with a second sentence or a reason word; the source is not in the repository, so no check can see that the items are parts of the source, or that the reasons are good.)
+- not verified: `Source`: pstack `refactoring` (`cursor/plugins` at `a0ddd1a`), for the order of the steps only. (Check 5 reads the names in the `Source` part; it cannot see that only the order of the steps was taken.)
+- not verified: No text of the source is copied. (Check 5 compares each run of 8 words with hashes made from the pstack files at `a0ddd1a` for sprint plan-r8; a copy with a changed word in each 8 is not seen, and the check cannot make the hashes again without the network.)
+- not verified: `onus lock <sprint> --approach refactor --keep <file>` locks a check that passes now. (Checks 7 to 10 give `--keep` the name of the check file, as in `--keep 1-behaviour.sh`; no check gives it a path.)
+- not verified: `LOCK.json` marks each kept check. (Check 7 looks for a key with "keep" or "kept" that names the check or is in its entry; a mark with another name is not seen.)
+- not verified: A kept check that changed after the plan commit is tamper. (Check 9 changes the check file; no check changes the mark of the kept check in `LOCK.json` after the plan commit.)
+- not verified: Each new rule in a script has a test. (Check 11 sees a test file with the word `keep` and more passing tests than the 62 before the work; it cannot see that each new rule has its own test.)
+- not verified: `scripts/onus.mjs` stays at 360 lines at most; new code goes to `scripts/onus-more.mjs`. (Check 11 counts the lines and sees code on `keep` in `onus-more.mjs`; it cannot see how much of the new code is there.)
+- not verified: No new skill, no new dependency. (Check 11 compares the skill folders, the `SKILL.md` files and the `package.json` dependency lists with what was there before the work; it does not look at imports.)
