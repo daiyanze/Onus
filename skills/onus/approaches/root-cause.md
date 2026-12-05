@@ -9,7 +9,7 @@ A defect whose cause is not known.
 1. Reproduce the defect on the real surface: the command, the request
    or the screen of the report. Keep the output.
 2. List the possible causes, each as one line that can be false.
-3. Cut the set in half each pass. Take the split that drops the most
+3. Cut the set in half each pass. Choose the cut that drops the most
    causes, and get runtime evidence for it: a log line, or a value read
    while the code runs. Write each dropped cause with the evidence that
    dropped it. Stop when one cause is left.
@@ -34,8 +34,8 @@ A defect whose cause is not known.
 
 Parts of the source that are not taken:
 
-- Do not give the hunt and the fix to subagents, or name a model for
-  them. One writer holds the evidence; the runtime chooses the model.
+- Do not hand the hunt or the fix to a subagent, or name a model for
+  it. One writer holds the evidence; the runtime chooses the model.
 - Do not put the commits in order by hand to show "fails, then
   passes". The plan commit and `--add` hold that order.
 - Do not open the PR with a playbook, and do not paste the two runs in
