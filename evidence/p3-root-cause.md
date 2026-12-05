@@ -1,7 +1,7 @@
 # Evidence: p3-root-cause
 
-**tamper** · 0 of 0 checks pass · head 9f3d943 · plan 7bbed4e · lock 66afd197e4b4
-2026-12-05T09:41:53.344Z · onus 0.12.0 · node v22.23.5 · runtime claude-code · model claude-fable-5-2
+**pass** · 8 of 8 checks pass · head 3b44f43 · plan 7bbed4e · lock 66afd197e4b4
+2026-12-05T09:42:25.158Z · onus 0.12.0 · node v22.23.5 · runtime claude-code · model claude-fable-5-2
 
 ## No check proves these
 
@@ -31,6 +31,96 @@
 > - `scripts/onus.mjs` stays at 360 lines at most.
 > - No new skill, no new dependency.
 
-## Tamper
+## Project tests: pass
 
-- no common commit with origin/sprint/P3
+`npm test`
+
+## Passed
+
+### 1-file-accepted.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+skills/onus/approaches/root-cause.md has the five parts (When, Steps, Proof, Do not, Source) in order and 53 lines (60 at most); `onus workflow` accepts it as an approach (exit 0); a project locks with --approach root-cause, and LOCK.json and the evidence name it
+```
+
+### 2-when.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+the When part of skills/onus/approaches/root-cause.md says: "A defect whose cause is not known." (a defect, and its cause is not known)
+```
+
+### 3-steps-order.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+the Steps part of skills/onus/approaches/root-cause.md has 6 numbered steps; the six steps of the request are steps 1, 2, 3, 4, 5, 6, in order: reproduce on the real surface; list the causes; halve with runtime evidence; the failing check with `onus lock --add` before the fix; the smallest fix; the same surface again
+```
+
+### 4-proof.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+the Proof part of skills/onus/approaches/root-cause.md (4 sentences) names: a check on the reported surface that fails at the plan commit with the symptom, not a setup error (`onus lock --symptom`), and passes at the head; findings/<sprint>.md with the cause, the command, the output line and each dropped cause with its evidence, read by a check; a check on the first place that went wrong, against a guard around the symptom
+```
+
+### 5-do-not-source.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+the Do not part of skills/onus/approaches/root-cause.md has 5 items, each with a reason; the Source part names pstack bug-fix (cursor/plugins at a0ddd1a) and says that only the order of the steps is taken
+```
+
+### 6-index-line.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+skills/onus/approaches/INDEX.md has one line for each of the 2 approaches (root-cause, text-to-checks); the line for root-cause holds its name and its When ("- `root-cause`: a defect whose cause is not known."), and `onus workflow` accepts `Uses: root-cause` from it
+```
+
+### 7-bugfix-names.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/workflows/bugfix.md does not name the approach root-cause
+```
+Now (0):
+```
+skills/onus/workflows/bugfix.md names the approach root-cause ("1. find the symptom: what a user sees when the bug shows. give it to the author. a cause that is not known: the approach root-cause."), has 40 lines (40 at most), and `onus workflow` accepts it (exit 0)
+```
+
+### 8-rules.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/approaches/root-cause.md is not there
+```
+Now (0):
+```
+with skills/onus/approaches/root-cause.md in the tree: npm run check passes, npm test passes (62 tests), scripts/onus.mjs has 360 lines (360 at most), the skills are still onus, petition, spec, and package.json has no new dependency
+```
