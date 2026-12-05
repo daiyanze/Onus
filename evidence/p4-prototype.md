@@ -1,7 +1,7 @@
 # Evidence: p4-prototype
 
-**pass** · 9 of 9 checks pass · head e61a556 · plan c23a6fa · lock 46895d6429d7
-2026-12-05T10:58:36.729Z · onus 0.13.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 9 of 9 checks pass · head 4469990 · plan c23a6fa · lock 46895d6429d7
+2026-12-05T11:12:23.039Z · onus 0.13.0 · node v22.23.5 · runtime unknown · model unknown
 
 ## No check proves these
 
