@@ -60,7 +60,7 @@
 | `onus tokens <sprint> <files>` | 每部分花了多少 token、买到了什么（Claude Code 的会话记录） |
 | `onus note <file>` | 检查 sprint 说明：40 行以内、各部分齐全、证据文件存在 |
 | `onus spec` | 检查 `acceptance/SPEC.md`，即 spec 调查的结果 |
-| `onus workflow <file>` | 检查一个工作流文件：四个部分、一个会失败的证明 |
+| `onus workflow <file>` | 检查一个工作流文件：五个部分、一个会失败的证明、最多 6 行的 `Reply` |
 
 ## 工作流
 
