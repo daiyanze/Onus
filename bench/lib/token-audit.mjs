@@ -17,9 +17,10 @@ export const CATEGORIES = ["skillLoads", "docReads", "candidateScan", "ciWait", 
 export const WAIT_MS = 4 * 60_000;
 const EDITS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const REVIEW = /cross-examine|\breview/i;
-// Roles of a subagent, from its first prompt (`docs/plans/decisive-bench.md`, "Measures"). Only a prompt
-// that names `cross-examine` or `examine` makes a reviewer; "review" alone does not.
-const ROLE_RULES = [["reviewer", /cross-examine|\bexamine\b/i], ["checks", /acceptance checks?/i], ["challenger", /challenger/i]];
+// Roles of a subagent, from its first prompt (`docs/plans/decisive-bench.md`, "Measures"). The writer rule
+// comes first: a prompt that names `writer.md` makes a writer, whatever else it says (plan revision 9).
+// Only a prompt that names `cross-examine` or `examine` makes a reviewer; "review" alone does not.
+const ROLE_RULES = [["writer", /(?:^|[\s/`'"(])writer\.md\b/i], ["reviewer", /cross-examine|\bexamine\b/i], ["checks", /acceptance checks?/i], ["challenger", /challenger/i]];
 const subagentRole = (prompt, id) => ROLE_RULES.find(([, re]) => re.test(prompt))?.[0] ?? `subagent-${id}`;
 const TESTS = /\b(npm (run )?(test|check)|npm run test:\w+|bun test|node --test|npx (vitest|jest)|vitest|jest|pytest|go test|cargo test|make (test|check))\b/;
 
@@ -53,9 +54,10 @@ const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((b) 
 /**
  * Model calls, one per message id (Claude Code writes one line per content
  * block, each with the message's usage; the last line's usage is final),
- * with each chain's role: `writer` for the main session; for a subagent,
- * `reviewer` (its prompt names `cross-examine`), `checks` (acceptance
- * checks), `challenger`, or `subagent-<id>`.
+ * with each chain's role. For a subagent: `writer` (its prompt names
+ * `writer.md`), `reviewer` (`cross-examine`), `checks` (acceptance checks),
+ * `challenger`, or `subagent-<id>`. The main session is `lead` when a
+ * subagent is `writer`, else `writer`, so old transcripts keep their numbers.
  */
 function calls(entries) {
   const roles = new Map();
@@ -77,6 +79,7 @@ function calls(entries) {
     c.blocks.push(...blocks(e));
     byId.set(id, c);
   }
+  if ([...roles].some(([chain, role]) => chain !== "main" && role === "writer")) roles.set("main", "lead");
   return [...byId.values()].map((c) => {
     const role = roles.get(c.chain) ?? (c.chain === "main" ? "writer" : `subagent-${c.chain.slice(6)}`);
     const u = { input: n(c.usage.input_tokens), output: n(c.usage.output_tokens), cacheRead: n(c.usage.cache_read_input_tokens), cacheWrite: n(c.usage.cache_creation_input_tokens) };
@@ -90,11 +93,12 @@ function calls(entries) {
 /**
  * The first failed fix of a check: a check (a test or check command) fails,
  * the writer edits, and the same command fails again. Returns the time of
- * that second failure, or null.
+ * that second failure, or null. `writer` holds the calls of the role
+ * `writer`: the main session, or the writer subagent when there is a lead.
  */
-function firstFailedFix(main) {
+function firstFailedFix(writer) {
   const failed = new Map(); // command -> edited since it failed
-  for (const c of main) {
+  for (const c of writer) {
     for (const t of c.tools) {
       if (EDITS.has(t.name)) for (const k of failed.keys()) failed.set(k, true);
       if (t.category !== "tests" || !t.result) continue;
@@ -151,7 +155,7 @@ export function audit(entries) {
   const main = all.filter((c) => c.chain === "main");
   const mainTools = main.flatMap((c) => c.tools);
   const firstEdit = mainTools.findIndex((t) => EDITS.has(t.name));
-  const failedAt = firstFailedFix(main);
+  const failedAt = firstFailedFix(all.filter((c) => c.role === "writer"));
   // Skills the main session loaded: a Skill call, or a read of a skill's SKILL.md.
   const skillsLoaded = [...new Set(mainTools.flatMap((t) => {
     if (t.name === "Skill" && t.input?.skill) return [String(t.input.skill).replace(/^.*:/, "")];
