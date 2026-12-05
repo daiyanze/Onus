@@ -804,3 +804,61 @@ Not taken from pstack (change 6), as the table in "Approaches" says:
 Still open after P4: no `/onus` run has used one of the six approaches
 or the fallback. The gate workflow `onus` still ends with
 `startup_failure`.
+
+## Revision 9 (owner, chat, 2026-12-06)
+
+Reason: the main session did all the work of a sprint, so its context
+held each file the writer read. A writer subagent takes the build; the
+main session becomes the lead and holds only paths and result lines.
+
+### The lead and the writer
+
+1. Roles. The lead makes the branch, picks the workflow, starts the
+   author, runs `onus lock`, starts the writer, runs `onus verify`,
+   merges and replies.
+
+   The writer builds, runs `onus verify` until it passes, and opens the
+   PR. It reports 3 lines at most to the lead: the last line of
+   `onus verify`, the PR link and the count of choices.
+
+2. Paths. The lead gives the writer paths, not text: the request,
+   `acceptance/<sprint>/`, the workflow file, the approach file and the
+   brief.
+
+   The lead reads the index line of an approach and does not open the
+   approach file. The writer opens it.
+
+3. The brief. The writer's brief is a new file, `skills/onus/writer.md`,
+   40 lines at most. The steps Build, Verify and Deliver move from
+   `SKILL.md` to `writer.md`. The author's brief stays in `SKILL.md`,
+   because locked checks read it there.
+
+4. One writer at a time.
+
+5. Continue or start again. When `onus verify` does not pass, the lead
+   continues the same writer where the runtime can, and gives it the
+   result line and the path of the evidence file.
+
+   When the writer was interrupted, or for a new request, the lead
+   starts a new writer.
+
+6. Fallback. With no subagent tool, the lead starts the writer in a
+   new session, as the author step says. When neither works, the lead
+   follows `writer.md` itself: this is today's behaviour.
+
+7. Tokens. In `bench/lib/token-audit.mjs`, a subagent whose first prompt
+   names `writer.md` has the role `writer`, and the audit tests this rule
+   before the others.
+
+   The main session is `lead` only when the transcript has such a
+   subagent; else the main session stays `writer`, so old transcripts
+   give the same numbers.
+
+   `onus tokens` prints a `Lead` row only when that role has tokens.
+
+8. No change: `workflows/sprint.md`, `scripts/onus.mjs` (360 lines) and
+   `hooks/` stay as they are.
+
+   `SKILL.md` stays at 80 lines at most.
+
+This revision changes only this plan. A later sprint builds it.
