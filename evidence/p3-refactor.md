@@ -1,7 +1,7 @@
 # Evidence: p3-refactor
 
-**pass** · 11 of 11 checks pass · head 7559bcf · plan 36625ae · lock 85a5a6a52966
-2026-12-05T09:59:00.416Z · onus 0.12.0 · node v22.23.5 · runtime claude-code · model claude-fable-5-2
+**pass** · 11 of 11 checks pass · head 3e94cc3 · plan 36625ae · lock 85a5a6a52966
+2026-12-05T10:00:48.362Z · onus 0.12.0 · node v22.23.5 · runtime claude-code · model claude-fable-5-2
 
 ## No check proves these
 
@@ -75,7 +75,7 @@ not met: no scripts/*.test.mjs has the word `keep`, so the new rules have no tes
 ```
 Now (0):
 ```
-scripts/onus-keep.test.mjs tests keep, npm test passes with 78 tests (62 before), npm run check passes, scripts/onus.mjs has 360 lines (360 at most) and onus-more.mjs has code on keep, the skills are still onus, petition, spec, and package.json has no new dependency
+scripts/onus-keep.test.mjs tests keep, npm test passes with 79 tests (62 before), npm run check passes, scripts/onus.mjs has 360 lines (360 at most) and onus-more.mjs has code on keep, the skills are still onus, petition, spec, and package.json has no new dependency
 ```
 
 ### 2-when.mjs: pass
