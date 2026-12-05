@@ -1,0 +1,11 @@
+# Coverage of p3-investigate
+
+- not verified: `When`: a question; the result is a finding, no code change. (Check 2 finds the words "question", "finding" and a "no" beside "code"; it cannot judge that a reader takes the right meaning from them.)
+- not verified: `Steps`, in this order: state the question; trace the code; run what answers the question; write the finding with its evidence in `findings/<sprint>.md`. (Check 3 sees four numbered steps and the key words of each in its place; it cannot see that a writer who follows them does these things.)
+- not verified: Each claim in it has a command and a line that the command prints. (Check 4 reads the words of the `Proof` part; no check sees a real finding.)
+- not verified: One check runs each command again and finds the line, and the same check fails when the diff from the plan commit touches a path outside `findings/` and `evidence/`. (Check 4 reads the words of the `Proof` part; it cannot see the check that an author writes from them in a real sprint.)
+- not verified: The file says why one check holds both: the diff rule alone passes at the plan commit, and a check must fail there. (Check 4 finds one list item or paragraph with "diff", "plan commit", "pass", "fail" and "one", "same" or "both"; it cannot judge that the reason is stated right.)
+- not verified: The file gives the form of a claim, so that the author and the writer agree: `- claim:`, then `command:` and `prints:` on the lines below it. (Check 5 finds the three lines in a row; it cannot see that an author and a writer read the form the same way.)
+- not verified: `Do not`: the parts of the source that are not taken, each with its reason. (Check 6 sees 2 or more list items, each with more than a bare rule; the source is not in the repository, so no check sees that each item is a part of the source, or that its reason is true.)
+- not verified: No text of the source is copied. (Check 7 compares runs of 8 words with hashes of the pstack files; it does not see a copied run of fewer than 8 words, or a copy with one word changed in each run.)
+- not verified: No new skill, no new dependency. (Check 9 compares the skill folders, the `SKILL.md` files and the `package.json` dependency lists with what was there before the work; it does not look at imports.)
