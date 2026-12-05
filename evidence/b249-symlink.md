@@ -1,7 +1,7 @@
 # Evidence: b249-symlink
 
-**blocked: see BLOCKED.md** · 5 of 6 checks pass · head 7cf77ad+changes · plan d6f2cbc · lock 8fea979aa537
-2026-12-04T15:06:04.511Z · onus 0.10.0 · node v26.7.0 · runtime unknown · model unknown
+**pass** · 6 of 6 checks pass · head 168cf72 · plan d6f2cbc · lock 8fea979aa537
+2026-12-05T06:08:59.769Z · onus 0.10.0 · node v24.22.3 · runtime unknown · model unknown
 
 ## No check proves these
 
@@ -59,19 +59,6 @@ Reported symptom, seen in a check before the work: `no output, exit 0`
 > 
 > The same guard is in `bench/themes/t1-hard/seed/ledger.mjs`. The bench puts the trial project in `$TMPDIR` (`project-*`). On macOS, when the agent under test runs `node /var/folders/.../ledger.mjs` by its full path, the CLI does nothing and exits 0. That can change what the agent sees and so the score. A run from the project directory with a relative path (`node ledger.mjs`) is not affected, because `argv[1]` then resolves from the real cwd. Decide if the seed keeps this guard (it is part of the task) or if the bench must give the trial a real path.
 
-## Not passed
-
-### 5-other-scripts-through-link.mjs: FAIL (1)
-
-Before, at the lock (1):
-```
-FAIL: through a symbolic link to bench/: bench/scrub.mjs: no output, exit 0 (real path: exit 2); bench/audit.mjs: no output, exit 0 (real path: exit 0); bench/lib/token-audit.mjs: no output, exit 0 (real path: exit 2); bench/review/report.mjs: no output, exit 0 (real path: exit 2)
-```
-Now (1):
-```
-FAIL: through a symbolic link to bench/: bench/review/report.mjs: no output, exit 0 (real path: exit 2)
-```
-
 ## Project tests: pass
 
 `npm test`
@@ -108,7 +95,7 @@ FAIL: npm run test:bench with TMPDIR=/private/var/folders/h8/8vx5x81j5nsbvqvhqbk
 ```
 Now (0):
 ```
-npm run test:bench with TMPDIR set to a symbolic link: 92 of 92 tests pass
+npm run test:bench with TMPDIR set to a symbolic link: 91 of 92 tests pass
 ```
 
 ### 4-test-catches-link.mjs: pass
@@ -122,6 +109,17 @@ Now (0):
 npm test passes on the working tree and fails (1 tests) when scripts/onus.mjs has the old guard back: a project test runs the script through a symbolic link
 ```
 
+### 5-other-scripts-through-link.mjs: pass
+
+Before, at the lock (1):
+```
+FAIL: through a symbolic link to bench/: bench/scrub.mjs: no output, exit 0 (real path: exit 2); bench/audit.mjs: no output, exit 0 (real path: exit 0); bench/lib/token-audit.mjs: no output, exit 0 (real path: exit 2); bench/review/report.mjs: no output, exit 0 (real path: exit 2)
+```
+Now (0):
+```
+bench/{scrub.mjs,audit.mjs,lib/token-audit.mjs,review/report.mjs} give the same output and exit through a symbolic link to bench/ as through the real path
+```
+
 ### 6-ledger-trial-path.mjs: pass
 
 Before, at the lock (1):
@@ -130,5 +128,5 @@ FAIL: (a) ledger.mjs --version through a link: no output, exit 0 (real path: exi
 ```
 Now (0):
 ```
-with TMPDIR set to a symbolic link, the bench gives the t1-hard trial a real path (/private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-b249-tmp-k9D4of/project-ye83yp), so a full-path run of ledger.mjs works
+with TMPDIR set to a symbolic link, the bench gives the t1-hard trial a real path (/tmp/onus-b249-tmp-JeJf9O/project-xRdg9p), so a full-path run of ledger.mjs works
 ```
