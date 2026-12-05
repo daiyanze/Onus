@@ -4,7 +4,7 @@
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and what it bought
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
-//   onus workflow <file>                                       check a workflow file: four parts, a proof that can fail, steps
+//   onus workflow <file>                                       check a workflow file (four parts) or an approach file (five parts)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -159,6 +159,21 @@ export function workflowFaults(text) {
   return faults;
 }
 
+const APPROACH_PARTS = ["When", "Steps", "Proof", "Do not", "Source"];
+/** A file is an approach when it is in an `approaches/` folder or its title says so. INDEX.md is not one. */
+export const isApproach = (file, text) => (/(^|\/)approaches\/[^/]+\.md$/.test(file) && !/(^|\/)INDEX\.md$/.test(file)) || /^# Approach\b/m.test(text);
+
+/** The faults of an approach file (`skills/onus/approaches/<name>.md`, or a project's `.onus/approaches/<name>.md`). */
+export function approachFaults(text) {
+  const rows = text.split("\n");
+  const at = APPROACH_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
+  const faults = partFaults(APPROACH_PARTS, at);
+  if (count(text) > 60) faults.unshift(`${count(text)} lines: an approach is 60 lines at most`);
+  const proof = at[2] < 0 ? "" : rows.slice(at[2] + 1, Math.min(...at.filter((x) => x > at[2]), rows.length)).join("\n");
+  if (at[2] >= 0 && !/\bfail(s|ed)?\b/i.test(proof)) faults.push("Proof names no check that can fail");
+  return faults;
+}
+
 export function main(command, args, root, timeoutMs) {
   if (command === "ci") {
     const base = flag(args, "--base");
@@ -184,9 +199,11 @@ export function main(command, args, root, timeoutMs) {
   if (command === "workflow") {
     const [file] = args;
     if (!file || !existsSync(file)) throw new Stop("usage: onus workflow <file>");
-    const faults = workflowFaults(readFileSync(file, "utf8"));
-    for (const f of faults) console.error(`workflow: ${f}`);
-    if (!faults.length) console.log(`workflow: ok, ${file}`);
+    const text = readFileSync(file, "utf8");
+    const kind = isApproach(file, text) ? "approach" : "workflow";
+    const faults = kind === "approach" ? approachFaults(text) : workflowFaults(text);
+    for (const f of faults) console.error(`${kind}: ${f}`);
+    if (!faults.length) console.log(`${kind}: ok, ${file}`);
     return faults.length ? 1 : 0;
   }
   if (command === "note") {
