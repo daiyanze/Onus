@@ -8,3 +8,4 @@ file only when its line fits the request. No line fits: no approach.
 - `refactor`: the structure changes, the behaviour must not.
 - `investigate`: a question; the result is a finding, no code change.
 - `perf`: a number must get better.
+- `prototype`: one open design choice that a small run can settle.
