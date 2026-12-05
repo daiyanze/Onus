@@ -779,3 +779,28 @@ above left a choice open, the sprint chose:
 | 2 | `refactor` and `onus lock --keep` (PR #275) | `--keep` is refused with no approach, with another approach, for a file that is not a check, when each check is kept, and with `--add`. `onus ci` wants a kept check to pass in a clean copy of the plan commit, and runs the same rules on that lock. The test count is a kept check of the author |
 | 3 | `investigate` (PR #276) | One check runs the commands again and holds the diff rule, because the diff rule alone passes at the plan commit. A claim has three lines: `claim`, `command`, `prints`. The workflow is `feature` with no test step. A judgement goes in the PR, marked `inferred` |
 | 4 | Found, not built | The gate workflow `onus` ends with `startup_failure` on each PR, so `onus / verify` does not run in CI. The owner repairs it: `.github/` comes from `main` |
+
+## Revision 8 as built: sprint P4 (agent, 2026-12-05)
+
+No new direction. Sprint P4 built change 5 of revision 8 and wrote
+change 6. Where the text above left a choice open, the sprint chose:
+
+| # | Built | Choice |
+| --- | --- | --- |
+| 1 | `perf` (PR #282) | The baseline is the author's, in `acceptance/<sprint>/baseline.json` (`command`, `machine`, `runs`, `median`, `spread`, `margin`): the writer cannot move a locked file. The writer writes `limit:` in `findings/<sprint>.md` in its own commit, before the first measure. On another machine the check measures a clean copy of the plan commit there. No `Uses: refactor` line: `--keep` is for `refactor` only |
+| 2 | `prototype` (PR #283) | The criterion, the result of each version and the kept version are in `findings/<sprint>.md` (`criterion:`, `- version:`, `result:`, `kept:`); the PR repeats them. One criterion only. The kept version stays in `prototype/<sprint>/<version>/`; the real build is a new request |
+| 3 | `no-fit` (PR #284): step 2 and step 4 of the skill; `onus lock --workflow <name>`; `onus verify` reads the workflow from the plan commit; the evidence names it | It is a rule of the skill and the script, with no approach file and no index line: it is about the workflow, and an index line that always fits makes each run open one more file. `--workflow` names a file of the project only. A late or refused file is `fail`; a changed name in the lock is `tamper`. A copy of the template with nothing filled in is refused. `feature` is the default only for new behaviour |
+| 4 | Limits held | `scripts/onus.mjs` at 360 lines (it imports two functions of `onus-more.mjs` on the line of another import); `SKILL.md` at 80 lines (the steps wrap at 76 columns) |
+
+Not taken from pstack (change 6), as the table in "Approaches" says:
+
+| Playbooks | Reason |
+| --- | --- |
+| Opening a PR, merge (Shipping), Babysit | The script and the sprint flow hold them: `onus verify`, the CI status, the merge rule of step 8 and of `sprint.md` |
+| Session pickup, Pause safely | The state is in git and the evidence file; `onus run` continues the session |
+| Worktree cleanup | One branch for each request and one for each sprint; the skill makes no worktree |
+| Runtime forensics, Trace forensics, Eval, Hillclimb, Visual parity | No real use yet. Each can come later as one approach, with a reason from use and a `Proof` |
+
+Still open after P4: no `/onus` run has used one of the six approaches
+or the fallback. The gate workflow `onus` still ends with
+`startup_failure`.
