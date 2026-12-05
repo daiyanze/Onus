@@ -4,7 +4,7 @@
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
-//   onus workflow <file>                                       check a workflow file (four parts) or an approach file (five parts, and its `Uses` line)
+//   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -174,7 +174,7 @@ export function specFaults(root, text) {
   return faults;
 }
 
-const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note"];
+const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note", "Reply"];
 
 /** The faults of a workflow file (`skills/onus/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
 export function workflowFaults(text) {
@@ -185,6 +185,10 @@ export function workflowFaults(text) {
   const part = (i) => (at[i] < 0 ? "" : rows.slice(at[i] + 1, Math.min(...at.filter((x) => x > at[i]), rows.length)).join("\n"));
   if (at[1] >= 0 && !/\bfails?\b/i.test(part(1))) faults.push("Proof does not say when a check must fail");
   if (at[2] >= 0 && !/^\s*\d+[.)]\s/m.test(part(2))) faults.push("Steps has no numbered step");
+  // Reply: the lines of the final report in the chat. Each line of text counts, a wrapped one too.
+  const reply = part(4).split("\n").filter((r) => r.trim());
+  if (at[4] >= 0 && reply.length > 6) faults.push(`Reply has ${reply.length} lines: 6 at most`);
+  if (at[4] >= 0 && !/\bresult\b/i.test(reply[0] ?? "")) faults.push("Reply does not start with the result: its first line names the result line of `onus verify`");
   return faults;
 }
 

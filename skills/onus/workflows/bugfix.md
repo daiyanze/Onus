@@ -7,9 +7,8 @@ The request reports a defect: the project does a thing wrong now.
 ## Proof
 
 - A check on the same surface shows the bug before the fix: it fails,
-  and its output holds the reported symptom. `onus lock --symptom`
-  refuses a lock where no check fails with that text, so a setup error
-  cannot stand for the bug.
+  and its output holds the reported symptom. `onus lock --symptom` refuses
+  a lock where no check fails so: a setup error cannot stand for the bug.
 - The same check passes at the head of the PR.
 - The project's tests pass at the head, and now hold a test for this bug.
 
@@ -29,9 +28,13 @@ The request reports a defect: the project does a thing wrong now.
 
 ## Note
 
-The PR body says:
-
 - The symptom, and the cause in one line.
 - The result line of `onus verify`.
 - The test that now holds the bug.
 - Each choice the writer made, with its reason.
+
+## Reply
+
+- The result line of `onus verify`.
+- The symptom, and the cause in one line.
+- The link to the PR.

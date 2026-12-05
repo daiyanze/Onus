@@ -46,7 +46,7 @@ when the file is there, else the plugin folder, two folders up.
    evidence is in the commits; it starts with what no check proves.
 8. **Merge.** Merge when you have the right and each status on the head
    commit is green; with the gate, that includes `onus / verify`. Else
-   leave the PR open. Report in two lines: the result, and the link.
+   leave the PR open. Report with the Reply part of the workflow.
 
 A later criterion is a new check: the author writes it, and
 `onus lock <sprint> --add <file>` adds it.

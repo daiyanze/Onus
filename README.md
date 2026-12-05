@@ -78,7 +78,7 @@ prints nothing, a missing evidence file: each one fails the run.
 | `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
-| `onus workflow <file>` | Check a workflow file: four parts, a proof that can fail |
+| `onus workflow <file>` | Check a workflow file: five parts, a proof that can fail, a `Reply` of 6 lines at most |
 
 ## Workflows
 
