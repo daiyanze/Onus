@@ -6,13 +6,13 @@ A question; the result is a finding, no code change.
 
 ## Steps
 
-1. State the question in one line, at the top of `findings/<sprint>.md`.
-   The workflow is `feature`, with no test step.
+1. State the question in one line. The workflow is `feature`, with no
+   test step.
 2. Trace the code that the question is about.
 3. Run what answers the question. Keep each command and the line that
    it prints.
 4. Write the finding with its evidence in `findings/<sprint>.md`: the
-   answer first, then each claim in the form below. Change no code: a
+   question, the answer, then each claim in the form below. Change no code: a
    change that the finding calls for is a new request.
 
 ## Proof
