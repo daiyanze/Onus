@@ -47,8 +47,7 @@ The agent works with no person in the run. The result is a pull request
 with `evidence/<sprint>.md` in its commits. Read the first lines of the
 evidence: they say what no check proves.
 
-**3. Add the gate** ("Setup" below), so that CI proves the same thing
-where the agent cannot edit it.
+**3. Add the gate** ("Setup" below): CI proves it where the agent cannot edit it.
 
 ## How one request goes
 
@@ -82,6 +81,7 @@ prints nothing, a missing evidence file: each one fails the run.
 | `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
 | `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. `--setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository (for example `ln -s "$ONUS_ROOT/node_modules" node_modules`) |
+| `onus probe <sprint>` or `onus probe --base <ref>` | A report, not a gate: the files of the work that no check depends on. `--blocks` also gives the paragraphs of added lines that no check depends on. `--setup` as in `onus ci --setup`. In `scripts/onus-probe.mjs`. Exit 0 |
 | `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |

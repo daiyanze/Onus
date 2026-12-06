@@ -9,8 +9,9 @@ Onus is proof of done for coding agents: the agent cannot say "done"; a
 script runs each acceptance check and writes the evidence. It ships as
 three Agent Skills under `skills/` (`onus`, `spec`, `petition`), one
 script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
-additions beside it in `scripts/onus-more.mjs`, a Stop hook in `hooks/`, and
-the reusable workflow `.github/workflows/onus-verify.yml`. The plan is
+additions beside it in `scripts/onus-more.mjs`, the setup of each clean
+copy and `onus probe` in `scripts/onus-probe.mjs`, a Stop hook in `hooks/`,
+and the reusable workflow `.github/workflows/onus-verify.yml`. The plan is
 `docs/plans/assurance-layer.md`. The skills of the old method are in
 `bench/legacy/skills/`, for the bench's old arms only.
 
@@ -22,6 +23,8 @@ npm run check                     # must pass before any PR: the skills' form an
 npm test                          # the tests of the scripts
 npm run test:bench                # the bench harness with a fake runtime
 node scripts/onus.mjs ci --base origin/<base>   # what the gate will say
+node scripts/onus.mjs ci --base origin/<base> --setup 'ln -s "$ONUS_ROOT/node_modules" node_modules'   # onus ci --setup: the packages in each clean copy
+node scripts/onus.mjs probe --base origin/<base>   # onus probe, not the gate: the files that no check depends on; add --blocks for the paragraphs
 ```
 
 ## Protected paths
