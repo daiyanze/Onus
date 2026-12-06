@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, lockRules, planWorkflowFaults, refuse, runTests } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, lockRules, planWorkflowFaults, refuse, runLog, runTests, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -190,10 +190,11 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
   ].join("\n");
 }
 
-/** Verify a sprint and write evidence/<sprint>.md. Returns { result, exit, failing, found }. */
+/** Verify a sprint and write evidence/<sprint>.md. Returns { result, exit, failing, found, state }. */
 export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true } = {}) {
   const current = readLock(root, sprint);
-  if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is not locked`] };
+  const state = workState(root); // before the checks run: a check may write files
+  if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is not locked`], state };
   const id = lockId(root, sprint);
   const { plan, found } = tamper(root, sprint, current, { base });
   const committed = tryGit(root, "show", `HEAD:evidence/${sprint}.md`);
@@ -219,17 +220,10 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
   if (tests && !tests.pass) failing.push("project tests");
   if (requireEvidence && !(committed && committed.includes(`lock ${id}`))) failing.push(`evidence/${sprint}.md is not in the commit, or is for another lock`);
   let result = found.length ? "tamper" : failing.length ? "fail" : "pass";
-  let note = "", stuck = null;
-  // The run log is state of this machine: it is in the git folder, where no commit takes it.
-  const logPath = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
-  if (result !== "pass") {
-    const key = JSON.stringify([failing, found]);
-    const before = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
-    const same = before.slice(-(NO_PROGRESS - 1));
-    if (result === "fail" && blockedNote(root, sprint)) { result = "blocked"; note = "see BLOCKED.md"; }
-    else if (same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) { result = "blocked"; note = "no progress"; }
-    stuck = key;
-  }
+  // A repeat of the last line (same state, same failing set) gives that line's result and note, and writes no line.
+  const log = runLog(root, sprint, { state, result, failing, found, blocked: result === "fail" && !!blockedNote(root, sprint) });
+  result = log.result;
+  const { note, stuck } = log;
   const open = coverage(root, sprint);
   const dirty = lines(tryGit(root, "status", "--porcelain")).some((l) => !l.slice(3).startsWith("evidence/"));
   const head = `${(tryGit(root, "rev-parse", "--short", "HEAD") ?? "none")}${dirty ? "+changes" : ""}`;
@@ -244,9 +238,9 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       mkdirSync(join(root, "evidence"), { recursive: true });
       writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "" }));
     }
-    appendFileSync(logPath, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck })}\n`);
+    if (!log.repeat) appendFileSync(log.path, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck, state, note })}\n`);
   }
-  return { result, note, exit: EXIT[result], failing, found, rows, tests, open: open.text };
+  return { result, note, exit: EXIT[result], failing, found, rows, tests, open: open.text, state };
 }
 
 /** What the agent is told after a verify that did not pass. */

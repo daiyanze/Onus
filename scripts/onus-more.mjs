@@ -12,7 +12,42 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+
+/**
+ * The state of the work: the git tree id of the work tree as it is (each file that git does not ignore, tracked or
+ * not), with no evidence/. It is made with a temporary index: the real index, HEAD and the work tree do not change.
+ * Null when git cannot make it.
+ */
+export function workState(root) {
+  const dir = mkdtempSync(join(tmpdir(), "onus-state-"));
+  const env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
+  const run = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env });
+  try {
+    if (run("add", "-A", "--", ".", ":(exclude)evidence").status !== 0) return null;
+    const r = run("write-tree");
+    return r.status === 0 ? r.stdout.trim() : null;
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/**
+ * The run log of a sprint is in the git folder, where no commit takes it. A run on the state and the failing set of
+ * the last line gives the result and the note of that line, and writes no line (`repeat`). An old line with no state
+ * is a different state. Else a fail with a good BLOCKED.md is blocked, and a run that did not pass is blocked (no
+ * progress) when the NO_PROGRESS - 1 lines before it have the same failing set.
+ */
+export function runLog(root, sprint, { state, result, failing, found, blocked }) {
+  const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const before = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
+  const key = JSON.stringify([failing, found]);
+  const last = before.at(-1);
+  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return { path, repeat: true, result: last.result, note: last.note ?? "", stuck: last.stuck ?? null };
+  if (result === "pass") return { path, repeat: false, result, note: "", stuck: null };
+  const same = before.slice(-(NO_PROGRESS - 1));
+  if (result === "fail" && blocked) return { path, repeat: false, result: "blocked", note: "see BLOCKED.md", stuck: key };
+  if (same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) return { path, repeat: false, result: "blocked", note: "no progress", stuck: key };
+  return { path, repeat: false, result, note: "", stuck: key };
+}
 
 /**
  * Why `onus lock` refuses the run of a check (`runCheck`), or null. A check fails only when it ends by itself with an
