@@ -157,15 +157,23 @@ result but does not refuse the merge.
 the checks that did not pass. It takes the two commands of a runtime as
 configuration. The prompt is in `$ONUS_PROMPT`.
 
+- It runs `onus verify` first. At `pass` or `blocked` it returns with 0
+  starts, so a timer, `/loop` or a scheduled task can call it again.
+- `$ONUS_SESSION` is a UUID for the sprint, kept in the git folder
+  (`onus-session-<sprint>`). With no id there, `onus run` makes one and
+  uses the start command; with an id, the continue command.
+- When the agent exits and the work is as it was before the start, the
+  run ends: `fail (the agent did no work)`, exit 1. The id goes.
+
 | Runtime | Start | Continue the same session | Probe |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p "$ONUS_PROMPT"` | `claude -p --continue "$ONUS_PROMPT"` | not confirmed yet |
+| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | not confirmed yet |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
 
 ```bash
 node scripts/onus.mjs run <sprint> \
-  --start 'claude -p "$ONUS_PROMPT"' \
-  --continue 'claude -p --continue "$ONUS_PROMPT"'
+  --start 'claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"' \
+  --continue 'claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"'
 ```
 
 The plugin also ships a Stop hook (`hooks/hooks.json`, `onus verify
