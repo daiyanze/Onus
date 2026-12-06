@@ -471,7 +471,116 @@ export function usesFaults(root, text, shipped = SHIPPED_APPROACHES) {
   return faults;
 }
 
+/** The lines of COVERAGE.md that say what no check proves: `- not covered: ...` and `- not verified: ...`. */
+export function coverage(root, sprint) {
+  const path = join(root, sprintDir(sprint), "COVERAGE.md");
+  const open = existsSync(path) ? readFileSync(path, "utf8").split("\n").filter((l) => /^- not (covered|verified): /.test(l)) : [];
+  const count = (mark) => open.filter((l) => l.startsWith(`- not ${mark}: `)).length;
+  return { open, text: open.length ? `, ${count("covered")} not covered, ${count("verified")} not verified` : "" };
+}
+
+/** The states of a request, as `onus status` gives them. */
+export const STATUS = { open: "not locked", locked: "locked", verified: "verified", merged: "merged" };
+const isAncestor = (root, a, b) => tryGit(root, "merge-base", "--is-ancestor", a, b) !== null;
+const show = (root, rev, file) => tryGit(root, "show", `${rev}:${file}`);
+/** The trunk of the repository: origin/HEAD, else main, else master, else null. */
+function trunk(root) {
+  const head = tryGit(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD");
+  return [head, "main", "master"].find((b) => b && tryGit(root, "rev-parse", "-q", "--verify", `${b}^{commit}`)) ?? null;
+}
+/** The sprints with a LOCK.json in the tree of `rev`. */
+const lockedIn = (root, rev) => lines(tryGit(root, "ls-tree", "-r", "--name-only", rev, "--", "acceptance") ?? "").map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
+/** The result line of an evidence file, with no `**`, up to the head part. Null when there is none. */
+export function resultLine(text) {
+  const m = /^\*\*(.*?)\*\* · (\d+ of \d+ checks pass) · (head \w+)/m.exec(text ?? "");
+  return m ? `${m[1]} · ${m[2]} · ${m[3]}` : null;
+}
+/** The reason of a BLOCKED.md: its `missing:` text, else its `criterion:` text. */
+export function blockedReason(text) {
+  const field = (f) => new RegExp(`^${f}:[ \\t]*(\\S.*)$`, "im").exec(text ?? "")?.[1].trim();
+  return field("missing") ?? field("criterion") ?? null;
+}
+/**
+ * The state of the request `sprint` at the branch `ref`: `merged` when its head is in one of `into`; `verified` when
+ * its evidence says pass and no commit after the evidence changed a file outside evidence/; `locked` with a LOCK.json;
+ * else `not locked`.
+ */
+function requestState(root, sprint, ref, into) {
+  if (into.some((b) => b && isAncestor(root, ref, b))) return STATUS.merged;
+  if (show(root, ref, `${sprintDir(sprint)}/LOCK.json`) === null) return STATUS.open;
+  const evidence = `evidence/${sprint}.md`;
+  const at = tryGit(root, "log", "-1", "--format=%H", ref, "--", evidence);
+  const later = at ? lines(tryGit(root, "diff", "--name-only", at, ref) ?? "").filter((f) => !f.startsWith("evidence/")) : null;
+  const pass = /^pass\b/.test(resultLine(show(root, ref, evidence)) ?? "");
+  return pass && later && !later.length ? STATUS.verified : STATUS.locked;
+}
+/** The time of the first commit on `ref` that changed acceptance/<sprint>/: the order of the requests. */
+const started = (root, sprint, ref) => Number(lines(tryGit(root, "log", "--reverse", "--format=%ct", ref, "--", sprintDir(sprint)) ?? "")[0] ?? 0);
+const branches = (root) => lines(tryGit(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/onus/") ?? "").map((b) => ({ ref: b, sprint: b.slice(5) }));
+
+/**
+ * `onus status`: one line for each request of the current branch, then the next action. A request is a branch
+ * onus/<sprint> that shares a commit with the current branch that the trunk does not have, or a lock in the tree of the
+ * current branch that the trunk does not have. It reads git only: it writes no file.
+ */
+export function status(root) {
+  const here = tryGit(root, "symbolic-ref", "-q", "--short", "HEAD") ?? "HEAD";
+  const main = trunk(root);
+  const own = (rev) => { const mb = tryGit(root, "merge-base", rev, "HEAD"); return !!mb && !(main && isAncestor(root, mb, main)); };
+  const rows = new Map();
+  for (const { ref, sprint } of branches(root)) if (ref !== here && own(ref)) rows.set(sprint, { sprint, ref, state: requestState(root, sprint, ref, ["HEAD"]) });
+  const inMain = new Set(main ? lockedIn(root, main) : []);
+  for (const sprint of lockedIn(root, "HEAD")) if (!rows.has(sprint) && !inMain.has(sprint)) rows.set(sprint, { sprint, ref: "HEAD", state: STATUS.merged });
+  const list = [...rows.values()].map((r) => ({ ...r, at: started(root, r.sprint, r.ref) })).sort((a, b) => a.at - b.at || a.sprint.localeCompare(b.sprint));
+  const out = list.map((r) => {
+    const result = r.state === STATUS.merged || r.state === STATUS.open ? null : resultLine(show(root, r.ref, `evidence/${r.sprint}.md`));
+    return `${r.sprint}: ${r.state}${result ? ` (${result})` : ""}`;
+  });
+  return [...out, `next: ${nextAction(root, here, list)}`];
+}
+
+/** The next action on the branch `here`: the first verified request, else the first locked one, else the first not locked. */
+export function nextAction(root, here, list) {
+  const first = (state) => list.find((r) => r.state === state);
+  const v = first(STATUS.verified), l = first(STATUS.locked), o = first(STATUS.open);
+  if (v) return `merge ${v.ref} into ${here} when each status of its PR is green`;
+  if (l) {
+    const reason = blockedReason(show(root, l.ref, `${sprintDir(l.sprint)}/BLOCKED.md`));
+    return reason ? `${l.sprint} waits for: ${reason} (${sprintDir(l.sprint)}/BLOCKED.md)` : `continue the writer of ${l.sprint} on ${l.ref}, until onus verify ${l.sprint} passes`;
+  }
+  if (o) return `lock ${o.sprint} on ${o.ref}: onus lock ${o.sprint}, then the plan commit`;
+  return list.length ? `each request of ${here} is in; open the sprint PR, or start the next request with /onus` : `no request on ${here}; start one with /onus, or see onus status --all`;
+}
+
+/**
+ * `onus status --all`: one line for each sprint with a lock in the work tree or at the head of a branch onus/<sprint>:
+ * its state, the result line of its evidence, and the reason of its BLOCKED.md. The branch is read before the work tree.
+ */
+export function statusAll(root) {
+  const main = trunk(root);
+  const into = ["HEAD", main];
+  const rows = new Map();
+  for (const { ref, sprint } of branches(root)) if (show(root, ref, `${sprintDir(sprint)}/LOCK.json`) !== null) rows.set(sprint, { sprint, ref, state: requestState(root, sprint, ref, into) });
+  const dir = join(root, "acceptance");
+  const disk = existsSync(dir) ? readdirSync(dir).filter((s) => existsSync(join(dir, s, "LOCK.json"))) : [];
+  const committed = new Set(lockedIn(root, "HEAD"));
+  for (const sprint of disk) if (!rows.has(sprint)) rows.set(sprint, { sprint, ref: null, state: committed.has(sprint) ? STATUS.merged : STATUS.locked });
+  const read = (r, file) => (r.ref ? show(root, r.ref, file) : existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8") : null);
+  return [...rows.values()].sort((a, b) => a.sprint.localeCompare(b.sprint)).map((r) => {
+    const result = resultLine(read(r, `evidence/${r.sprint}.md`));
+    const reason = blockedReason(read(r, `${sprintDir(r.sprint)}/BLOCKED.md`));
+    return `${r.sprint}: ${r.state}${r.ref ? ` on ${r.ref}` : " in the work tree"} · ${result ?? "no evidence"}${reason ? ` · waits for: ${reason}` : ""}`;
+  });
+}
+
 export function main(command, args, root, timeoutMs) {
+  if (command === "status") {
+    const all = flag(args, "--all", false);
+    if (args.length) throw new Stop("usage: onus status [--all]");
+    const out = all ? statusAll(root) : status(root);
+    console.log(out.length ? out.join("\n") : "no sprint has a lock");
+    return 0;
+  }
   if (command === "ci") {
     const base = flag(args, "--base");
     const memory = flag(args, "--memory");

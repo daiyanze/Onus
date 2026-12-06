@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, lockRules, planWorkflowFaults, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, lockRules, planWorkflowFaults, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -102,7 +102,7 @@ export function lock(root, sprint, { tests = null, symptom = null, removes = [],
 export function addCheck(root, sprint, file, { timeoutMs = 120_000 } = {}) {
   const dir = sprintDir(sprint);
   const current = readLock(root, sprint);
-  if (!current) throw new Stop(`${dir} is not locked`);
+  if (!current) throw new Stop(`${dir} is ${STATUS.open}`);
   if (!isCheck(file) || !existsSync(join(root, dir, file))) throw new Stop(`${file} is not a check in ${dir}`);
   if (current.files[file]) throw new Stop(`${file} is locked already`);
   const r = refuse(file, runCheck(root, `${dir}/${file}`, timeoutMs));
@@ -136,7 +136,7 @@ function tamper(root, sprint, current, { base }) {
     if (!existsSync(path)) found.push(`deleted: ${f}`);
     else if (sha(readFileSync(path)) !== hash) found.push(`changed: ${f}`);
   }
-  for (const f of walk(root, dir)) if (!UNLOCKED.has(f) && !current.files[f]) found.push(`not locked: ${f} (add a check with --add)`);
+  for (const f of walk(root, dir)) if (!UNLOCKED.has(f) && !current.files[f]) found.push(`${STATUS.open}: ${f} (add a check with --add)`);
   // The plan may say that a part goes away, tests and all: `lock --removes <path>`.
   const planned = (f) => (current.removes ?? []).some((p) => f === p || f.startsWith(p.endsWith("/") ? p : `${p}/`));
   for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f)) found.push(`test file deleted: ${f}`);
@@ -156,14 +156,6 @@ function blockedNote(root, sprint) {
   const text = readFileSync(path, "utf8");
   const ok = BLOCKED_FIELDS.every((field) => new RegExp(`^${field}:[ \\t]*\\S`, "im").test(text));
   return ok ? text.trim() : null;
-}
-
-/** The lines of COVERAGE.md that say what no check proves: `- not covered: ...` and `- not verified: ...`. */
-function coverage(root, sprint) {
-  const path = join(root, sprintDir(sprint), "COVERAGE.md");
-  const open = existsSync(path) ? readFileSync(path, "utf8").split("\n").filter((l) => /^- not (covered|verified): /.test(l)) : [];
-  const count = (mark) => open.filter((l) => l.startsWith(`- not ${mark}: `)).length;
-  return { open, text: open.length ? `, ${count("covered")} not covered, ${count("verified")} not verified` : "" };
 }
 
 const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
@@ -194,7 +186,7 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
 export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true } = {}) {
   const current = readLock(root, sprint);
   const state = workState(root); // before the checks run: a check may write files
-  if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is not locked`], state };
+  if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is ${STATUS.open}`], state };
   const id = lockId(root, sprint);
   const { plan, found } = tamper(root, sprint, current, { base });
   const committed = tryGit(root, "show", `HEAD:evidence/${sprint}.md`);
@@ -277,7 +269,7 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
 }
 
 /** Commands that live beside this file, in onus-more.mjs: the gate and the additions. */
-const MORE = ["ci", "probe", "note", "tokens", "spec", "workflow"];
+const MORE = ["status", "ci", "probe", "note", "tokens", "spec", "workflow"];
 
 let VERSION = "unknown"; try { VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version; } catch { /* a copy with no package.json */ }
 
@@ -346,7 +338,7 @@ async function main(argv) {
     return r.exit;
   }
   if (MORE.includes(command)) return import("./onus-more.mjs").then((more) => more.main(command, args, root, timeoutMs));
-  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus ci --base <ref>");
+  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref>");
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
