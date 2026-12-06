@@ -1,0 +1,4 @@
+- not covered: Plan `docs/plans/assurance-layer.md`, revision 10, "Status, size and records", item 3.
+- not verified: There is no limit: the line changes no result. (Check 2 sees one large change, 2459 lines added in 61 files, give pass; no check can try every size.)
+- not verified: The new code is in `scripts/onus-more.mjs` or `scripts/onus-probe.mjs`; (Check 3 sees the git call for the size in those files and not in onus.mjs; it cannot see that all the new code is there.)
+- not verified: Each new rule has a test in `scripts/`. (Check 4 sees passing tests, with at least 2 tests named "size" in a file that imports onus-more.mjs or onus-probe.mjs; it cannot map each rule to a test.)
