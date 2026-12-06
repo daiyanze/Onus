@@ -152,18 +152,12 @@ result but does not refuse the merge.
 
 ## Runtimes for `onus run`
 
-`onus run` is the loop outside the agent. It starts the agent, runs
-`onus verify` when the agent exits, and continues the same session with
-the checks that did not pass. It takes the two commands of a runtime as
-configuration. The prompt is in `$ONUS_PROMPT`.
-
-- It runs `onus verify` first. At `pass` or `blocked` it returns with 0
-  starts, so a timer, `/loop` or a scheduled task can call it again.
-- `$ONUS_SESSION` is a UUID for the sprint, kept in the git folder
-  (`onus-session-<sprint>`). With no id there, `onus run` makes one and
-  uses the start command; with an id, the continue command.
-- When the agent exits and the work is as it was before the start, the
-  run ends: `fail (the agent did no work)`, exit 1. The id goes.
+`onus run` is the loop outside the agent. It verifies first (`pass` or
+`blocked`: 0 starts, so a timer can call it again), starts the agent, and
+continues the session with what did not pass. `$ONUS_SESSION` is a UUID
+kept in the git folder: no id, the start command; an id, the continue
+command. An exit that left the work as it was ends the run with `fail
+(the agent did no work)`. The prompt is in `$ONUS_PROMPT`.
 
 | Runtime | Start | Continue the same session | Probe |
 | --- | --- | --- | --- |
