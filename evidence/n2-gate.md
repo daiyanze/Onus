@@ -1,7 +1,7 @@
 # Evidence: n2-gate
 
-**pass** · 5 of 5 checks pass · head a21e7c0 · plan 37bc028 · lock aae20ae152e0
-2026-12-06T13:54:42.282Z · onus 0.16.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 5 of 5 checks pass · head 32d4194 · plan 37bc028 · lock aae20ae152e0
+2026-12-06T14:24:08.667Z · onus 0.16.0 · node v22.23.5 · runtime unknown · model unknown
 
 ## No check proves these
 
