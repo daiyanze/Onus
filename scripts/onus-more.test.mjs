@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { approachFaults, isApproach, usesFaults, workflowFaults } from "./onus-more.mjs";
+import { approachFaults, chainFaults, isApproach, usesFaults, workflowFaults } from "./onus-more.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PARTS = {
@@ -139,4 +140,14 @@ test("a Reply that does not start with the result is refused", () => {
 
 test("each shipped workflow has its Reply and passes", () => {
   for (const name of ["TEMPLATE", "feature", "bugfix", "examine", "sprint"]) assert.deepEqual(workflowFaults(readFileSync(join(ROOT, "skills/onus/workflows", `${name}.md`), "utf8")), [], name);
+});
+
+test("each lock of this repository gives no fault of the lock chain", (t) => {
+  const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
+  if (git("rev-parse", "--is-shallow-repository") === "true") return t.skip("a shallow clone has no plan commits");
+  for (const sprint of readdirSync(join(ROOT, "acceptance"))) {
+    const path = join(ROOT, "acceptance", sprint, "LOCK.json");
+    if (!existsSync(path) || !git("log", "--format=%H", "-1", "--", `acceptance/${sprint}/LOCK.json`)) continue;
+    assert.deepEqual(chainFaults(ROOT, sprint, JSON.parse(readFileSync(path, "utf8"))).found, [], sprint);
+  }
 });
