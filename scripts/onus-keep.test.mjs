@@ -10,8 +10,8 @@ import { EXIT, lock, verify } from "./onus.mjs";
 import { KEEP_APPROACH, ci, keepFaults, keepRules } from "./onus-more.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");
-const BEHAVIOUR = 'test "$(sh app.sh)" = hello && echo "app.sh prints hello"\n';
-const STRUCTURE = 'test ! -e old.sh && echo "old.sh is gone"\n';
+const BEHAVIOUR = '# level: surface\ntest "$(sh app.sh)" = hello && echo "app.sh prints hello"\n';
+const STRUCTURE = '# level: structure\ntest ! -e old.sh && echo "old.sh is gone"\n';
 
 /** A project whose app works and has one dead file; the sprint `s1` has a behaviour check that passes now and a structure check that fails now. */
 function fixture() {
@@ -105,7 +105,7 @@ test("a check with no --keep must still fail now", () => {
 test("the command line: refused with no approach, with another approach, with --add; taken for refactor, more than one --keep", () => {
   const f = fixture();
   f.put(".onus/approaches/other.md", "# Approach: other\n");
-  f.put("acceptance/s1/3-more.sh", 'test -f app.sh && echo "app.sh is there"\n');
+  f.put("acceptance/s1/3-more.sh", '# level: structure\ntest -f app.sh && echo "app.sh is there"\n');
   let r = f.onus("lock", "s1", "--no-tests", "--keep", "1-behaviour.sh");
   assert.equal(r.code, 1);
   assert.match(r.text, /for the approach refactor only/);
@@ -118,6 +118,16 @@ test("the command line: refused with no approach, with another approach, with --
   r = f.onus("lock", "s1", "--add", "4-new.sh", "--keep", "4-new.sh");
   assert.equal(r.code, 1);
   assert.match(r.text, /--keep is for the first lock/);
+  f.done();
+});
+
+test("level: a kept check states its level too; with none, the refactor lock is refused", () => {
+  const f = fixture();
+  f.put("acceptance/s1/1-behaviour.sh", BEHAVIOUR.replace("# level: surface\n", ""));
+  const r = f.onus("lock", "s1", "--no-tests", "--approach", "refactor", "--keep", "1-behaviour.sh");
+  assert.equal(r.code, 1);
+  assert.match(r.text, /1-behaviour\.sh is refused: it states no level/);
+  assert.doesNotMatch(r.text, /2-structure\.sh/);
   f.done();
 });
 

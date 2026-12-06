@@ -28,7 +28,7 @@ function fixture(text = GOOD) {
   put("README.md", "a project\n");
   commit("base");
   put("acceptance/s1/REQUEST.md", "Sort the list.\n");
-  put("acceptance/s1/1-sorted.sh", 'test -e sorted.txt && echo "sorted.txt is there"\n');
+  put("acceptance/s1/1-sorted.sh", '# level: surface\ntest -e sorted.txt && echo "sorted.txt is there"\n');
   if (text) put(FLOW, text);
   const onus = (...args) => { const r = spawnSync("node", [CLI, ...args], { cwd: root, encoding: "utf8" }); return { code: r.status, text: `${r.stdout}${r.stderr}` }; };
   const saved = () => JSON.parse(readFileSync(join(root, "acceptance/s1/LOCK.json"), "utf8"));
@@ -46,6 +46,16 @@ test("lock --workflow writes the name in the lock; a lock with none has no such 
   lock(g.root, "s1");
   assert.equal("workflow" in g.saved(), false);
   g.done();
+});
+
+test("level: lock --workflow refuses a check with no level, after the rules of the workflow", () => {
+  const f = fixture();
+  f.put("acceptance/s1/1-sorted.sh", 'test -e sorted.txt && echo "sorted.txt is there"\n');
+  const r = f.onus("lock", "s1", "--no-tests", "--workflow", "sort");
+  assert.equal(r.code, 1);
+  assert.match(r.text, /1-sorted\.sh is refused: it states no level/);
+  assert.throws(() => f.saved());
+  f.done();
 });
 
 test("lock --workflow is refused when the file is not there, a shipped name too", () => {

@@ -577,6 +577,11 @@ test("lock --add refuses a check that ends by a timeout: the lock is the same, a
 
 test("lock --tests runs the tests one time and keeps testsAtLock; the CLI warns when they fail", () => {
   const f = fixture();
+  // The command line locks a new check only when it states its level (plan revision 10): one with no level is refused first, before the tests run.
+  const bare = spawnSync("node", [new URL("./onus.mjs", import.meta.url).pathname, "lock", "s1", "--tests", "echo run >> runs.txt"], { cwd: f.root, encoding: "utf8" });
+  assert.match(bare.stderr, /1-hello\.sh is refused: it states no level/);
+  assert.equal(existsSync(join(f.root, "runs.txt")), false);
+  f.put("acceptance/s1/1-hello.sh", `# level: surface\n${CHECK}`);
   const cli = spawnSync("node", [new URL("./onus.mjs", import.meta.url).pathname, "lock", "s1", "--tests", "echo run >> runs.txt; echo broken; exit 4"], { cwd: f.root, encoding: "utf8" });
   assert.equal(cli.status, 0, cli.stderr);
   assert.match(cli.stderr, /^warning: the tests fail before the work .*onus verify cannot pass until they pass\.$/m);
