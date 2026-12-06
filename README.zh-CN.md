@@ -109,15 +109,19 @@ jobs:
 
 `onus run` 是 agent 外面的循环：启动 agent，agent 退出时运行 `onus verify`，再带着没通过的检查续接同一个会话。它把一个 runtime 的两条命令当作配置，提示词在 `$ONUS_PROMPT` 里。
 
+- 它先运行 `onus verify`。结果是 `pass` 或 `blocked` 时，它不启动 agent 就返回（0 次启动），所以定时器、`/loop` 或计划任务可以反复调用它。
+- `$ONUS_SESSION` 是这个 sprint 的 UUID，保存在 git 目录里（`onus-session-<sprint>`）。没有 id 时，`onus run` 生成一个并用启动命令；有 id 时用续接命令。
+- agent 退出后，如果工作和启动前一样，运行就结束：`fail (the agent did no work)`，退出码 1，id 被删除。
+
 | Runtime | 启动 | 续接同一会话 | 探测 |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p "$ONUS_PROMPT"` | `claude -p --continue "$ONUS_PROMPT"` | 尚未确认 |
+| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | 尚未确认 |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | 尚未确认 |
 
 ```bash
 node scripts/onus.mjs run <sprint> \
-  --start 'claude -p "$ONUS_PROMPT"' \
-  --continue 'claude -p --continue "$ONUS_PROMPT"'
+  --start 'claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"' \
+  --continue 'claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"'
 ```
 
 插件还带一个 Stop hook（`hooks/hooks.json`，`onus verify --hook`）。它是可选的：在 `onus/<sprint>` 分支上，它让 agent 留在同一个会话里直到 verify 通过，省掉一次重新启动。`onus run` 和 CI 都不依赖它。

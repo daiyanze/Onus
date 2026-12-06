@@ -285,9 +285,10 @@ test("run stops an agent that makes no progress", () => {
   const f = locked();
   // Each start changes a file: a new state with the same failing set.
   const r = run(f.root, "s1", { start: "date +%s%N > scratch.txt", resume: "date +%s%N > scratch.txt", prompt: "first", ...quiet });
+  // The verify before the first start is one of the runs with the same failing set.
   assert.equal(r.exit, EXIT.blocked);
   assert.equal(r.note, "no progress");
-  assert.equal(r.attempts, NO_PROGRESS);
+  assert.equal(r.attempts, NO_PROGRESS - 1);
   rmSync(f.root, { recursive: true });
 });
 
@@ -313,10 +314,51 @@ test("run stops an agent that keeps a changed check", () => {
 
 test("run stops at the limit of starts", () => {
   const f = fixture();
-  const r = run(f.root, "s1", { start: "true", resume: "true", prompt: "first", max: 2, ...quiet });
+  const r = run(f.root, "s1", { start: "date +%s%N > scratch.txt", resume: "date +%s%N > scratch.txt", prompt: "first", max: 2, ...quiet });
   assert.equal(r.result, "tamper");
   assert.equal(r.attempts, 2);
   rmSync(f.root, { recursive: true });
+});
+
+const sessionFile = (f) => join(f.root, f.git("rev-parse", "--git-path", "onus-session-s1").trim());
+
+test("run verifies first: work that passes or is blocked makes 0 starts", () => {
+  const f = locked();
+  f.put("app.txt", "hello\n");
+  const r = run(f.root, "s1", { start: "echo x >> started", resume: "echo x >> started", prompt: "first", ...quiet });
+  assert.equal(r.result, "pass");
+  assert.equal(r.attempts, 0);
+  assert.equal(existsSync(join(f.root, "started")), false);
+  const g = locked();
+  g.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing: x\ntried: y\n");
+  const b = run(g.root, "s1", { start: "echo x >> started", resume: "echo x >> started", prompt: "first", ...quiet });
+  assert.deepEqual([b.result, b.attempts, existsSync(join(g.root, "started"))], ["blocked", 0, false]);
+  rmSync(f.root, { recursive: true });
+  rmSync(g.root, { recursive: true });
+});
+
+test("run ends when the agent did no work, and removes the session id", () => {
+  const f = locked();
+  const r = run(f.root, "s1", { start: "exit 1", resume: "exit 1", prompt: "first", ...quiet });
+  assert.deepEqual([r.result, r.exit, r.note, r.attempts], ["fail", EXIT.fail, "the agent did no work", 1]);
+  assert.equal(existsSync(sessionFile(f)), false);
+  rmSync(f.root, { recursive: true });
+});
+
+test("run gives ONUS_SESSION: a new id with the start command, the same id with the continue command", () => {
+  const f = locked();
+  const start = 'echo "start $ONUS_SESSION" >> ../calls-$(basename "$PWD"); echo half > app.txt';
+  const resume = 'echo "continue $ONUS_SESSION" >> ../calls-$(basename "$PWD"); echo "$ONUS_PROMPT" > told.log; echo hello > app.txt';
+  run(f.root, "s1", { start, resume, prompt: "first", max: 1, ...quiet });
+  const id = readFileSync(sessionFile(f), "utf8").trim();
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  const r = run(f.root, "s1", { start, resume, prompt: "first", max: 1, ...quiet });
+  assert.equal(r.result, "pass");
+  const calls = join(f.root, "..", `calls-${f.root.split("/").pop()}`);
+  assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [`start ${id}`, `continue ${id}`]);
+  assert.match(readFileSync(join(f.root, "told.log"), "utf8"), /Not passed: 1-hello\.sh/);
+  rmSync(f.root, { recursive: true });
+  rmSync(calls);
 });
 
 /** A pull request to `base`: the locked fixture, the work, and the committed evidence. */

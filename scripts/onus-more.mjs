@@ -8,6 +8,7 @@
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -47,6 +48,19 @@ export function runLog(root, sprint, { state, result, failing, found, blocked })
   if (result === "fail" && blocked) return { path, repeat: false, result: "blocked", note: "see BLOCKED.md", stuck: key };
   if (same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) return { path, repeat: false, result: "blocked", note: "no progress", stuck: key };
   return { path, repeat: false, result, note: "", stuck: key };
+}
+
+/**
+ * The session id of a sprint for `onus run` ($ONUS_SESSION): a UUID in `onus-session-<sprint>` of the git folder, where
+ * no commit takes it. With no id there, one is made now (`fresh`: the start command); with one, the continue command.
+ */
+export function session(root, sprint) {
+  const path = resolve(root, git(root, "rev-parse", "--git-path", `onus-session-${sprint}`));
+  const id = existsSync(path) ? readFileSync(path, "utf8").trim() : "";
+  if (id) return { path, id, fresh: false };
+  const made = randomUUID();
+  writeFileSync(path, `${made}\n`);
+  return { path, id: made, fresh: true };
 }
 
 /**
