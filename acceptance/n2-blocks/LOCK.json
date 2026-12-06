@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "sprint": "n2-blocks",
+  "request": "Plan `docs/plans/assurance-layer.md`, revision 11, part C, item 4: `onus probe --blocks`.\n\nWith `--blocks`, `onus probe` also does this, in the copy of the head: for each paragraph that holds lines that the sprint added (the work of the sprint as `onus probe` finds it), remove those lines, run the locked checks of the sprint, and put the lines back. A paragraph is a run of lines with no empty line. The report gives each check that no paragraph changes, with the words \"it passes whatever these files say\", and the count of paragraphs that no check depends on. It changes no result and no file of the repository. Its exit is 0. The code is in `scripts/onus-probe.mjs`. Each new rule has a test in `scripts/`. `scripts/onus.mjs` stays at 360 lines at most.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 131 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 753.891086\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 132 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 288.726552\n  type: 'test'\n  ...\n1..132\n# tests 132\n# suites 0\n# pass 131\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 34000.071813"
+  },
+  "files": {
+    "1-reports.mjs": "6423e2d2a64f5aacbce25d96f8289ed1887b0d0df801b00020457ae55e20da8d",
+    "2-all-checks.mjs": "e7fa4865fa24fb5641e65866bf66fc51e10ad2c3dcaa27965790f45c6d56e776",
+    "3-paragraphs.mjs": "e91c13a1dbe778c2c43d827606064c34d17f5f1301abf0844d921743f123f206",
+    "4-no-change.mjs": "3b9a9828793d746e6ac48555a3bb58fc2c087a7e38a3c23fd21430fd850c720e",
+    "5-exit-zero.mjs": "2d89ba2c9a0e2c0ab7d544213a9eb41deacd604fec8f6849aea343c8538939a6",
+    "6-code-in-probe.mjs": "5350915a85c506861ea121362f324286c7f292e1a6d5d946808bc0f48cfaa43d",
+    "7-rule-tests.mjs": "3f91254ebde12d824bc0a45ae634949de351bf03dd9bb6f0a3daffeedb5634b8",
+    "COVERAGE.md": "2eb94718bad416e69270ba25a4bfefe51aa9f70edab591589514802719ea2285",
+    "REQUEST.md": "6f357107b0b16950af0eeade2e751ce8bebcf5a150fa9ae2dae251d68843434b",
+    "lib.mjs": "d36cac389b03b3aafd57c66c4a27ebb2a64246a14a5cd704614f36f4a8413c6a"
+  },
+  "checks": [
+    {
+      "file": "1-reports.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe s1 --blocks: the report does not give 2-free.sh, 3-keep.sh with the words \"it passes whatever these files say\"\nprobe: s1: 2 of 4 files of the work have no check that depends on them (0.1 s)\n  c.txt\n  notes.txt"
+    },
+    {
+      "file": "2-all-checks.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe s1 --blocks: the report does not give 3-free.sh with the words \"it passes whatever these files say\"\nprobe: s1: 1 of 3 files of the work have no check that depends on them (0.7 s)\n  extra.txt"
+    },
+    {
+      "file": "3-paragraphs.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe s1 --blocks: no line of the report that says \"paragraph\" gives the count 2\nprobe: s1: 0 of 1 files of the work have no check that depends on them (0.0 s)"
+    },
+    {
+      "file": "4-no-change.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe s1 --blocks: the report does not give 2-free.sh, 3-keep.sh with the words \"it passes whatever these files say\"\nprobe: s1: 2 of 4 files of the work have no check that depends on them (0.1 s)\n  c.txt\n  notes.txt"
+    },
+    {
+      "file": "5-exit-zero.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe --base main --blocks: exit 1, wanted 0\nonus: usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>]"
+    },
+    {
+      "file": "6-code-in-probe.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe s1 --blocks with scripts/onus-probe.mjs: the report does not give 2-free.sh, 3-keep.sh with the words \"it passes whatever these files say\"\nprobe: s1: 2 of 4 files of the work have no check that depends on them (0.1 s)\n  c.txt\n  notes.txt"
+    },
+    {
+      "file": "7-rule-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: 0 tests in onus-changed.test.mjs, onus-probe-run.test.mjs, onus-probe.test.mjs have names that say \"block\" or \"paragraph\"; wanted at least 3 (one for each new rule)"
+    }
+  ],
+  "added": []
+}

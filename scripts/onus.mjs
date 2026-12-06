@@ -24,6 +24,7 @@ const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
 /** A line that switches tests off or narrows the run. */
 const TEST_MARK = /\.(skip|only|todo)\b|\bx(it|describe)\(|@pytest\.mark\.skip|\bt\.Skip\(/;
+export const isTest = (f) => TEST_FILE.test(f) && !f.startsWith("acceptance/") && !f.startsWith("evidence/");
 const UNLOCKED = new Set(["LOCK.json", "BLOCKED.md"]);
 const BLOCKED_FIELDS = ["criterion", "missing", "tried"];
 
@@ -138,7 +139,6 @@ function tamper(root, sprint, current, { base }) {
   for (const f of walk(root, dir)) if (!UNLOCKED.has(f) && !current.files[f]) found.push(`not locked: ${f} (add a check with --add)`);
   // The plan may say that a part goes away, tests and all: `lock --removes <path>`.
   const planned = (f) => (current.removes ?? []).some((p) => f === p || f.startsWith(p.endsWith("/") ? p : `${p}/`));
-  const isTest = (f) => TEST_FILE.test(f) && !f.startsWith("acceptance/") && !f.startsWith("evidence/");
   for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f)) found.push(`test file deleted: ${f}`);
   // Lines added to test files since the plan commit. A moved or copied file has no added line (-M -C).
   let file = "";
@@ -277,7 +277,7 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
 }
 
 /** Commands that live beside this file, in onus-more.mjs: the gate and the additions. */
-const MORE = ["ci", "note", "tokens", "spec", "workflow"];
+const MORE = ["ci", "probe", "note", "tokens", "spec", "workflow"];
 
 let VERSION = "unknown"; try { VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version; } catch { /* a copy with no package.json */ }
 

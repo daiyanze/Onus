@@ -1,0 +1,10 @@
+- not covered: Plan `docs/plans/assurance-layer.md`, revision 11, part C, item 5, and the words for the new commands.
+- not verified: 1. `.github/workflows/onus-verify.yml` gives its `setup` input to `onus ci` as `--setup`, and still runs it in the checkout first. (It holds at the head already, so no check can fail on it now. Check 3 runs the steps of the job verify from the file and sees both, as a guard; no check can run GitHub Actions.)
+- not verified: 2. `onus-verify.yml` gets the inputs `probe` and `blocks` (each `false` by default) and a second job, `probe`, after `verify`. (Checks 1 and 2 read the workflow file and run its steps' scripts with the expressions evaluated by the check; no check can run GitHub Actions.)
+- not verified: The job runs `onus probe --base <base>` (with `--blocks` when `blocks` is true, and with `--setup`). (Check 2 runs the steps' scripts with a recorded `node`, not the real `onus probe` on the runner.)
+- not verified: It can fail with no effect on the gate. (Check 3 sees that no job needs `probe` and that `verify` reads nothing of it; no check sees the statuses on GitHub.)
+- not verified: It has its own time limit and writes the report to the job summary. (Check 3 reads `timeout-minutes`; check 2 sees the report in the file `GITHUB_STEP_SUMMARY` of the emulated run, not on GitHub.)
+- not verified: The status `onus / verify` does not wait for it. (Check 3 reads the `needs` of each job; no check sees the statuses on GitHub.)
+- not verified: The caller of this repository, `.github/workflows/onus.yml`, sets `probe: true`. (Check 4 reads the file; no check can run GitHub Actions.)
+- not verified: Its `setup` links the packages of the checkout when `ONUS_ROOT` is set, and installs them when it is not. (Check 4 runs the command; the package manager is recorded and not run, as there is no network.)
+- not verified: They stay short and in ASD-STE100 style. (Check 5 sees a line limit and sentences of 25 words at most; only a person can judge the style.)

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "sprint": "n2-setup",
+  "request": "Plan `docs/plans/assurance-layer.md`, revision 11, part C, items 1 and 6.\n\n`onus ci --setup \"<command>\"` runs the command in each clean copy that `onus ci` makes, before a check or a test runs in that copy. The command runs with the variable `ONUS_ROOT`, the path of the repository, so that a project can link its installed packages into the copy and not install them again. If the setup fails, the sprint is `fail`, with a line that names the copy. A kept check (`--keep`) that needs an installed package (a package in the repository's `node_modules`, which git does not hold): `onus ci` with a `--setup` command that links `node_modules` passes it; with no `--setup`, the result is tamper, as today. The new code is in a new file, `scripts/onus-probe.mjs`, and the `plugin` script of `package.json` puts that file in the plugin. Each new rule has a test in `scripts/`. `scripts/onus.mjs` stays at 360 lines at most.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 110 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 630.327693\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 111 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 284.635385\n  type: 'test'\n  ...\n1..111\n# tests 111\n# suites 0\n# pass 110\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 26259.392998"
+  },
+  "files": {
+    "1-setup-in-each-copy.mjs": "712e3b3deb15be22202fe68c0a53bde1f246651ec152caa5ef4ac8ade5cf9500",
+    "2-onus-root.mjs": "1b3bf883a1f7cab05d73d7877fa41967919ca4d5979b434fc4d2e93194f133b8",
+    "3-setup-fails.mjs": "1177bb925bacf456bac5d926a7630651654a8dace8b02628012c01932300c946",
+    "4-kept-check-packages.mjs": "5736e0eabb92a198e7981147ce00c1b8e88279b77bf2b4c85a6c57c135d48b41",
+    "5-probe-file-plugin.mjs": "a0e0050980b24143eb7de373a397ce0eef18a0bce543a92d8d88e9f73db29d44",
+    "6-rule-tests.mjs": "4a06c7bb78e4af055ab39e5f20300a6f9f8094eb1e317cd0fa203261808ea566",
+    "COVERAGE.md": "4917b51dc40c07ae783a0f24e89442434ab296e6f1357839198ffd101ad56793",
+    "REQUEST.md": "6635d6f743825d6224c3c5ada3e7b2888e94cd9117cc972310f4c6d8e7745221",
+    "lib.mjs": "317531c23d7e8534a99cde9fcf18df750a7d44c9b21ec8dbec9c04b2e643a816"
+  },
+  "checks": [
+    {
+      "file": "1-setup-in-each-copy.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the setup did not run in the copy /tmp/onus-plan-ypJ0QE; log: [{\"kind\":\"check\",\"dir\":\"/tmp/onus-n2-f23EPg\"},{\"kind\":\"check\",\"dir\":\"/tmp/onus-plan-ypJ0QE\"},{\"kind\":\"check\",\"dir\":\"/tmp/onus-n2-f23EPg\"},{\"kind\":\"check\",\"dir\":\"/tmp/onus-plan-Ioq6Jg\"}]"
+    },
+    {
+      "file": "2-onus-root.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the setup command did not run"
+    },
+    {
+      "file": "3-setup-fails.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the setup command did not run (exit 0, \"ci: pass, 1 sprint in this pull request: s1\")"
+    },
+    {
+      "file": "4-kept-check-packages.mjs",
+      "failExit": 1,
+      "failOutput": "not met: with --setup that links node_modules (ci: s1: tamper |   tamper: a kept check fails at the plan commit: 1-uses-foo.mjs | ci: tamper, 1 sprint in this pull request: s1): wanted exit 0 and a last line \"ci: pass...\", got exit 2 and \"ci: tamper, 1 sprint in this pull request: s1\""
+    },
+    {
+      "file": "5-probe-file-plugin.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no file scripts/onus-probe.mjs"
+    },
+    {
+      "file": "6-rule-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no test file in scripts/ imports ./onus-probe.mjs"
+    }
+  ],
+  "added": []
+}

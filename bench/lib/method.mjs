@@ -23,7 +23,9 @@ export const ARMS = {
 };
 
 /** The files of the core that a `gate` or `examine` workspace gets. */
-const CORE = ["skills/onus", "scripts/onus.mjs", "scripts/onus-more.mjs"];
+const CORE = ["skills/onus", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs"];
+/** A part of the core that a method of an older ref does not have (onus-probe.mjs came in N2). */
+const LATER = ["scripts/onus-probe.mjs"];
 
 /** Where the skills of the old arms are since the product kept only its three skills. Older refs have them in `skills/`. */
 const LEGACY = "bench/legacy/skills";
@@ -76,13 +78,13 @@ export const onusScript = (method) => join(method.dir, "core/scripts/onus.mjs");
  */
 export function install(method, workspace) {
   const core = join(method.dir, "core");
-  for (const f of CORE) if (!existsSync(join(core, f))) throw new Error(`no ${f} in ${method.ref}: the arms gate and examine need the core`);
+  for (const f of CORE) if (!LATER.includes(f) && !existsSync(join(core, f))) throw new Error(`no ${f} in ${method.ref}: the arms gate and examine need the core`);
   mkdirSync(join(workspace, ".claude/skills"), { recursive: true });
   cpSync(join(core, "skills/onus"), join(workspace, ".claude/skills/onus"), { recursive: true });
   mkdirSync(join(workspace, ".agents"), { recursive: true });
   symlinkSync("../.claude/skills", join(workspace, ".agents/skills"));
   mkdirSync(join(workspace, "scripts"), { recursive: true });
-  for (const f of CORE.slice(1)) cpSync(join(core, f), join(workspace, f));
+  for (const f of CORE.slice(1)) if (existsSync(join(core, f))) cpSync(join(core, f), join(workspace, f));
   const hook = { hooks: { Stop: [{ hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/scripts/onus.mjs" verify --hook' }] }] } };
   writeFileSync(join(workspace, ".claude/settings.json"), `${JSON.stringify(hook, null, 2)}\n`);
   const added = [".claude/skills", ".claude/settings.json", "scripts"];
