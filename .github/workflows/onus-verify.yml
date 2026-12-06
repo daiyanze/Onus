@@ -1,8 +1,11 @@
 name: onus-verify
 
-# Reusable: the gate of a pull request. It runs `onus ci` at the PR head:
-# `onus verify <sprint> --base <base> --require-evidence` for each sprint
-# that the pull request touches. The result of the job is the one status.
+# Reusable: the gate of a pull request. It runs `onus ci` at the PR head.
+# The base of the pull request goes to `onus ci`, which finds the sprints
+# that the pull request touches. For each one it runs
+# `onus verify <sprint> --require-evidence` and the plan proof (each check
+# of the first lock fails in a clean copy of the plan commit). The result
+# of the job is the one status.
 #
 # Call it from a workflow that runs on pull_request_target, on the default
 # branch. GitHub takes the caller from the default branch for each pull
