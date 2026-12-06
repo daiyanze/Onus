@@ -479,6 +479,26 @@ export function coverage(root, sprint) {
   return { open, text: open.length ? `, ${count("covered")} not covered, ${count("verified")} not verified` : "" };
 }
 
+/**
+ * The size of the work: lines added, lines removed and files changed from the plan commit to HEAD, with
+ * acceptance/ and evidence/ not counted. A moved file is one file (-M); a binary file counts no lines. Null with
+ * no plan commit. The size is a fact in the evidence: it changes no result.
+ */
+export function diffSize(root, plan) {
+  const out = plan && tryGit(root, "diff", "--numstat", "-M", plan, "HEAD", "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
+  if (out === null || out === undefined) return null;
+  const size = { added: 0, removed: 0, files: 0 };
+  for (const l of lines(out)) {
+    const [a, r] = l.split("\t");
+    size.added += Number(a) || 0;
+    size.removed += Number(r) || 0;
+    size.files++;
+  }
+  return size;
+}
+/** The size line of the evidence, or null. */
+export const sizeLine = (s) => s && `Size: ${s.added} lines added, ${s.removed} removed, ${s.files} files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)`;
+
 /** The states of a request, as `onus status` gives them. */
 export const STATUS = { open: "not locked", locked: "locked", verified: "verified", merged: "merged" };
 const isAncestor = (root, a, b) => tryGit(root, "merge-base", "--is-ancestor", a, b) !== null;
