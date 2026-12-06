@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, lockRules, planWorkflowFaults, refuse, runLog, runTests, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, lockRules, planWorkflowFaults, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -255,21 +255,25 @@ export function nextPrompt(sprint, r) {
 }
 
 /**
- * The loop outside the agent: start it, verify when it exits, and continue the
- * same session with what did not pass. Ends at pass, blocked, or `max` starts.
+ * The loop outside the agent: verify first (pass or blocked: 0 starts, so a timer may call it again), then start the
+ * agent, verify when it exits, and continue the same session ($ONUS_SESSION) with what did not pass. Ends at pass,
+ * blocked, `max` starts, or an exit that left the state as it was (fail: the agent did no work; the id goes).
  * `start` and `resume` are shell commands; the prompt is in $ONUS_PROMPT.
  */
 export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptions = {}, say = console.log } = {}) {
-  let r = null;
-  for (let attempt = 1; attempt <= max; attempt++) {
-    const text = attempt === 1 ? prompt : nextPrompt(sprint, r);
-    say(`onus run: start ${attempt} of at most ${max}`);
-    spawnSync("sh", ["-c", attempt === 1 ? start : resume], { cwd: root, stdio: "inherit", env: { ...process.env, ONUS_PROMPT: text, ONUS_SPRINT: sprint } });
+  let r = verify(root, sprint, verifyOptions);
+  const done = () => r.result === "pass" || r.result === "blocked";
+  say(`onus run: verify ${r.result}${r.note ? ` (${r.note})` : ""}`);
+  for (let attempt = 1; attempt <= max && !done(); attempt++) {
+    const s = session(root, sprint), before = r.state;
+    say(`onus run: start ${attempt} of at most ${max}${s.fresh ? "" : " (continue)"}`);
+    spawnSync("sh", ["-c", s.fresh ? start : resume], { cwd: root, stdio: "inherit", env: { ...process.env, ONUS_PROMPT: s.fresh ? prompt : nextPrompt(sprint, r), ONUS_SPRINT: sprint, ONUS_SESSION: s.id } });
     r = verify(root, sprint, verifyOptions);
     say(`onus run: verify ${r.result}${r.note ? ` (${r.note})` : ""}`);
-    if (r.result === "pass" || r.result === "blocked") return { ...r, attempts: attempt };
+    if (done()) return { ...r, attempts: attempt };
+    if (before && r.state === before) { rmSync(s.path, { force: true }); return { ...r, result: "fail", exit: EXIT.fail, note: "the agent did no work", attempts: attempt }; }
   }
-  return { ...r, attempts: max, note: `stopped after ${max} starts` };
+  return done() ? { ...r, attempts: 0 } : { ...r, attempts: max, note: `stopped after ${max} starts` };
 }
 
 /** Commands that live beside this file, in onus-more.mjs: the gate and the additions. */
