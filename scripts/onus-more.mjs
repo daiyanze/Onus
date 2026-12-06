@@ -1,7 +1,8 @@
 // Onus, beside the core: the gate of a pull request and the additions.
 // scripts/onus.mjs hands the command line to `main` here.
 //
-//   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches; the memory keeps each lock it saw
+//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
+//   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
@@ -13,7 +14,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, NO_PROGRESS, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, Stop, flag, git, isTest, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+// The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
+const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
+const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
 
 /**
  * The state of the work: the git tree id of the work tree as it is (each file that git does not ignore, tracked or
@@ -165,15 +169,20 @@ function foreignLock(memory, sprint, chain) {
   return readdirSync(memory).some((f) => f.startsWith(`${sprint}.`) && /^[0-9a-f]{40,64}$/.test(f.slice(sprint.length + 1)) && !known.has(f.slice(sprint.length + 1)));
 }
 
-/** Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there. */
-function provePlan(root, sprint, first, timeoutMs) {
+/**
+ * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there.
+ * The setup (`onus ci --setup`, onus-probe.mjs) runs in the copy first; when it fails, no check runs and `setup` names the copy.
+ */
+function provePlan(root, sprint, first, timeoutMs, setup = null) {
   const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
   try {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
+    const fault = setup ? (probe ? probe.setupFault(dir, root, setup, timeoutMs) : NO_PROBE) : null;
+    if (fault) return { faults: [], setup: fault };
     const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
     // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there.
     const wrong = checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass !== Boolean(c.keep));
-    return [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))];
+    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], setup: null };
   } finally {
     tryGit(root, "worktree", "remove", "--force", dir);
     rmSync(dir, { recursive: true, force: true });
@@ -240,6 +249,15 @@ export function planWorkflowFaults(root, plan, name) {
   return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
 }
 
+/** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
+export function touched(root, base) {
+  const from = tryGit(root, "merge-base", base, "HEAD");
+  if (!from) throw new Stop(`no common commit with ${base}`);
+  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
+  const names = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
+  return { changed, sprints: [...new Set(names)].sort() };
+}
+
 /**
  * The gate of a pull request, run at its head: verify each sprint that the
  * diff from `base` touches, with the evidence required, and prove its plan commit. `memory` is a folder
@@ -247,12 +265,8 @@ export function planWorkflowFaults(root, plan, name) {
  * commit that is made again by rewritten history is tamper, and the id of each lock that a run that was not tamper
  * saw (`<sprint>.<id>`), which must be a version of the lock in the history.
  */
-export function ci(root, { base, memory = null, requireSprint = false, timeoutMs = 120_000, say = console.log } = {}) {
-  const from = tryGit(root, "merge-base", base, "HEAD");
-  if (!from) throw new Stop(`no common commit with ${base}`);
-  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
-  const touched = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
-  const sprints = [...new Set(touched)].sort();
+export function ci(root, { base, memory = null, requireSprint = false, setup = null, timeoutMs = 120_000, say = console.log } = {}) {
+  const { changed, sprints } = touched(root, base);
   const results = sprints.map((sprint) => {
     const note = memory ? join(memory, sprint) : null;
     const first = firstLock(root, sprint);
@@ -262,13 +276,21 @@ export function ci(root, { base, memory = null, requireSprint = false, timeoutMs
     const chain = memory ? lockVersions(root, sprint) : null;
     const foreign = memory ? foreignLock(memory, sprint, chain) : false;
     const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false });
-    const early = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs) : [];
-    const result = forged || foreign || early.length ? "tamper" : r.result;
+    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], setup: null };
+    const early = proof.faults;
+    // A setup that fails proves nothing about the plan commit: the sprint is fail, not tamper.
+    let result = forged || foreign || early.length ? "tamper" : proof.setup ? "fail" : r.result;
+    // The changed test files (onus-probe.mjs): for a sprint that passes, whose lock has a test command whose tests
+    // passed at the lock (no testsAtLock: passed), a test file of the plan commit that the work changed must fail before the work.
+    const planLock = first && result === "pass" && probe ? JSON.parse(git(root, "show", `${first.plan}:${first.rel}`)) : null;
+    const tested = planLock?.tests && (planLock.testsAtLock?.exit ?? 0) === 0 ? probe.changedTests(root, { plan: first.plan, tests: planLock.tests, isTest, setup, timeoutMs }) : { tamper: [], notes: [], setup: null };
+    if (tested.tamper.length) result = "tamper";
+    else if (tested.setup) result = "fail";
     // A run that is not tamper keeps the id of the lock at the head: `<memory>/<sprint>.<id>`, an empty file.
     const head = chain && result !== "tamper" ? tryGit(root, "rev-parse", "--verify", "-q", `HEAD:${chain.rel}`) : null;
     if (head) { mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, `${sprint}.${head}`), ""); }
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
-    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : [])].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`))) say(`  ${line}`);
+    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
     return result;
   });
   // A sprint note that the pull request changes must be a good note.
@@ -453,10 +475,18 @@ export function main(command, args, root, timeoutMs) {
   if (command === "ci") {
     const base = flag(args, "--base");
     const memory = flag(args, "--memory");
-    if (!base) throw new Stop("usage: onus ci --base <ref> [--memory <dir>] [--require-sprint]");
-    const r = ci(root, { base, memory, requireSprint: flag(args, "--require-sprint", false), timeoutMs });
+    const setup = flag(args, "--setup");
+    if (!base) throw new Stop("usage: onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup \"<command>\"]");
+    const r = ci(root, { base, memory, requireSprint: flag(args, "--require-sprint", false), setup, timeoutMs });
     console.log(`ci: ${r.result}, ${r.sprints.length} ${r.sprints.length === 1 ? "sprint" : "sprints"} in this pull request${r.sprints.length ? `: ${r.sprints.join(", ")}` : ""}`);
     return r.exit;
+  }
+  if (command === "probe") {
+    if (!probe) throw new Stop("onus probe needs scripts/onus-probe.mjs beside scripts/onus.mjs");
+    const base = flag(args, "--base"), setup = flag(args, "--setup"), blocks = flag(args, "--blocks", false), [sprint] = args;
+    if (!base === !sprint) throw new Stop("usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>] [--blocks]");
+    probe.probe(root, base ? touched(root, base).sprints : [sprint], { runCheck, setup, timeoutMs, blocks });
+    return 0;
   }
   if (command === "tokens") {
     const [sprint, ...files] = args;

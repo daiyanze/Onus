@@ -56,7 +56,7 @@
 | `onus lock <sprint>` | 锁定检查，每条当下必须失败，且须自行结束并给出退出码（超时、信号、无法启动、退出码 0 却无输出，均被拒绝）。`--tests` 在锁定时运行一次测试，结果存入锁（`testsAtLock`）。参数：`--tests`、`--no-tests`、`--add`、`--symptom`、`--removes`、`--approach`。`--keep <file>`：当下就通过的行为检查，仅限 `refactor` approach。`--workflow <name>`：没有合适的 workflow 时项目自建的 `.onus/workflows/<name>.md`，plan commit 必须包含它 |
 | `onus verify <sprint>` | 运行检查并写证据。退出码 0 通过、1 失败、2 tamper、3 blocked。`--hook` 用于 Stop hook |
 | `onus run <sprint>` | agent 外面的循环：启动、验证、续接，直到通过或 blocked |
-| `onus ci --base <ref>` | PR 的门禁：它触及的每个 sprint、plan commit、sprint 说明 |
+| `onus ci --base <ref>` | PR 的门禁：它触及的每个 sprint、plan commit、sprint 说明。`--setup "<command>"` 在每个干净副本中运行该命令，`ONUS_ROOT` 为仓库路径（例如 `ln -s "$ONUS_ROOT/node_modules" node_modules`） |
 | `onus tokens <sprint> <files>` | 每部分花了多少 token、买到了什么（Claude Code 的会话记录） |
 | `onus note <file>` | 检查 sprint 说明：40 行以内、各部分齐全、证据文件存在 |
 | `onus spec` | 检查 `acceptance/SPEC.md`，即 spec 调查的结果 |

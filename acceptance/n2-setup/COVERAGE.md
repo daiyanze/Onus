@@ -1,0 +1,4 @@
+- not covered: Plan `docs/plans/assurance-layer.md`, revision 11, part C, items 1 and 6.
+- not verified: `onus ci --setup "<command>"` runs the command in each clean copy that `onus ci` makes, before a check or a test runs in that copy. (Check 1 sees the setup before the checks; no copy runs project tests in this request, so no check sees the order before a test.)
+- not verified: The new code is in a new file, `scripts/onus-probe.mjs`, and the `plugin` script of `package.json` puts that file in the plugin. (Check 5 sees the file, an import of it and the built plugin; it cannot see that all the new code is in that file.)
+- not verified: Each new rule has a test in `scripts/`. (Check 6 sees a passing test file that imports onus-probe.mjs and names the setup; it cannot map each rule to a test.)
