@@ -13,19 +13,19 @@ is there, else the plugin folder, two folders up.
 
 ## Steps
 
-1. **Branch.** Give the work a short name, `<sprint>` (lower case, no
-   spaces). Make the branch `onus/<sprint>` from the base branch.
+1. **Branch.** A session that starts on a sprint branch runs `onus status`
+   first. Give the work a short name, `<sprint>` (lower case, no spaces).
+   Make the branch `onus/<sprint>` from the base branch.
 2. **Workflow.** The project's own are in `.onus/workflows/`; look there
    first. Beside this file: `workflows/feature.md` for new behaviour,
    `bugfix.md` for a reported defect, `examine.md` to judge a PR or a diff.
-   `feature` is the default only when the request asks for new behaviour. No
-   workflow fits: copy `workflows/TEMPLATE.md` to
-   `.onus/workflows/<name>.md` and fill its five parts until `onus workflow`
-   accepts it; lock with `--workflow <name>`. Then read the approaches
-   index: `.onus/approaches/INDEX.md` first, then `approaches/INDEX.md`
-   beside this file. A line fits: you read only its index line and do not
-   open the approach file; the writer opens it and copies only its Steps
-   into the task list. Else: no approach.
+   `feature` is the default only for new behaviour. No workflow fits: copy
+   `workflows/TEMPLATE.md` to `.onus/workflows/<name>.md` and fill its five
+   parts until `onus workflow` accepts it; lock with `--workflow <name>`.
+   Then read the approaches index: `.onus/approaches/INDEX.md` first, then
+   `approaches/INDEX.md` beside this file. A line fits: you read only its
+   index line and do not open the approach file; the writer opens it and
+   copies only its Steps into the task list. Else: no approach.
 3. **Author.** Start a subagent with no context from you. Give it only the
    request word for word, the repository path, the name `<sprint>`, "The
    author's brief" below, and the approach file's path: the author reads

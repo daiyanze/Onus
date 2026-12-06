@@ -26,14 +26,14 @@ A report ends with **Method notes**: one line per note, or `none`. A real
 next step goes just before it.
 
 A small task takes 3 lines or fewer, a change or a plan 15 or fewer, a run
-report 30 or fewer. Longer content goes in `.runs/<date>-<skill>-report.md`
-or the PR, and the message links it.
+report 30 or fewer. Longer content goes in the PR or in
+`evidence/<sprint>.md`, and the message links it.
 
 A list has 6 items or fewer, one line each, with no nesting. A table has 3
 columns or fewer. Do not paste logs, diffs or files.
 
-A review comment follows the `cross-examine` skill, step 7, instead of
-these limits.
+A finding of the `examine` workflow is a check that fails, as
+`skills/onus/workflows/examine.md` says, not a long comment.
 
 Under **Checked**, name the command that ran and what it printed, or "not
 checked" and why. Write uncertainty once. Do not recap the steps you took.

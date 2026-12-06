@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sprint": "g3-size",
+  "request": "Plan `docs/plans/assurance-layer.md`, revision 10, \"Status, size and records\", item 3.\n\n`onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. The new code is in `scripts/onus-more.mjs` or `scripts/onus-probe.mjs`; `scripts/onus.mjs` stays at 360 lines at most. Each new rule has a test in `scripts/`.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 145 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 740.10517\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 146 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 286.640979\n  type: 'test'\n  ...\n1..146\n# tests 146\n# suites 0\n# pass 145\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 38279.793588"
+  },
+  "files": {
+    "1-size-line.mjs": "cbc9c005ed8d145df7e76e83911e57be8cc5ecb91b31b29f4ffd9eaa48bc3cea",
+    "2-no-limit.mjs": "4946026a72ca175311626f31f1c4eacec08a4b25ebf5d5336a5a47e4d08126ed",
+    "3-code-place.mjs": "2886a6071a6025bc1bb91eb3be185fdef728f847ba5c9d0b370a4d61a964bcd8",
+    "4-rule-tests.mjs": "41cd84228a4983748127604c62bd0911c79eee58645aa8081e68d2c3a0fe7b9b",
+    "COVERAGE.md": "43bb25d8dba832da4bfb94708cd50167397d613a6c9308aed56b51146c92934f",
+    "REQUEST.md": "b041b0b709e79be1e5e18b04423f03927bf084f64df2e5f5e3dad0f3becbaae9",
+    "lib.mjs": "48b87ac1ffd74dcecb95410b0a86d037658f13fb35ea94af73734bcbf2e928ae"
+  },
+  "checks": [
+    {
+      "file": "1-size-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: after work A, the evidence has 0 lines that give 9 lines added, 5 removed, 2 files changed; wanted 1. Lines with a file count: []"
+    },
+    {
+      "file": "2-no-limit.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the evidence has 0 lines that give 2459 lines added, 10 removed, 61 files changed; wanted 1. Lines with a file count: []"
+    },
+    {
+      "file": "3-code-place.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus verify gave exit 0 and no size line of 9 added, 5 removed, 2 files"
+    },
+    {
+      "file": "4-rule-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: 0 tests in the files that import onus-more.mjs or onus-probe.mjs have names that say \"size\"; wanted at least 2 (one for each rule)"
+    }
+  ],
+  "added": []
+}
