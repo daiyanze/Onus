@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sprint": "g3-records",
+  "request": "Plan `docs/plans/assurance-layer.md`, revision 10, \"Status, size and records\", items 4 and 5, as revision 11, part F, changes them.\n\n1. `VALIDATION.md` gets a section on the core as it is now. It says what the evidence files (`evidence/*.md`) show and what no run has shown. The trial runs of `onus run` and the first night (revision 11, part G) are \"not run\".\n2. The table \"Status of each part\" of `VALIDATION.md` marks each part that no longer ships.\n3. `output-styles/onus.md` names no skill and no folder that is gone. Today it names the skill `cross-examine` and the folder `.runs/`.\n4. The README rows of `onus run` stay \"not confirmed yet\".\n5. `VALIDATION.md` and the README name Breaker Delta only as the past of the method. This change adds no new link to that project.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 140 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 670.991088\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 141 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 297.772446\n  type: 'test'\n  ...\n1..141\n# tests 141\n# suites 0\n# pass 140\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 37432.743332"
+  },
+  "files": {
+    "1-core-now.mjs": "8197a384c5bdf8d7fd4c3b6d5436bb775a2a269dbf7f742bf6f93b17436d77c7",
+    "2-status-marks.mjs": "b31957ec61ae5178c569efef7b26e89bd259c9f4c39a371e2bb6dd517133a42b",
+    "3-output-style.mjs": "8c06f1f0385769fed33be4b7c026112b278e6bb17a4ae2276d6f9a5c0b817f68",
+    "COVERAGE.md": "c08ff4507388029de234cb858ce12c51446ff946b92198f8718d49072f4d8ea9",
+    "REQUEST.md": "e55817005970b5efa5e7d08345e8da9e5357c0d58ac4d4385ac82033896ee402",
+    "lib.mjs": "ff718fcd1bd2f21cfdfa7b2d01051bdceef5167207db718bf10aacfc918ede8e"
+  },
+  "checks": [
+    {
+      "file": "1-core-now.mjs",
+      "failExit": 1,
+      "failOutput": "not met: VALIDATION.md has no new \"## \" section"
+    },
+    {
+      "file": "2-status-marks.mjs",
+      "failExit": 1,
+      "failOutput": "not met: 12 of 12 rows of parts that no longer ship have no mark: The loop, PR format, lessons rules (`docs/developm; `cross-examine` (named `review` there, `pr-review`; `cross-examine`: a line per acceptance criterion; `cross-examine`: a verdict covers one commit; late; `cross-examine`: the exact posting command, and re; `take-case` (named `next` there); `docket` (named `long-run` there); `docket`: merging under the owner's grant; `charter` (named `adopt` in this repository at fir; `evidence-kit` (named `make-verify-skill` in this ; `brief`; `check-plan.mjs` (`brief`'s plan check)"
+    },
+    {
+      "file": "3-output-style.mjs",
+      "failExit": 1,
+      "failOutput": "not met: output-styles/onus.md names what is gone: the skill cross-examine (\"cross-examine\"); the folder .runs/; the path .runs/<date>-<skill>-report.md (no .runs in git)"
+    }
+  ],
+  "added": []
+}
