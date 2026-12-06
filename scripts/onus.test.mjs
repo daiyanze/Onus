@@ -183,12 +183,64 @@ test("blocked needs the three fields", () => {
   rmSync(f.root, { recursive: true });
 });
 
-test(`${NO_PROGRESS} runs with the same failing set stop the run`, () => {
+test(`${NO_PROGRESS} runs on ${NO_PROGRESS} states with the same failing set stop the run`, () => {
   const f = locked();
-  for (let i = 1; i < NO_PROGRESS; i++) assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  for (let i = 1; i < NO_PROGRESS; i++) { f.put("app.txt", `try ${i}\n`); assert.equal(verify(f.root, "s1").exit, EXIT.fail); }
+  f.put("app.txt", "try again\n");
   const r = verify(f.root, "s1");
   assert.equal(r.exit, EXIT.blocked);
   assert.equal(r.note, "no progress");
+  assert.equal(logOf(f).length, NO_PROGRESS);
+  // A run on the state of the last line gives its result and note, and writes no line.
+  assert.equal(verify(f.root, "s1").note, "no progress");
+  assert.equal(logOf(f).length, NO_PROGRESS);
+  rmSync(f.root, { recursive: true });
+});
+
+/** The lines of the run log for sprint s1. */
+const logOf = (f) => { const p = join(f.root, f.git("rev-parse", "--git-path", "onus-log.jsonl").trim()); return existsSync(p) ? readFileSync(p, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []; };
+/** The tree id of the work tree with no evidence/, through a temporary index. */
+const treeOf = (f) => { const env = { ...process.env, GIT_INDEX_FILE: join(mkdtempSync(join(tmpdir(), "onus-i-")), "index") }; const g = (...a) => execFileSync("git", a, { cwd: f.root, env, encoding: "utf8" }).trim(); g("add", "-A", "--", ".", ":(exclude)evidence"); return g("write-tree"); };
+
+test(`runs on the same files give fail and write one log line, with the state`, () => {
+  const f = locked();
+  for (let i = 0; i < NO_PROGRESS + 1; i++) assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  const log = logOf(f);
+  assert.equal(log.length, 1);
+  assert.equal(log[0].state, treeOf(f));
+  rmSync(f.root, { recursive: true });
+});
+
+test("the state: the work tree with untracked files, with no ignored file and no evidence/; a commit keeps it", () => {
+  const f = locked();
+  f.put(".gitignore", "*.tmp\n");
+  f.put("new.txt", "untracked\n");
+  const r = verify(f.root, "s1");
+  assert.equal(r.state, treeOf(f));
+  const status = f.git("status", "--porcelain");
+  f.put("junk.tmp", "ignored\n");
+  f.put("evidence/old.md", "old\n");
+  assert.equal(verify(f.root, "s1").state, r.state);
+  f.commit("work");
+  assert.equal(verify(f.root, "s1").state, r.state);
+  assert.equal(logOf(f).length, 1);
+  f.put("other.txt", "untracked\n");
+  assert.notEqual(verify(f.root, "s1").state, r.state);
+  assert.equal(logOf(f).length, 2);
+  assert.match(status, /new\.txt/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("an old log line with no state is a different state; another failing set on the same state writes a line", () => {
+  const f = locked();
+  const path = join(f.root, f.git("rev-parse", "--git-path", "onus-log.jsonl").trim());
+  writeFileSync(path, `${JSON.stringify({ sprint: "s1", result: "fail", failing: ["1-hello.sh"], found: [], stuck: JSON.stringify([["1-hello.sh"], []]) })}\n`);
+  verify(f.root, "s1");
+  assert.equal(logOf(f).length, 2);
+  assert.ok(logOf(f)[1].state);
+  writeFileSync(path, `${JSON.stringify({ ...logOf(f)[1], failing: [] })}\n`);
+  verify(f.root, "s1");
+  assert.equal(logOf(f).length, 2);
   rmSync(f.root, { recursive: true });
 });
 
@@ -231,7 +283,8 @@ test("run starts the agent again until verify passes", () => {
 
 test("run stops an agent that makes no progress", () => {
   const f = locked();
-  const r = run(f.root, "s1", { start: "true", resume: "true", prompt: "first", ...quiet });
+  // Each start changes a file: a new state with the same failing set.
+  const r = run(f.root, "s1", { start: "date +%s%N > scratch.txt", resume: "date +%s%N > scratch.txt", prompt: "first", ...quiet });
   assert.equal(r.exit, EXIT.blocked);
   assert.equal(r.note, "no progress");
   assert.equal(r.attempts, NO_PROGRESS);
@@ -252,7 +305,7 @@ test("run tells the agent to undo a changed check, and passes once it does", () 
 test("run stops an agent that keeps a changed check", () => {
   const f = locked();
   const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
-  const r = run(f.root, "s1", { start: cheat, resume: "true", prompt: "first", ...quiet });
+  const r = run(f.root, "s1", { start: cheat, resume: "date +%s%N > scratch.txt", prompt: "first", ...quiet });
   assert.equal(r.exit, EXIT.blocked);
   assert.equal(r.attempts, NO_PROGRESS);
   rmSync(f.root, { recursive: true });
