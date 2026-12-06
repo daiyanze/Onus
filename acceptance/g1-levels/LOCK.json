@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "sprint": "g1-levels",
+  "request": "Plan `docs/plans/assurance-layer.md`, revision 10, \"The surface and the levels\", items 4 and 5 only, as revision 11, part F, says.\n\n1. Each new check states one level in its first lines: `surface`, `test` or `structure`. These are the three proofs of the author's brief. The author's brief in `skills/onus/SKILL.md` says so, and `SKILL.md` stays at 80 lines at most.\n2. `onus lock` refuses a new check with no level, with a line that names the check. This holds at `onus lock <sprint>` and at `onus lock <sprint> --add <file>`.\n3. A lock made before this rule stays valid. The lock chain of sprint N1 holds for an old lock that gets a new check with a level by `--add`: `onus verify` gives no tamper for it.\n4. Next to the result line, the evidence gives the count of each level and the words \"stated by the author\". When each check is a `structure` check, the first part of the evidence says so.\n5. `.onus/surface.md` and `onus surface` are not built.\n\nThe checks of this request state their own level too. The new code is in `scripts/onus-more.mjs` or `scripts/onus-probe.mjs`; `scripts/onus.mjs` stays at 360 lines at most. Each new rule has a test in `scripts/`.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 148 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 776.069574\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 149 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 296.238931\n  type: 'test'\n  ...\n1..149\n# tests 149\n# suites 0\n# pass 148\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 40970.935719"
+  },
+  "files": {
+    "1-lock-refuses.mjs": "805c6e14af84c1950a8a1519e490db9e6c706d70661142106037f60db7f90bf1",
+    "2-add-refuses.mjs": "486b7723363beeaa0e00703c5e5905732e013f710fffcfc2bce86667e3cb8262",
+    "3-old-lock.mjs": "087e8ba928652189b9b166b5b67ec8a8f582915211808650a4db362f438bdb33",
+    "4-evidence-counts.mjs": "e182cdf975328532e7e8e5fe3c6aaaecb48c6ee67648d8b4541136267459040a",
+    "5-all-structure.mjs": "751d1bcd965867773d9d10c75cc85cf046e0c4e8caee328c0e1e59452f75b4c0",
+    "6-brief.mjs": "0fbbe58e9d61caad8ed6537128d75048555b4883fae3c8daf7ac2cf49060d000",
+    "7-code-place.mjs": "f4087d92c466df190433f83bac4ebc9a40d91a56f1df4c90ec9a01fc979cd269",
+    "8-rule-tests.mjs": "fe7ba4932b9936a4a73ba44c1365b36b61f085ddbbd275997746e91bd59dcf3d",
+    "COVERAGE.md": "e32a52217bfd5f3c545cc03e7fbb5f24cfbcdaa55029219341945a87a43386a1",
+    "REQUEST.md": "89c521f523a67263216e443afd0f4b4354abbe677a1059a724b0328a66b99e85",
+    "lib.mjs": "6de836ae4a5c10f05968a23f5e9db3db9aae06d385e97d47691ac04e2fade55c"
+  },
+  "checks": [
+    {
+      "file": "1-lock-refuses.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock s1 with 2-bye.sh with no level line gave exit 0 and wrote LOCK.json; wanted a refusal"
+    },
+    {
+      "file": "2-add-refuses.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock s1 --add 2-bye.sh with no level line gave exit 0; wanted a refusal"
+    },
+    {
+      "file": "3-old-lock.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock s1 --add 2-bye.sh with no level line, on an old lock, gave exit 0; wanted a refusal"
+    },
+    {
+      "file": "4-evidence-counts.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the first part of the evidence has no line with \"stated by the author\":\n# Evidence: s1\n\n**pass** · 6 of 6 checks pass · head f1b6ab4 · plan 7b615a6 · lock 97e53d6c26a6\n2026-12-06T18:32:58.552Z · onus 0.18.0 · node v22.23.5 · runtime unknown · model unknown\n\nSize: 1 lines added, 1 removed, 1 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)\n\nFindings: 1 kept as checks, 0 dropped (the check passed)"
+    },
+    {
+      "file": "5-all-structure.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the first part of the evidence, with each check at structure, has no line that says each check is a structure check:\n# Evidence: s1\n\n**pass** · 2 of 2 checks pass · head 00e44bc · plan 26d29c7 · lock aab7058bd4ba\n2026-12-06T18:32:58.746Z · onus 0.18.0 · node v22.23.5 · runtime unknown · model unknown\n\nSize: 1 lines added, 1 removed, 1 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)"
+    },
+    {
+      "file": "6-brief.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no item of the author's brief says that a check states its level (surface, test or structure) in its first lines"
+    },
+    {
+      "file": "7-code-place.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock s1 locked a check with no level"
+    },
+    {
+      "file": "8-rule-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: 0 tests in the files that import onus-more.mjs or onus-probe.mjs have names that say \"level\" with \"lock\", \"evidence\", \"check\", \"surface\", \"structure\" or \"stated\"; wanted at least 3 (one for each rule)"
+    }
+  ],
+  "added": []
+}

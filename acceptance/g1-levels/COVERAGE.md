@@ -1,0 +1,6 @@
+- not covered: Plan `docs/plans/assurance-layer.md`, revision 10, "The surface and the levels", items 4 and 5 only, as revision 11, part F, says.
+- not covered: The checks of this request state their own level too. (It is the author's work: each check here has `level:` in its first lines; no check of the work can prove it.)
+- not verified: These are the three proofs of the author's brief. (Check 6 sees an item of the brief that names the three levels; it cannot see that a reader takes them as the three proofs.)
+- not verified: When each check is a `structure` check, the first part of the evidence says so. (Check 5 sees a line with "structure" and "all", "each", "every" or "only" when each check is at structure, and none with a surface check; it cannot judge the words.)
+- not verified: The new code is in `scripts/onus-more.mjs` or `scripts/onus-probe.mjs`; (Check 7 sees the level names and "stated by the author" in those files; it cannot see that all the new code is there.)
+- not verified: Each new rule has a test in `scripts/`. (Check 8 sees passing tests, with at least 3 tests that name the levels in a file that imports onus-more.mjs or onus-probe.mjs; it cannot map each rule to a test.)
