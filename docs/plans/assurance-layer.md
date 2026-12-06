@@ -612,19 +612,38 @@ workflow fits makes `.onus/workflows/<name>.md` in the plan commit, and
 **Revision 10: three sprints for the second gap round.** Each sprint
 has its own sprint branch and one PR to `main`.
 
-G1 surface and levels: addition 14. Test: `onus surface` refuses a file
-with four parts; `onus lock` refuses a new check with no level and
-accepts a lock of an earlier sprint; the evidence gives the three
-counts.
+G1 levels: addition 14 without the surface file (revision 11, part
+F). Test: `onus lock` refuses a new check with no level and accepts a
+lock of an earlier sprint; the evidence gives the three counts.
 
-G2 examine at sprint end: addition 15. Test: the note of a sprint has
-the part `Examined`; with `ONUS_EXAMINER` set, the evidence of the
-examine run names the command; `onus tokens` gives the count.
+G2 examine on a named diff: addition 15 as revision 11, part F, changes
+it. Test: the examination takes one request or a whole sprint branch;
+the workflow `sprint` calls it one time at sprint end; with
+`ONUS_EXAMINER` set, the evidence of the examine run names the command;
+the examiner reads the report of `onus probe` first when there is one.
 
-G3 status, size and records: addition 16. Test: on a sprint branch,
-`onus status` prints the four states and the next action; the evidence
-has the diff size line; `output-styles/onus.md` names no skill that is
-gone.
+G3 status, size and records: addition 16 and the form `--all`. Test:
+`output-styles/onus.md` names no skill that is gone; on a sprint
+branch, `onus status` prints the four states and the next action;
+`onus status --all` prints one line for each sprint with a lock; the
+evidence has the diff size line.
+
+**Revision 11: two sprints for the lock, the run and the plan proof.**
+Each sprint has its own sprint branch and one PR to `main`. Order: N1,
+the trial runs and the first night, N2, G3, G1, G2.
+
+N1 the lock and the run: revision 11, part B. Test: in a fixture, a
+check added with `--add`, then changed, then removed gives tamper; a
+check that ends by a timeout is refused at the lock; five calls of
+`onus verify` on the same files do not give `blocked`; `onus run` on
+work that passes makes 0 starts; an agent that does no work ends the
+run with `the agent did no work`.
+
+N2 the copy of the plan commit: revision 11, part C. Test: with
+`--setup`, a kept check that needs an installed package passes in
+`onus ci`; a changed test that passes before and after the work gives
+tamper; `onus probe` lists the files that no check depends on, and its
+exit is 0.
 
 ## The smallest test
 
@@ -696,7 +715,8 @@ Chosen here, with the reason. The owner can change each one in the PR.
   note. Reason: "no person in the run" and a `main` that only the owner
   changes can both hold.
 - **D4. The real use is on Breaker Delta**, where the method was first
-  used.
+  used. Changed in revision 11 (part G): Onus has no link with
+  Breaker Delta; the first real data comes from the bench.
 
 For the owner:
 
@@ -1024,3 +1044,224 @@ Reasons:
 
 Each locked check of an earlier sprint still passes. This revision
 changes only this plan. Sprints G1 to G3 build it.
+
+## Revision 11 (owner, chat, 2026-12-06)
+
+Reason:
+
+- Position (owner, chat, 2026-12-06): Onus is the acceptance layer for
+  work that an agent does with no person present, most of all at night.
+  It does not do the work of `/goal`, `/loop` or a skill pack. It can be
+  used on top of them, and alone with a bare agent.
+- A check of `main` at `210b73c` found the faults of part A. Each one
+  was reproduced in a fixture repository, read from the 41 locks of this
+  repository, or replayed on its history. No model was used.
+
+### A. Found
+
+| # | Fault | How it was seen | Where |
+| --- | --- | --- | --- |
+| 1 | A check added with `onus lock --add` is not protected. The check was changed, and its hash in `LOCK.json` with it. Then the check and its entry were removed. `onus verify` and `onus ci` gave `pass` each time | Reproduced | N1 |
+| 2 | `onus lock` takes a check that ends by a timeout, or that cannot start, as a check that fails | Reproduced. In the 236 locked checks of this repository: none; each one ended with exit 1 (read) | N1 |
+| 3 | `onus lock` does not run the test command. With tests that fail before the work, the lock is made, and `onus verify` cannot pass | Reproduced | N1 |
+| 4 | "No progress" counts the calls of `onus verify`, not the work. Five calls on the same files gave `blocked` | Reproduced | N1 |
+| 5 | `onus run` with an agent that cannot start (a usage limit, no network): 5 starts in less than one second, then `blocked (no progress)` | Reproduced | N1 |
+| 6 | `onus run` on work that passes starts the agent one more time | Reproduced | N1 |
+| 7 | `claude -p --continue` continues the most recent session of the directory. That can be a session of other work | Documentation | N1 |
+| 8 | The plan proof of `onus ci` runs in a copy that has no project setup. A kept check that needs an installed package passes on the writer's machine and gives `tamper` in `onus ci`. A check that needs one fails there for that reason only | Reproduced; the second case inferred | N2 |
+| 9 | A weakened assertion in a project test is not seen. In 10 of 41 sprints, 13 test files that existed were changed. For 7, the old test passes on the new code. For 6, it fails, and the new test fails on the old code: the expectation changed. A rule "old tests must pass" refuses 3 of the 41 sprints | Reproduced; replay | N2 |
+| 10 | 81 of the 236 checks failed at the lock with the same output as another check of their sprint. In 6 sprints each check failed with one line, "the file is not there". Of 212 files that the 41 sprints changed, no locked check depends on 39 | Read; replay | N2 |
+| 11 | The gate `onus` has not run one time: 72 runs, each a `startup_failure`. GitHub blocks `pull_request_target` in a public repository until an Actions policy allows it. `main` has no required status check | Read from the GitHub API | The owner adds the policy. After the first green runs, the owner adds the required status check `onus / verify` for `main` and `sprint/**` (agreed 2026-12-06). Not in N1 or N2 |
+
+### B. Sprint N1: the lock and the run
+
+1. Lock chain. `onus verify` reads each version of `LOCK.json` in the
+   history, oldest first, then the file in the work tree. Each version
+   must continue the one before it:
+   - The request, the test command, the first checks, `removes`,
+     `approach` and `workflow` are the same.
+   - Each entry of `files` is there, with the same hash.
+   - `added` starts with the earlier `added`.
+   - `dropped` is not less.
+
+   A fault is tamper. This rule takes the place of the comparison with
+   the first lock only.
+2. Gate memory. For each run that is not tamper, `onus ci --memory` also
+   writes an empty file `<memory>/<sprint>.<id>`. `<id>` is the git blob
+   id of the lock at the head. The file `<memory>/<sprint>` stays as it
+   is: locked checks read it (a1-ci, checks 4 and 6). Each id that the
+   memory holds for a sprint must be the id of a version of the lock in
+   the history. If not, the result is tamper. `onus-verify.yml` joins
+   the artifacts by file name, so the workflow needs no change for this.
+3. A result of its own. At `onus lock` and at `--add`, a check fails
+   only when it ends by itself with an exit code that is not 0. These
+   are refused, each with its reason: a timeout, a check that cannot
+   start, a signal, and exit 0 with no output. A lock made before this
+   rule stays valid.
+4. Tests at the lock. With `--tests`, `onus lock` runs the command one
+   time. It keeps the exit and the last lines in the lock
+   (`testsAtLock`; the lock chain holds it fixed). If the command fails,
+   the lock is made and one line warns: the tests fail before the work,
+   and `onus verify` cannot pass until they pass. If the tests fail in
+   `onus verify` and failed at the lock, the evidence says so. It also
+   says if the output is the same. A lock with no `testsAtLock` counts
+   as one whose tests passed.
+5. Work states. `onus verify` gives each run a state: the id of the git
+   tree of the work tree as it is, with no `evidence/`. It writes a log
+   line only when the state or the failing set is not that of the last
+   line of the sprint. A run on the state of the last line gives the
+   result and the note of that line. "No progress" is then 5 states in
+   a row with the same failing set. The number 5 does not change.
+6. `onus run`, verify first. `onus run` runs `onus verify` before the
+   first start. If the result is `pass` or `blocked`, it returns with 0
+   starts. Each call is safe: a timer, `/loop` or a scheduled task can
+   call it again.
+7. `onus run`, no work. If the state after the agent's exit is the state
+   before its start, the run ends: result `fail`, note
+   `the agent did no work`, exit 1. It does not start again by itself.
+8. `ONUS_SESSION`. `onus run` gives both commands the variable
+   `ONUS_SESSION`: a UUID for the sprint, kept in the git folder.
+   - No id there: it makes one and uses the start command.
+   - An id there: it uses the continue command.
+   - A start or a continue that did no work removes the id.
+
+   README: the Claude Code row becomes
+   `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` and
+   `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"`. The Codex row
+   keeps `resume --last`: `codex exec` takes no id at the start. Both
+   rows stay "not confirmed yet". `scripts/onus.mjs` names no runtime.
+9. Words. The header of `onus-verify.yml` says that the gate gives
+   `--base` to `onus verify`. It does not, since #201. Make the header
+   true.
+
+### C. Sprint N2: the copy of the plan commit
+
+1. Setup in the copy. `onus ci --setup "<command>"` runs the command in
+   each clean copy that it makes, before a check or a test runs there.
+   The variable `ONUS_ROOT` holds the path of the repository. A project
+   can then link its installed packages and not install them again. If
+   the setup fails, the sprint is `fail`, with a line that names the
+   copy. `onus-verify.yml` gives its `setup` input to `onus ci`.
+2. Changed tests. A test file that was in the plan commit and is
+   different at the head is a new check: it must fail before the work.
+   `onus ci` does these steps for a sprint that passes, whose lock has a
+   test command, and whose tests passed at the lock:
+   1. Make a copy of the head, with the plan commit's version of each
+      such file. If the test command passes, stop: nothing to say.
+   2. Else, for each file by itself, put its old version in the copy of
+      the head. If the test command passes, there is nothing to say for
+      this file.
+   3. Else, put its new version in the copy of the plan commit. If the
+      test command passes there, the result is tamper: "the test passes
+      before and after the work: <file>". The writer can put the test
+      back, or assert the new behaviour.
+   4. Else, write one line, with no change of the result: "test
+      expectation changed: <file>".
+   5. For a file of step 4: put its old version, with only the hunks
+      that change or remove old lines, in the copy of the plan commit. A
+      hunk that only adds lines is not used. If the test command passes
+      there, the line of step 4 gets the words "only added lines tell
+      the old code from the new code".
+
+   The rule of the marks (`skip`, `only`, `todo`) and the rule of the
+   deleted test file stay.
+3. `onus probe`. The forms are `onus probe <sprint>` and
+   `onus probe --base <ref>` (each sprint that the diff touches), with
+   `--setup` as in `onus ci`. For a sprint that passes, in a copy of the
+   head:
+   1. The work of the sprint is the diff from its plan commit to the
+      commit that first holds its evidence, with no `acceptance/`,
+      `evidence/` and `notes/`.
+   2. One file at a time goes back to the plan commit. A new file is
+      removed.
+   3. The locked checks of the sprint run, quick ones first, up to the
+      first one that fails.
+   4. The file comes back.
+
+   The report gives the count and the paths of the files that no check
+   depends on. The probe runs no project tests. It changes no result
+   and no file of the repository. Its exit is 0.
+4. `onus probe --blocks`. For each paragraph that holds lines that the
+   sprint added: remove those lines, run the checks, put the lines back.
+   The report gives each check that no paragraph changes ("it passes
+   whatever these files say"), and the count of paragraphs that no
+   check depends on.
+5. Workflow. `onus-verify.yml` gets the inputs `probe` and `blocks`
+   (each false) and a second job, `probe`, after `verify`. The job can
+   fail with no effect on the gate. It has its own time limit and writes
+   the report to the job summary. The status `onus / verify` does not
+   wait for it. The caller of this repository sets `probe: true`.
+6. Place. The copy, the changed-tests rule and the probe are in a new
+   file, `scripts/onus-probe.mjs`. The plugin takes the file.
+
+### D. Not taken
+
+| Idea | Reason |
+| --- | --- |
+| "Old tests must pass" as a rule | It refuses 3 of 41 real sprints, each one a request that changed behaviour |
+| A model that judges a test change | No model decides a result |
+| Checks that the writer cannot read | A job of the runtime |
+| New limits on calls or starts | The owner sets no hard rule now |
+| The probe as a gate | The writer cannot mend a check. The report is for the reader and for the examiner |
+| Removal of the rule of the marks | After data from real use |
+
+### E. Limits
+
+As before: `scripts/onus.mjs` at 360 lines; `SKILL.md` at 80 lines; a
+workflow file of the skill at 40 lines; `writer.md` at 40 lines; no new
+skill; no new dependency. Each locked check of an earlier sprint still
+passes.
+
+### F. Sprints G1 to G3 of revision 10, changed (owner, chat, 2026-12-06)
+
+1. G3 is first. Its units, in this order:
+   1. The records: `VALIDATION.md` and `output-styles/onus.md`, as
+      revision 10 says.
+   2. `onus status`.
+   3. The diff size line.
+
+   `onus status` gets one more form, for the morning. With `--all`, it
+   prints one line for each sprint that has a lock in the work tree or
+   at the head of a branch `onus/<sprint>`: its state, the result line
+   of its evidence, and the reason of `BLOCKED.md` when there is one.
+2. G1 keeps the level of a check and the counts in the evidence. The
+   file `.onus/surface.md` and `onus surface` are not built now. No run
+   has shown that an author cannot start the project, and each task of
+   a repository would share the file.
+3. G2. The examination takes the diff that its caller names: one
+   request, or a whole sprint branch. The workflow `sprint` calls it one
+   time at sprint end, as revision 10 says, so the cost is the same. A
+   bare agent can call it after a first `pass`. The examiner reads the
+   report of `onus probe` first, when there is one. `ONUS_EXAMINER`
+   stays. The part `Examined` of the sprint note and the count to 10
+   sprints are not built now. The first night must first show that the
+   examination removes false done.
+
+### G. Trial runs and the first night
+
+The owner starts each one. The prompts are in the Project.
+
+1. No link with Breaker Delta (owner, chat, 2026-12-06). Onus has no
+   development link with that project: no run, no test and no issue of
+   Onus is there. Decision D4 of this plan ("The real use is on Breaker
+   Delta") is changed: the first real data comes from the bench.
+2. Tests stay private (owner, chat, 2026-12-06). A trial run or a test
+   run pushes nothing and opens no PR. The hidden suites stay in
+   `onus-test`.
+3. Trial runs of `onus run`, after N1: Claude Code and Codex, one short
+   session each, in a local folder that is removed after the run. They
+   prove a full run, a second call with 0 starts, and that the continue
+   command goes to the same session. The README rows change in sprint
+   G3, from the owner's report.
+4. The first night, after N1: the bench on the theme `t1-hard`, one
+   trial of each arm `none`, `gate` and `examine`, with Claude Code.
+   This is the run of sprint A4 that the owner starts. The private suite
+   says for each trial if "done" was false. One trial of an arm is one
+   data point, not a rate.
+
+### H. Order
+
+N1, the trial runs and the first night, N2, G3, G1, G2. G2 puts its
+findings in with `--add`, so G2 needs the lock chain of N1.
+
+This revision changes only this plan.
