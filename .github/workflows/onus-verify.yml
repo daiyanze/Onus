@@ -4,7 +4,8 @@ name: onus-verify
 # The base of the pull request goes to `onus ci`, which finds the sprints
 # that the pull request touches. For each one it runs
 # `onus verify <sprint> --require-evidence` and the plan proof (each check
-# of the first lock fails in a clean copy of the plan commit). The result
+# of the first lock fails in a clean copy of the plan commit; the `setup`
+# input runs there too, as `onus ci --setup`). The result
 # of the job is the one status.
 #
 # Call it from a workflow that runs on pull_request_target, on the default
@@ -99,13 +100,17 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
           REQUIRE_SPRINT: ${{ inputs.require-sprint }}
+          SETUP: ${{ inputs.setup }}
         run: |
           mkdir -p ../memory
           before="$(ls ../memory)"
           status=0
           more=""
           [ "$REQUIRE_SPRINT" = "true" ] && more="--require-sprint"
-          node ../gate/scripts/onus.mjs ci --base "origin/$BASE" --memory ../memory $more > ../ci.txt || status=$?
+          # The setup runs again in each clean copy that onus ci makes (the plan proof), with ONUS_ROOT set to pr.
+          set -- --base "origin/$BASE" --memory ../memory $more
+          [ -n "$SETUP" ] && set -- "$@" --setup "$SETUP"
+          node ../gate/scripts/onus.mjs ci "$@" > ../ci.txt || status=$?
           cat ../ci.txt
           { echo '```'; cat ../ci.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           [ "$before" = "$(ls ../memory)" ] || echo "changed=true" >> "$GITHUB_OUTPUT"
