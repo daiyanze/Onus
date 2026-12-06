@@ -1,7 +1,7 @@
 # Evidence: n2-setup
 
-**pass** · 6 of 6 checks pass · head 658b7ea · plan bddec0c · lock 483ae034f51d
-2026-12-06T11:24:35.223Z · onus 0.16.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 6 of 6 checks pass · head 1a832aa · plan bddec0c · lock 483ae034f51d
+2026-12-06T11:31:38.481Z · onus 0.16.0 · node v22.23.5 · runtime unknown · model unknown
 
 ## No check proves these
 
@@ -52,7 +52,7 @@ not met: the setup command did not run (exit 0, "ci: pass, 1 sprint in this pull
 ```
 Now (0):
 ```
-a setup that fails gives ci: s1: fail (exit 1) and the line "FAIL the setup failed in the copy /tmp/onus-plan-NpfEZ3 (exit 3)" names the copy
+a setup that fails gives ci: s1: fail (exit 1) and the line "FAIL the setup failed in the copy /tmp/onus-plan-xbdtk3 (exit 3)" names the copy
 ```
 
 ### 4-kept-check-packages.mjs: pass
