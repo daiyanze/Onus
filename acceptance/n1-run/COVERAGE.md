@@ -1,0 +1,4 @@
+- not covered: Sprint N1, unit 4 (issue #303): `onus run` (verify first, no work, `ONUS_SESSION`), the README rows and the header of `onus-verify.yml`.
+- not covered: Plan: `docs/plans/assurance-layer.md`, revision 11, part B, items 6 to 9. Faults A5, A6 and A7 of part A.
+- not covered: The continue command gets what did not pass in the last `onus verify`, as now.
+- not verified: The header of `onus-verify.yml` says what `onus ci` runs: `onus verify <sprint> --require-evidence` for each sprint that the pull request touches, and the plan proof.
