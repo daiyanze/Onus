@@ -1,0 +1,3 @@
+- not covered: A lock made before this rule stays valid.
+- not covered: A lock with no `testsAtLock` counts as one whose tests passed.
+- not covered: `onus ci` and the plan proof do not change for this.

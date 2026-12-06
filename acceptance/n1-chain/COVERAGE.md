@@ -1,0 +1,1 @@
+- not covered: Each lock of this repository (`acceptance/*/LOCK.json`) gives no fault of the chain.

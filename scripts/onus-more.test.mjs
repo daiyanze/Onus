@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { approachFaults, isApproach, usesFaults, workflowFaults } from "./onus-more.mjs";
+import { approachFaults, atLockLine, chainFaults, isApproach, refusal, usesFaults, workflowFaults } from "./onus-more.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PARTS = {
@@ -139,4 +140,29 @@ test("a Reply that does not start with the result is refused", () => {
 
 test("each shipped workflow has its Reply and passes", () => {
   for (const name of ["TEMPLATE", "feature", "bugfix", "examine", "sprint"]) assert.deepEqual(workflowFaults(readFileSync(join(ROOT, "skills/onus/workflows", `${name}.md`), "utf8")), [], name);
+});
+
+test("each lock of this repository gives no fault of the lock chain", (t) => {
+  const git = (...args) => { try { return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
+  // A copy with no git history (a locked check copies the work tree), or a shallow clone, has no plan commits.
+  if (git("rev-parse", "--is-shallow-repository") !== "false" || git("rev-parse", "--show-toplevel") !== ROOT) return t.diagnostic("no full git history here: no lock chain to read");
+  for (const sprint of readdirSync(join(ROOT, "acceptance"))) {
+    const path = join(ROOT, "acceptance", sprint, "LOCK.json");
+    if (!existsSync(path) || !git("log", "--format=%H", "-1", "--", `acceptance/${sprint}/LOCK.json`)) continue;
+    assert.deepEqual(chainFaults(ROOT, sprint, JSON.parse(readFileSync(path, "utf8"))).found, [], sprint);
+  }
+});
+
+test("refusal: a timeout, a check that cannot start, a signal and exit 0 with no output; an exit code is no refusal", () => {
+  assert.deepEqual(["timeout", "error", "SIGKILL", "SIGTERM", "no result", 1, 2, 0].map((exit) => refusal({ exit })),
+    ["timeout", "cannot start", "signal", "signal", "no output", null, null, null]);
+});
+
+test("atLockLine: only for tests that fail now and failed at the lock; it says if the output is the same", () => {
+  const now = { pass: false, output: "broken" };
+  assert.equal(atLockLine({ exit: 1, output: "broken" }, now), "The tests failed at the lock too (1); the output is the same.");
+  assert.equal(atLockLine({ exit: 1, output: "other" }, now), "The tests failed at the lock too (1); the output is not the same.");
+  assert.equal(atLockLine({ exit: 0, output: "" }, now), null);
+  assert.equal(atLockLine(undefined, now), null); // a lock with no testsAtLock: its tests passed
+  assert.equal(atLockLine({ exit: 1, output: "broken" }, { pass: true, output: "" }), null);
 });

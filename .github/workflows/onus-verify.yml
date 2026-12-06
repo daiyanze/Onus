@@ -1,8 +1,11 @@
 name: onus-verify
 
-# Reusable: the gate of a pull request. It runs `onus ci` at the PR head:
-# `onus verify <sprint> --base <base> --require-evidence` for each sprint
-# that the pull request touches. The result of the job is the one status.
+# Reusable: the gate of a pull request. It runs `onus ci` at the PR head.
+# The base of the pull request goes to `onus ci`, which finds the sprints
+# that the pull request touches. For each one it runs
+# `onus verify <sprint> --require-evidence` and the plan proof (each check
+# of the first lock fails in a clean copy of the plan commit). The result
+# of the job is the one status.
 #
 # Call it from a workflow that runs on pull_request_target, on the default
 # branch. GitHub takes the caller from the default branch for each pull
@@ -15,6 +18,8 @@ name: onus-verify
 # Memory: the first lock of each sprint is kept as an artifact for each
 # pull request (a pull_request_target run cannot write the Actions cache).
 # A plan commit that is made again by rewritten history is then tamper.
+# Each run that is not tamper also keeps the id of the lock at the head;
+# an id that is no version of the lock in the history is tamper.
 # GitHub removes an artifact after 90 days; after that the next run is a
 # first run again.
 

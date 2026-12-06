@@ -1,23 +1,168 @@
 // Onus, beside the core: the gate of a pull request and the additions.
 // scripts/onus.mjs hands the command line to `main` here.
 //
-//   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches
+//   onus ci --base <ref> [--memory <dir>] [--require-sprint]   verify each sprint the pull request touches; the memory keeps each lock it saw
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, Stop, flag, git, lines, runCheck, sprintDir, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+
+/**
+ * The state of the work: the git tree id of the work tree as it is (each file that git does not ignore, tracked or
+ * not), with no evidence/. It is made with a temporary index: the real index, HEAD and the work tree do not change.
+ * Null when git cannot make it.
+ */
+export function workState(root) {
+  const dir = mkdtempSync(join(tmpdir(), "onus-state-"));
+  const env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
+  const run = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env });
+  try {
+    if (run("add", "-A", "--", ".", ":(exclude)evidence").status !== 0) return null;
+    const r = run("write-tree");
+    return r.status === 0 ? r.stdout.trim() : null;
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/**
+ * The run log of a sprint is in the git folder, where no commit takes it. A run on the state and the failing set of
+ * the last line gives the result and the note of that line, and writes no line (`repeat`). An old line with no state
+ * is a different state. Else a fail with a good BLOCKED.md is blocked, and a run that did not pass is blocked (no
+ * progress) when the NO_PROGRESS - 1 lines before it have the same failing set.
+ */
+export function runLog(root, sprint, { state, result, failing, found, blocked }) {
+  const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const before = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
+  const key = JSON.stringify([failing, found]);
+  const last = before.at(-1);
+  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return { path, repeat: true, result: last.result, note: last.note ?? "", stuck: last.stuck ?? null };
+  if (result === "pass") return { path, repeat: false, result, note: "", stuck: null };
+  const same = before.slice(-(NO_PROGRESS - 1));
+  if (result === "fail" && blocked) return { path, repeat: false, result: "blocked", note: "see BLOCKED.md", stuck: key };
+  if (same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) return { path, repeat: false, result: "blocked", note: "no progress", stuck: key };
+  return { path, repeat: false, result, note: "", stuck: key };
+}
+
+/**
+ * The session id of a sprint for `onus run` ($ONUS_SESSION): a UUID in `onus-session-<sprint>` of the git folder, where
+ * no commit takes it. With no id there, one is made now (`fresh`: the start command); with one, the continue command.
+ */
+export function session(root, sprint) {
+  const path = resolve(root, git(root, "rev-parse", "--git-path", `onus-session-${sprint}`));
+  const id = existsSync(path) ? readFileSync(path, "utf8").trim() : "";
+  if (id) return { path, id, fresh: false };
+  const made = randomUUID();
+  writeFileSync(path, `${made}\n`);
+  return { path, id: made, fresh: true };
+}
+
+/**
+ * Why `onus lock` refuses the run of a check (`runCheck`), or null. A check fails only when it ends by itself with an
+ * exit code that is not 0: a timeout, a check that cannot start, a signal, and exit 0 with no output prove nothing.
+ */
+export function refusal(r) {
+  if (r.exit === "timeout") return "timeout";
+  if (r.exit === "error") return "cannot start";
+  if (typeof r.exit === "string" && r.exit.startsWith("SIG")) return "signal";
+  return r.exit === "no result" ? "no output" : null;
+}
+
+/** For `onus lock` and `--add`: the run of the check `file`, or a Stop that names the file and the reason. No lock is made or changed. */
+export function refuse(file, r) {
+  const why = refusal(r);
+  if (why) throw new Stop(`${file} is refused: ${why}. A check must end by itself, with an exit code (and output with exit 0).`);
+  return r;
+}
+
+/** Run the project's test command, with the timeout of the checks: its exit and its last lines. */
+export function runTests(root, command, timeoutMs) {
+  const r = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8", timeout: timeoutMs });
+  const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
+  return { command, exit, output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 && !r.error };
+}
+
+/**
+ * The evidence line under failing project tests that also failed at the lock (`testsAtLock`), or null. A lock with
+ * no `testsAtLock` counts as one whose tests passed.
+ */
+export function atLockLine(atLock, tests) {
+  if (!atLock || atLock.exit === 0 || tests.pass) return null;
+  return `The tests failed at the lock too (${atLock.exit}); the output is ${atLock.output === tests.output ? "the same" : "not the same"}.`;
+}
+
+/**
+ * The versions of a sprint's lock in the history: the plan commit (the commit that first added the lock), then each
+ * later commit that changes the lock, oldest first. Each has the git blob id and the text of the lock there, or null
+ * where the lock is not there.
+ */
+export function lockVersions(root, sprint) {
+  const rel = `${sprintDir(sprint)}/LOCK.json`;
+  const plan = lines(tryGit(root, "log", "--diff-filter=A", "--format=%H", "--", rel)).pop();
+  if (!plan) return null;
+  const later = lines(tryGit(root, "rev-list", "--reverse", "--topo-order", `${plan}..HEAD`, "--", rel));
+  const versions = [plan, ...later].map((commit) => {
+    const id = tryGit(root, "rev-parse", "--verify", "-q", `${commit}:${rel}`);
+    return { commit, id, text: id ? tryGit(root, "cat-file", "blob", id) : null };
+  });
+  return { plan, rel, versions };
+}
 
 /** The plan commit of a sprint and the identity of its first lock. `--add` does not change them. */
 function firstLock(root, sprint) {
-  const rel = `${sprintDir(sprint)}/LOCK.json`;
-  const plan = lines(tryGit(root, "log", "--diff-filter=A", "--format=%H", "--", rel)).pop();
-  return plan ? { plan, rel, id: tryGit(root, "rev-parse", `${plan}:${rel}`) } : null;
+  const chain = lockVersions(root, sprint);
+  return chain ? { plan: chain.plan, rel: chain.rel, id: chain.versions[0].id } : null;
+}
+
+const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.checks, l.removes, l.approach, l.workflow]);
+
+/**
+ * The lock chain: each version of the lock (`lockVersions`), then `current` (the file in the work tree), must
+ * continue the one before it. The fixed fields are the same, each entry of `files` stays with its hash, `added`
+ * starts with the earlier `added`, and `dropped` is not less. Returns null when the lock is in no commit, else the
+ * plan commit, the first lock and the faults.
+ */
+export function chainFaults(root, sprint, current) {
+  const chain = lockVersions(root, sprint);
+  if (!chain) return null;
+  const found = [];
+  const locks = [];
+  for (const v of chain.versions) {
+    let l = null;
+    try { l = JSON.parse(v.text); } catch { /* not JSON: a fault below */ }
+    if (l && typeof l === "object") locks.push(l);
+    else found.push(`the lock is not there, or is not JSON, at ${v.commit.slice(0, 7)} (a commit after the plan commit)`);
+  }
+  const first = locks[0] ?? current;
+  locks.push(current);
+  for (let i = 1; i < locks.length; i++) {
+    const [was, now] = [locks[i - 1], locks[i]];
+    if (fixedFields(was) !== fixedFields(now)) found.push("the lock changed after the plan commit");
+    for (const [f, hash] of Object.entries(was.files ?? {})) if (now.files?.[f] !== hash) found.push(`lock entry changed: ${f}`);
+    const before = was.added ?? [];
+    if (JSON.stringify((now.added ?? []).slice(0, before.length)) !== JSON.stringify(before)) found.push("lock added changed: it does not start with the added of an earlier version");
+    if ((now.dropped ?? 0) < (was.dropped ?? 0)) found.push("lock dropped is less than in an earlier version");
+  }
+  return { plan: chain.plan, first, found: [...new Set(found)] };
+}
+
+/** The memory line of a sprint whose memory holds the id of a lock that is no version of its lock. */
+export const FOREIGN_LOCK = "the memory holds a lock that is not in the history";
+
+/**
+ * The gate memory of a sprint: each file `<sprint>.<id>` in `memory` must name the blob id of a version of the lock.
+ * Returns true when one does not.
+ */
+function foreignLock(memory, sprint, chain) {
+  if (!existsSync(memory)) return false;
+  const known = new Set((chain?.versions ?? []).map((v) => v.id).filter(Boolean));
+  return readdirSync(memory).some((f) => f.startsWith(`${sprint}.`) && /^[0-9a-f]{40,64}$/.test(f.slice(sprint.length + 1)) && !known.has(f.slice(sprint.length + 1)));
 }
 
 /** Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there. */
@@ -99,7 +244,8 @@ export function planWorkflowFaults(root, plan, name) {
  * The gate of a pull request, run at its head: verify each sprint that the
  * diff from `base` touches, with the evidence required, and prove its plan commit. `memory` is a folder
  * that CI keeps between runs: it holds each sprint's first lock, so a plan
- * commit that is made again by rewritten history is tamper.
+ * commit that is made again by rewritten history is tamper, and the id of each lock that a run that was not tamper
+ * saw (`<sprint>.<id>`), which must be a version of the lock in the history.
  */
 export function ci(root, { base, memory = null, requireSprint = false, timeoutMs = 120_000, say = console.log } = {}) {
   const from = tryGit(root, "merge-base", base, "HEAD");
@@ -112,11 +258,17 @@ export function ci(root, { base, memory = null, requireSprint = false, timeoutMs
     const first = firstLock(root, sprint);
     const forged = note && existsSync(note) && readFileSync(note, "utf8").trim() !== first?.id;
     if (note && first && !existsSync(note)) { mkdirSync(memory, { recursive: true }); writeFileSync(note, `${first.id}\n`); }
+    // Each lock id that the memory holds for the sprint must be a version of the lock in this history.
+    const chain = memory ? lockVersions(root, sprint) : null;
+    const foreign = memory ? foreignLock(memory, sprint, chain) : false;
     const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false });
     const early = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs) : [];
-    const result = forged || early.length ? "tamper" : r.result;
+    const result = forged || foreign || early.length ? "tamper" : r.result;
+    // A run that is not tamper keeps the id of the lock at the head: `<memory>/<sprint>.<id>`, an empty file.
+    const head = chain && result !== "tamper" ? tryGit(root, "rev-parse", "--verify", "-q", `HEAD:${chain.rel}`) : null;
+    if (head) { mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, `${sprint}.${head}`), ""); }
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
-    for (const line of [...r.found, ...early].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`))) say(`  ${line}`);
+    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : [])].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`))) say(`  ${line}`);
     return result;
   });
   // A sprint note that the pull request changes must be a good note.

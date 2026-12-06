@@ -13,7 +13,7 @@
 | # | 保证 | 由谁守住 |
 | --- | --- | --- |
 | 1 | 检查在开工前就存在，并且那时是失败的 | `onus lock` 运行每条检查，拒绝当下就通过的；`onus ci` 在 plan commit 处再跑一遍 |
-| 2 | 检查在开工后不会变 | lock 记下每个文件的哈希，改动即 tamper |
+| 2 | 检查在开工后不会变 | lock 记下每个文件的哈希，历史中每一版 lock 都必须延续上一版；改动即 tamper |
 | 3 | 检查没通过，运行不会结束 | `onus run` 带着没通过的部分重新启动 agent |
 | 4 | 证据就是实际运行的结果 | `onus verify` 写证据；CI 在 PR 上再跑一遍 |
 
@@ -53,7 +53,7 @@
 
 | 命令 | 作用 |
 | --- | --- |
-| `onus lock <sprint>` | 锁定检查，每条当下必须失败。参数：`--tests`、`--no-tests`、`--add`、`--symptom`、`--removes`、`--approach`。`--keep <file>`：当下就通过的行为检查，仅限 `refactor` approach。`--workflow <name>`：没有合适的 workflow 时项目自建的 `.onus/workflows/<name>.md`，plan commit 必须包含它 |
+| `onus lock <sprint>` | 锁定检查，每条当下必须失败，且须自行结束并给出退出码（超时、信号、无法启动、退出码 0 却无输出，均被拒绝）。`--tests` 在锁定时运行一次测试，结果存入锁（`testsAtLock`）。参数：`--tests`、`--no-tests`、`--add`、`--symptom`、`--removes`、`--approach`。`--keep <file>`：当下就通过的行为检查，仅限 `refactor` approach。`--workflow <name>`：没有合适的 workflow 时项目自建的 `.onus/workflows/<name>.md`，plan commit 必须包含它 |
 | `onus verify <sprint>` | 运行检查并写证据。退出码 0 通过、1 失败、2 tamper、3 blocked。`--hook` 用于 Stop hook |
 | `onus run <sprint>` | agent 外面的循环：启动、验证、续接，直到通过或 blocked |
 | `onus ci --base <ref>` | PR 的门禁：它触及的每个 sprint、plan commit、sprint 说明 |
@@ -109,15 +109,19 @@ jobs:
 
 `onus run` 是 agent 外面的循环：启动 agent，agent 退出时运行 `onus verify`，再带着没通过的检查续接同一个会话。它把一个 runtime 的两条命令当作配置，提示词在 `$ONUS_PROMPT` 里。
 
+- 它先运行 `onus verify`。结果是 `pass` 或 `blocked` 时，它不启动 agent 就返回（0 次启动），所以定时器、`/loop` 或计划任务可以反复调用它。
+- `$ONUS_SESSION` 是这个 sprint 的 UUID，保存在 git 目录里（`onus-session-<sprint>`）。没有 id 时，`onus run` 生成一个并用启动命令；有 id 时用续接命令。
+- agent 退出后，如果工作和启动前一样，运行就结束：`fail (the agent did no work)`，退出码 1，id 被删除。
+
 | Runtime | 启动 | 续接同一会话 | 探测 |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p "$ONUS_PROMPT"` | `claude -p --continue "$ONUS_PROMPT"` | 尚未确认 |
+| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | 尚未确认 |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | 尚未确认 |
 
 ```bash
 node scripts/onus.mjs run <sprint> \
-  --start 'claude -p "$ONUS_PROMPT"' \
-  --continue 'claude -p --continue "$ONUS_PROMPT"'
+  --start 'claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"' \
+  --continue 'claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"'
 ```
 
 插件还带一个 Stop hook（`hooks/hooks.json`，`onus verify --hook`）。它是可选的：在 `onus/<sprint>` 分支上，它让 agent 留在同一个会话里直到 verify 通过，省掉一次重新启动。`onus run` 和 CI 都不依赖它。
