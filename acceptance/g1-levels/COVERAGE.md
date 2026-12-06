@@ -1,0 +1,8 @@
+- not covered: Plan `docs/plans/assurance-layer.md`, revision 10, "The surface and the levels", items 4 and 5 only, as revision 11, part F, says.
+- not verified: Each new check states one level in its first lines: `surface`, `test` or `structure`. These are the three proofs of the author's brief. The author's brief in `skills/onus/SKILL.md` says so, (Check 1 reads the text of the brief; it cannot see an author follow it. Checks 2, 3 and 5 see `onus lock` enforce it.)
+- not covered: Reason (lead's choice, for the owner to decide): 133 locked checks of earlier sprints lock a check with no level in a fixture repository, and each of them must still pass. (A reason; check 4 sees a lock with no level taken and valid.)
+- not covered: `.onus/surface.md` and `onus surface` are not built. (A check of a thing that is not built passes now, so it cannot be locked.)
+- not covered: The checks of this request state their own level too. (Each check of g1-levels states its level on line 1; no check proves it. `onus lock` sees it when the rule is built.)
+- not verified: The new code is in `scripts/onus-more.mjs` or `scripts/onus-probe.mjs`; (Check 8 sees the level words there and not in onus.mjs; it cannot see that all the new code is there.)
+- not verified: Each new rule has a test in `scripts/`. (Check 9 sees passing tests, with at least 2 tests named "level" in a file that imports onus-more.mjs or onus-probe.mjs; it cannot map each rule to a test.)
+- not verified: Each earlier locked check and `npm run test:bench` still pass. (Running each locked check of each earlier sprint, or `npm run test:bench`, is too slow for one check; the gate, `onus ci`, runs the locked checks, and CI runs `npm run test:bench`.)
