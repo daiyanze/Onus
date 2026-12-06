@@ -18,7 +18,7 @@ a result.
 | # | Guarantee | Held by |
 | --- | --- | --- |
 | 1 | The checks exist before the work, and fail then | `onus lock` runs each check and refuses one that passes; `onus ci` runs them again at the plan commit |
-| 2 | The checks do not change during the work | the lock holds each file's hash; a change is tamper |
+| 2 | The checks do not change during the work | the lock holds each file's hash, and each version of the lock in the history must continue the one before it; a change is tamper |
 | 3 | The run does not end before the checks pass | `onus run` starts the agent again with what did not pass |
 | 4 | The evidence is what ran | `onus verify` writes it; CI runs it again on the pull request |
 
