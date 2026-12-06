@@ -143,9 +143,9 @@ test("each shipped workflow has its Reply and passes", () => {
 });
 
 test("each lock of this repository gives no fault of the lock chain", (t) => {
-  const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
-  // A shallow clone has no plan commits: nothing to read there.
-  if (git("rev-parse", "--is-shallow-repository") === "true") return t.diagnostic("a shallow clone: no lock chain to read");
+  const git = (...args) => { try { return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
+  // A copy with no git history (a locked check copies the work tree), or a shallow clone, has no plan commits.
+  if (git("rev-parse", "--is-shallow-repository") !== "false" || git("rev-parse", "--show-toplevel") !== ROOT) return t.diagnostic("no full git history here: no lock chain to read");
   for (const sprint of readdirSync(join(ROOT, "acceptance"))) {
     const path = join(ROOT, "acceptance", sprint, "LOCK.json");
     if (!existsSync(path) || !git("log", "--format=%H", "-1", "--", `acceptance/${sprint}/LOCK.json`)) continue;
