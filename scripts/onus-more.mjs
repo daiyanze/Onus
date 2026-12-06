@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, NO_PROGRESS, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, Stop, flag, git, isTest, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
 // The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
 const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
 const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
@@ -273,12 +273,18 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], setup: null };
     const early = proof.faults;
     // A setup that fails proves nothing about the plan commit: the sprint is fail, not tamper.
-    const result = forged || foreign || early.length ? "tamper" : proof.setup ? "fail" : r.result;
+    let result = forged || foreign || early.length ? "tamper" : proof.setup ? "fail" : r.result;
+    // The changed test files (onus-probe.mjs): for a sprint that passes, whose lock has a test command whose tests
+    // passed at the lock (no testsAtLock: passed), a test file of the plan commit that the work changed must fail before the work.
+    const planLock = first && result === "pass" && probe ? JSON.parse(git(root, "show", `${first.plan}:${first.rel}`)) : null;
+    const tested = planLock?.tests && (planLock.testsAtLock?.exit ?? 0) === 0 ? probe.changedTests(root, { plan: first.plan, tests: planLock.tests, isTest, setup, timeoutMs }) : { tamper: [], notes: [], setup: null };
+    if (tested.tamper.length) result = "tamper";
+    else if (tested.setup) result = "fail";
     // A run that is not tamper keeps the id of the lock at the head: `<memory>/<sprint>.<id>`, an empty file.
     const head = chain && result !== "tamper" ? tryGit(root, "rev-parse", "--verify", "-q", `HEAD:${chain.rel}`) : null;
     if (head) { mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, `${sprint}.${head}`), ""); }
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
-    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : [])].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), proof.setup ? [`FAIL ${proof.setup}`] : [])) say(`  ${line}`);
+    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
     return result;
   });
   // A sprint note that the pull request changes must be a good note.
