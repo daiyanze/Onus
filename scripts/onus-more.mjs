@@ -14,7 +14,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXIT, NO_PROGRESS, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
-import { inCopy } from "./onus-probe.mjs";
+// The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
+const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
+const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
 
 /**
  * The state of the work: the git tree id of the work tree as it is (each file that git does not ignore, tracked or
@@ -168,16 +170,22 @@ function foreignLock(memory, sprint, chain) {
 
 /**
  * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there.
- * The setup (`onus ci --setup`) runs in the copy first; when it fails, the faults are empty and `setup` names the copy.
+ * The setup (`onus ci --setup`, onus-probe.mjs) runs in the copy first; when it fails, no check runs and `setup` names the copy.
  */
 function provePlan(root, sprint, first, timeoutMs, setup = null) {
-  const r = inCopy(root, first.plan, { setup, timeoutMs }, (dir) => {
+  const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
+  try {
+    git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
+    const fault = setup ? (probe ? probe.setupFault(dir, root, setup, timeoutMs) : NO_PROBE) : null;
+    if (fault) return { faults: [], setup: fault };
     const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
     // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there.
     const wrong = checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass !== Boolean(c.keep));
-    return [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))];
-  });
-  return { faults: r.value ?? [], setup: r.setup ?? null };
+    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], setup: null };
+  } finally {
+    tryGit(root, "worktree", "remove", "--force", dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** The approach whose behaviour checks pass before the work. No other approach takes `--keep`. */

@@ -1,13 +1,14 @@
 // `onus ci --setup "<command>"`: the setup in each clean copy (scripts/onus-probe.mjs). Each rule here has its test.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { lock, verify } from "./onus.mjs";
 import { ci } from "./onus-more.mjs";
-import { inCopy, setupFault } from "./onus-probe.mjs";
+import { setupFault } from "./onus-probe.mjs";
 
 /** A repository with `base` on main, and the branch `work` checked out. */
 function fixture(base = {}) {
@@ -53,35 +54,31 @@ test("setup: no command, no fault; a command that passes, no fault", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("setup: runs in the copy, with ONUS_ROOT set to the repository", () => {
-  const f = fixture();
+test("setup: runs in the folder it is given, with ONUS_ROOT set to the repository", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "onus-probe-")));
   try {
-    const r = inCopy(f.root, "HEAD", { setup: 'printf "%s|%s" "$PWD" "$ONUS_ROOT" > seen.txt' }, (dir) => ({ dir, real: realpathSync(dir), seen: readFileSync(join(dir, "seen.txt"), "utf8") }));
-    const [pwd, root] = r.value.seen.split("|");
-    assert.equal(pwd, r.value.real);
-    assert.notEqual(pwd, f.root);
-    assert.equal(root, f.root);
-    assert.equal(existsSync(r.value.dir), false, "the copy is removed at the end");
-  } finally { f.done(); }
+    assert.equal(setupFault(dir, "/the/repo", 'printf "%s|%s" "$(pwd -P)" "$ONUS_ROOT" > seen.txt'), null);
+    assert.equal(readFileSync(join(dir, "seen.txt"), "utf8"), `${dir}|/the/repo`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("setup: a setup that fails names the copy, and the body does not run", () => {
-  const f = fixture();
+test("setup: a setup that fails gives a fault that names the folder, its exit and its output", () => {
+  const dir = mkdtempSync(join(tmpdir(), "onus-probe-"));
   try {
-    let ran = false;
-    const r = inCopy(f.root, "HEAD", { setup: "echo broken; exit 3" }, () => { ran = true; });
-    assert.equal(ran, false);
-    assert.match(r.setup, /^the setup failed in the copy \/.*onus-plan-\S+ \(exit 3\): broken$/);
-  } finally { f.done(); }
+    assert.equal(setupFault(dir, "/the/repo", "echo broken; exit 3"), `the setup failed in the copy ${dir} (exit 3): broken`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("ci --setup: the setup runs in the copy of the plan commit, before its checks", () => {
+test("ci --setup: the setup runs in the copy of the plan commit, not in the repository, with ONUS_ROOT", () => {
   const f = honest();
   const log = join(f.root, "..", `${f.root.split("/").pop()}.log`);
   try {
-    const r = ci(f.root, { base: "main", setup: `echo setup >> "${log}"`, say: quiet });
+    const r = ci(f.root, { base: "main", setup: `printf "%s|%s\\n" "$(pwd -P)" "$ONUS_ROOT" >> "${log}"`, say: quiet });
     assert.equal(r.result, "pass");
-    assert.deepEqual(readFileSync(log, "utf8").split("\n").filter(Boolean), ["setup"]);
+    const seen = readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => l.split("|"));
+    assert.equal(seen.length, 1);
+    assert.match(seen[0][0], /onus-plan-/);
+    assert.equal(seen[0][1], f.root);
   } finally { f.done(); rmSync(log, { force: true }); }
 });
 
@@ -109,4 +106,17 @@ test("ci --setup: a kept check that needs node_modules passes with a setup that 
     assert.equal(ci(f.root, { base: "main", setup: 'ln -s "$ONUS_ROOT/node_modules" node_modules', say: quiet }).result, "pass");
     assert.ok(existsSync(join(f.root, "node_modules", "foo", "index.js")), "the removal of the copy did not follow the link");
   } finally { f.done(); }
+});
+
+test("ci --setup: with onus.mjs and onus-more.mjs alone, ci with no setup passes and a setup is a fail that names the missing file", () => {
+  const f = honest();
+  const copy = mkdtempSync(join(tmpdir(), "onus-probe-"));
+  try {
+    for (const file of ["onus.mjs", "onus-more.mjs"]) copyFileSync(join(dirname(fileURLToPath(import.meta.url)), file), join(copy, file));
+    const ci = (...args) => spawnSync("node", [join(copy, "onus.mjs"), "ci", "--base", "main", ...args], { cwd: f.root, encoding: "utf8" });
+    assert.equal(ci().status, 0);
+    const r = ci("--setup", "true");
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /FAIL --setup needs scripts\/onus-probe\.mjs/);
+  } finally { f.done(); rmSync(copy, { recursive: true, force: true }); }
 });
