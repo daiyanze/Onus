@@ -3,6 +3,7 @@
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
+//   onus examine <sprint> --base <ref> [--setup "<command>"]  the examiner on the diff from <ref>: $ONUS_EXAMINER (a shell command, the prompt in $ONUS_PROMPT), else a subagent
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
@@ -649,7 +650,73 @@ export function statusAll(root) {
   });
 }
 
+/**
+ * The prompt of the examiner (`onus examine`): the request, the evidence, the diff that the caller names (from the
+ * common commit with `base` to HEAD: one request, or a whole sprint branch), the report of `onus probe` first when
+ * there is one, and the rules of a finding. Returns { prompt, from, head, files, next }.
+ */
+export function examinePrompt(root, sprint, { base, report = [] }) {
+  const dir = sprintDir(sprint);
+  if (!existsSync(join(root, dir, "LOCK.json"))) throw new Stop(`${dir} is ${STATUS.open}: a finding is added to a locked request`);
+  const from = tryGit(root, "merge-base", base, "HEAD");
+  if (!from) throw new Stop(`no common commit with ${base}`);
+  const head = git(root, "rev-parse", "HEAD");
+  const files = lines(git(root, "diff", "--name-only", from, head));
+  const next = 1 + Math.max(0, ...readdirSync(join(root, dir)).map((f) => Number(/^(\d+)-/.exec(f)?.[1] ?? 0)));
+  const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "SKILL.md");
+  const brief = existsSync(skill) ? /^## The author's brief\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readFileSync(skill, "utf8"))?.[1].replace(/^\s*Give this text[^\n]*\n/, "").trim() : null;
+  const ev = existsSync(join(root, "evidence", `${sprint}.md`)) ? resultLine(readFileSync(join(root, "evidence", `${sprint}.md`), "utf8")) : null;
+  const prompt = [
+    `You are the examiner of the request ${sprint}. You have no writer context. Judge the work; fix nothing.`, "",
+    "## The report of onus probe (read it first)", "",
+    ...(report.length ? report : ["(no report: onus probe did not run)"]),
+    "A file or a paragraph that no check depends on is the first place to look.", "",
+    `## The diff: \`git diff ${from.slice(0, 12)} ${head.slice(0, 12)}\` (from ${base} to HEAD)`, "",
+    ...(files.length ? files.map((f) => `- ${f}`) : ["(no file changes)"]), "",
+    "## The request and the evidence", "",
+    `- The request: ${dir}/REQUEST.md. The locked checks: ${dir}/.`,
+    `- The evidence: evidence/${sprint}.md${ev ? ` (${ev})` : " (not there)"}.`, "",
+    "## A finding", "",
+    "- Look first for behaviour that no check covers, then at the code.",
+    `- Each finding is one check in ${dir}/, named <n>-<name>.<ext> with <n> from ${next} (.mjs, .sh or .py), as "The author's brief" of the skill says: it states its level, and it must fail at HEAD now, because of the finding.`,
+    "- Write no other file, and do not run onus lock. Then stop, and report each finding in one line with its check file.",
+    ...(brief ? ["", "## The author's brief (its rules of a check; REQUEST.md and COVERAGE.md are there already)", "", brief] : []),
+  ].join("\n");
+  return { prompt, from, head, files, next };
+}
+
+/**
+ * `onus examine <sprint> --base <ref>`: the report of `onus probe` on the sprints of the diff, then the prompt. With
+ * `command` ($ONUS_EXAMINER), a shell command starts the examiner with the prompt in $ONUS_PROMPT; else the prompt is
+ * printed for a subagent. Each run adds to evidence/<sprint>/examine.md how the examiner was started. The new check
+ * files are listed, for `onus lock <sprint> --add <file>`. Onus names no model.
+ */
+export function examine(root, sprint, { base, command = null, setup = null, timeoutMs = 120_000, say = console.log } = {}) {
+  const report = [];
+  if (probe) probe.probe(root, touched(root, base).sprints, { runCheck, setup, timeoutMs, say: (l) => report.push(l) });
+  const p = examinePrompt(root, sprint, { base, report });
+  const dir = join(root, sprintDir(sprint));
+  const before = new Set(readdirSync(dir));
+  let exit = null;
+  if (command) exit = spawnSync("sh", ["-c", command], { cwd: root, stdio: "inherit", env: { ...process.env, ONUS_PROMPT: p.prompt, ONUS_SPRINT: sprint } }).status;
+  else say(p.prompt);
+  const written = readdirSync(dir).filter((f) => !before.has(f) && /^\d+-/.test(f)).sort();
+  const how = command ? `the command \`${command}\` (ONUS_EXAMINER), exit ${exit}` : "a subagent (ONUS_EXAMINER is not set; onus examine printed the prompt)";
+  const file = join(root, "evidence", sprint, "examine.md");
+  mkdirSync(dirname(file), { recursive: true });
+  const was = existsSync(file) ? readFileSync(file, "utf8") : `# Examine: ${sprint}\n`;
+  writeFileSync(file, `${was}\n## ${new Date().toISOString()}\n\n- The examiner: ${how}\n- The diff: from ${base} (${p.from.slice(0, 7)}) to ${p.head.slice(0, 7)}, ${p.files.length} files\n- The report of onus probe: ${report.length ? "in the prompt" : "none"}\n- Check files written: ${written.join(", ") || "none"}\n`);
+  say(`examine: the examiner was ${how}. Evidence: evidence/${sprint}/examine.md`);
+  for (const f of written) say(`  new check: ${sprintDir(sprint)}/${f}: onus lock ${sprint} --add ${f}`);
+  return { ...p, report, command, exit, written, ok: !command || exit === 0 };
+}
+
 export function main(command, args, root, timeoutMs) {
+  if (command === "examine") {
+    const base = flag(args, "--base"), setup = flag(args, "--setup"), [sprint] = args;
+    if (!base || !sprint) throw new Stop("usage: onus examine <sprint> --base <ref> [--setup \"<command>\"]   the examiner is $ONUS_EXAMINER, else a subagent");
+    return examine(root, sprint, { base, command: process.env.ONUS_EXAMINER || null, setup, timeoutMs }).ok ? 0 : 1;
+  }
   if (command === "status") {
     const all = flag(args, "--all", false);
     if (args.length) throw new Stop("usage: onus status [--all]");
