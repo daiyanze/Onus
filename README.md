@@ -82,6 +82,7 @@ prints nothing, a missing evidence file: each one fails the run.
 | `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
 | `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. `--setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository (for example `ln -s "$ONUS_ROOT/node_modules" node_modules`) |
+| `onus probe <sprint>` or `onus probe --base <ref>` | A report, not a gate: the files of the work that no check depends on. `--blocks` also gives the paragraphs of added lines that no check depends on. `--setup` as in `onus ci --setup`. In `scripts/onus-probe.mjs`. Exit 0 |
 | `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
@@ -133,6 +134,8 @@ jobs:
     # with:
     #   setup: npm ci        # when the checks or the tests need it
     #   require-sprint: true # a PR that changes code must bring a sprint
+    #   probe: true          # a second job, probe, runs onus probe; it is not the gate
+    #   blocks: true         # with probe: onus probe --blocks
 ```
 
 `pull_request_target` makes GitHub take this file from the default

@@ -23,6 +23,12 @@ name: onus-verify
 # an id that is no version of the lock in the history is tamper.
 # GitHub removes an artifact after 90 days; after that the next run is a
 # first run again.
+#
+# Probe (`probe: true`): a second job, `probe`, runs after `verify` passes.
+# It runs `onus probe --base <base>` (`--blocks` when `blocks` is true) and
+# writes the report to the job summary. It is not the gate: no job needs it,
+# so the status `onus / verify` does not wait for it, and its failure
+# changes no result.
 
 on:
   workflow_call:
@@ -43,6 +49,14 @@ on:
         description: A command that makes the project ready for its checks and tests, for example "npm ci".
         type: string
         default: ''
+      probe:
+        description: When true, the job probe lists the files of the work that no check depends on (onus probe). It is not the gate.
+        type: boolean
+        default: false
+      blocks:
+        description: When true (with probe), the probe also lists the paragraphs of added lines that no check depends on (--blocks).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -122,3 +136,49 @@ jobs:
           name: onus-memory-${{ github.event.pull_request.number }}
           path: memory
           retention-days: 90
+
+  probe:
+    needs: verify
+    if: inputs.probe && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: The pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+          path: pr
+      - name: The gate script, not the copy in the pull request
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.onus-repository }}
+          ref: ${{ inputs.onus-ref }}
+          persist-credentials: false
+          path: gate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Project setup
+        if: inputs.setup != ''
+        working-directory: pr
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: sh -c "$SETUP"
+      - name: onus probe
+        working-directory: pr
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          BLOCKS: ${{ inputs.blocks }}
+          SETUP: ${{ inputs.setup }}
+        run: |
+          status=0
+          # The setup runs again in the copy that onus probe makes, with ONUS_ROOT set to pr.
+          set -- --base "origin/$BASE"
+          [ "$BLOCKS" = "true" ] && set -- "$@" --blocks
+          [ -n "$SETUP" ] && set -- "$@" --setup "$SETUP"
+          node ../gate/scripts/onus.mjs probe "$@" > ../probe.txt 2>&1 || status=$?
+          cat ../probe.txt
+          { echo '### onus probe'; echo '```'; cat ../probe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
