@@ -232,10 +232,66 @@ export function workflowRules(root, name, add = null) {
   if (faults.length) throw new Stop(`onus workflow refuses ${workflowPath(name)}:\n${faults.join("\n")}`);
 }
 
-/** The rules of `onus lock` that live beside the core: the kept checks and the named workflow. */
+/** The rules of `onus lock` that live beside the core: the kept checks, the named workflow and the levels. */
 export function lockRules(root, sprint, { approach = null, keep = [], add = null, workflow = null } = {}) {
   if (keep.length) keepRules(root, sprint, { approach, keep, add });
   if (workflow) workflowRules(root, workflow, add);
+  levelRules(root, sprint, add);
+}
+
+/** The three levels of a check: the three proofs of the author's brief. The level is a claim of the author, locked with the check. */
+export const LEVELS = ["surface", "test", "structure"];
+/** The lines of a check in which it states its level. */
+export const LEVEL_LINES = 5;
+
+/** The word that a check states as its level in its first lines (`// level: <level>`, or `# level: <level>`), or null. */
+export function statedLevel(text) {
+  for (const row of text.split("\n").slice(0, LEVEL_LINES)) {
+    const m = /^\s*(?:#|\/\/|--|;)\s*level:\s*([\w-]*)/i.exec(row);
+    if (m) return m[1].toLowerCase();
+  }
+  return null;
+}
+
+/** The word that a check file states as its level, or null. */
+const levelWord = (path) => (existsSync(path) ? statedLevel(readFileSync(path, "utf8")) : null);
+/** The level of a check file, or null when it states none or a word that is not a level. */
+export const levelOf = (path) => { const w = levelWord(path); return LEVELS.includes(w) ? w : null; };
+
+/**
+ * `onus lock`: a lock states levels when any of its checks states a level (a level line, with a level or another
+ * word). Then each new check must state one of the three levels: stop before the lock, with a line for each
+ * check that does not. With `add`, the lock's checks and the new one decide; else the checks of the sprint. A
+ * lock in which no check states a level is a lock of before this rule: it is taken as before, and stays valid.
+ */
+export function levelRules(root, sprint, add = null) {
+  const dir = join(root, sprintDir(sprint));
+  if (!existsSync(dir)) return;
+  const lockFile = join(dir, "LOCK.json");
+  if (!add && existsSync(lockFile)) return;
+  const all = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && /^\d+-/.test(e.name)).map((e) => e.name);
+  const name = add?.split("/").pop();
+  const locked = add && existsSync(lockFile) ? (({ checks = [], added = [] }) => [...checks, ...added].map((c) => c.file))(JSON.parse(readFileSync(lockFile, "utf8"))) : [];
+  const fresh = add ? [name].filter((f) => all.includes(f)) : all;
+  if (![...locked, ...fresh].some((f) => levelWord(join(dir, f)) !== null)) return;
+  const faults = fresh.filter((f) => !levelOf(join(dir, f))).map((f) => {
+    const w = levelWord(join(dir, f));
+    return `${f} is refused: ${w === null ? "it states no level" : `"${w}" is not a level`}, and this lock states levels. In its first ${LEVEL_LINES} lines, a check states one level: "// level: surface", "test" or "structure" ("#" in a shell or Python check).`;
+  });
+  if (faults.length) throw new Stop(faults.join("\n"));
+}
+
+/**
+ * The lines of the evidence next to the result line: the count of each level, as the author stated it, and a line
+ * when each check is a `structure` check. When no check states a level (a lock of before the rule), a line says so.
+ */
+export function levelLines(root, sprint, files) {
+  const levels = files.map((f) => levelOf(join(root, sprintDir(sprint), f)));
+  if (!levels.some(Boolean)) return ["Levels: no level is stated by the checks (a lock of before the level rule)."];
+  const none = levels.filter((l) => !l).length;
+  const counts = LEVELS.map((l) => `${levels.filter((x) => x === l).length} ${l}`).join(", ");
+  return [`Levels, stated by the author (no script sees if a check drives the real thing): ${counts}${none ? `; ${none} locked before the rule have none` : ""}.`,
+    ...(levels.every((l) => l === "structure") ? ["Each check is a structure check: no check drives the real surface or runs a behaviour test."] : [])];
 }
 
 /**
