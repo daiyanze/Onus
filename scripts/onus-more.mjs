@@ -2,7 +2,7 @@
 // scripts/onus.mjs hands the command line to `main` here.
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
-//   onus probe <sprint> | --base <ref> [--setup "<command>"]  the files of the work that no check depends on (onus-probe.mjs); exit 0
+//   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
@@ -483,9 +483,9 @@ export function main(command, args, root, timeoutMs) {
   }
   if (command === "probe") {
     if (!probe) throw new Stop("onus probe needs scripts/onus-probe.mjs beside scripts/onus.mjs");
-    const base = flag(args, "--base"), setup = flag(args, "--setup"), [sprint] = args;
-    if (!base === !sprint) throw new Stop("usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>]");
-    probe.probe(root, base ? touched(root, base).sprints : [sprint], { runCheck, setup, timeoutMs });
+    const base = flag(args, "--base"), setup = flag(args, "--setup"), blocks = flag(args, "--blocks", false), [sprint] = args;
+    if (!base === !sprint) throw new Stop("usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>] [--blocks]");
+    probe.probe(root, base ? touched(root, base).sprints : [sprint], { runCheck, setup, timeoutMs, blocks });
     return 0;
   }
   if (command === "tokens") {
