@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -367,4 +368,93 @@ test("lock with no approach names none, and a shipped approach is known", () => 
   const g = fixture();
   lock(g.root, "s1");
   assert.equal(JSON.parse(readFileSync(join(g.root, "acceptance/s1/LOCK.json"), "utf8")).approach, undefined);
+});
+
+/** The locked fixture with a second check added by `addCheck` and committed. */
+function addedCheck() {
+  const f = locked();
+  f.put("acceptance/s1/2-bye.sh", 'grep -q bye app.txt && echo "app.txt says bye"\n');
+  addCheck(f.root, "s1", "2-bye.sh");
+  f.commit("add a check");
+  return f;
+}
+const LOCK_FILE = "acceptance/s1/LOCK.json";
+const readLockOf = (f) => JSON.parse(readFileSync(join(f.root, LOCK_FILE), "utf8"));
+const putLock = (f, value) => f.put(LOCK_FILE, `${JSON.stringify(value, null, 2)}\n`);
+
+test("lock chain: an added check changed with its hash in the lock is tamper, and removed with its entry too", () => {
+  const f = addedCheck();
+  assert.deepEqual(verify(f.root, "s1").found, []);
+  f.put("acceptance/s1/2-bye.sh", 'echo "always passes"\n');
+  const changed = readLockOf(f);
+  changed.files["2-bye.sh"] = createHash("sha256").update(readFileSync(join(f.root, "acceptance/s1/2-bye.sh"))).digest("hex");
+  putLock(f, changed);
+  assert.match(verify(f.root, "s1").found.join("\n"), /lock entry changed: 2-bye\.sh/);
+  f.commit("weaken the added check");
+  assert.match(verify(f.root, "s1").found.join("\n"), /lock entry changed: 2-bye\.sh/);
+  rmSync(f.root, { recursive: true });
+  const g = addedCheck();
+  rmSync(join(g.root, "acceptance/s1/2-bye.sh"));
+  const gone = readLockOf(g);
+  delete gone.files["2-bye.sh"];
+  gone.added = [];
+  putLock(g, gone);
+  g.commit("remove the added check");
+  assert.match(verify(g.root, "s1").found.join("\n"), /lock entry changed: 2-bye\.sh/);
+  rmSync(g.root, { recursive: true });
+});
+
+test("lock chain: a fixed field changed in one version and put back in the next is tamper", () => {
+  const f = locked();
+  const first = readLockOf(f);
+  putLock(f, { ...first, tests: "true" });
+  f.commit("lock: another test command");
+  putLock(f, first);
+  f.commit("lock: the test command put back");
+  assert.deepEqual(verify(f.root, "s1").found, ["the lock changed after the plan commit"]);
+  rmSync(f.root, { recursive: true });
+});
+
+test("lock chain: added must start with the earlier added, and dropped is not less", () => {
+  const f = addedCheck();
+  const rewritten = readLockOf(f);
+  rewritten.added[0].failOutput = "app.txt says bye";
+  putLock(f, rewritten);
+  assert.match(verify(f.root, "s1").found.join("\n"), /lock added changed/);
+  rmSync(f.root, { recursive: true });
+  const g = locked();
+  putLock(g, { ...readLockOf(g), dropped: 2 });
+  g.commit("lock: two dropped");
+  assert.deepEqual(verify(g.root, "s1").found, []);
+  putLock(g, { ...readLockOf(g), dropped: 1 });
+  assert.match(verify(g.root, "s1").found.join("\n"), /lock dropped is less/);
+  rmSync(g.root, { recursive: true });
+});
+
+test("lock chain: a commit after the plan commit with no lock is tamper, when a later commit puts it back", () => {
+  const f = locked();
+  const text = readFileSync(join(f.root, LOCK_FILE), "utf8");
+  f.git("rm", "-q", LOCK_FILE);
+  f.git("commit", "-q", "-m", "no lock");
+  f.put(LOCK_FILE, text);
+  f.commit("the lock back");
+  assert.match(verify(f.root, "s1").found.join("\n"), /the lock is not there, or is not JSON, at \w{7}/);
+  rmSync(f.root, { recursive: true });
+});
+
+test("ci memory: a run that is not tamper keeps s1.<blob id of the lock at the head>; an id that is no version of the lock is tamper", () => {
+  const f = pullRequest();
+  const memory = mkdtempSync(join(tmpdir(), "onus-memory-"));
+  const blob = f.git("rev-parse", `HEAD:${LOCK_FILE}`).trim();
+  assert.equal(ci(f.root, { base: "base", memory, ...silent }).result, "pass");
+  f.git("reset", "-q", "--hard");
+  assert.equal(readFileSync(join(memory, `s1.${blob}`), "utf8"), "");
+  assert.equal(readFileSync(join(memory, "s1"), "utf8"), `${blob}\n`);
+  writeFileSync(join(memory, `s1.${"0".repeat(40)}`), "");
+  writeFileSync(join(memory, "s1.notes"), ""); // not an id: not read
+  const said = [];
+  assert.equal(ci(f.root, { base: "base", memory, say: (l) => said.push(l) }).result, "tamper");
+  assert.ok(said.includes("  tamper: the memory holds a lock that is not in the history"), said.join("\n"));
+  rmSync(f.root, { recursive: true });
+  rmSync(memory, { recursive: true });
 });

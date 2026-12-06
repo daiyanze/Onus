@@ -15,6 +15,8 @@ name: onus-verify
 # Memory: the first lock of each sprint is kept as an artifact for each
 # pull request (a pull_request_target run cannot write the Actions cache).
 # A plan commit that is made again by rewritten history is then tamper.
+# Each run that is not tamper also keeps the id of the lock at the head;
+# an id that is no version of the lock in the history is tamper.
 # GitHub removes an artifact after 90 days; after that the next run is a
 # first run again.
 

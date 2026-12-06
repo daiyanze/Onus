@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { lockRules, planWorkflowFaults } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { chainFaults, lockRules, planWorkflowFaults } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -117,13 +117,12 @@ export function addCheck(root, sprint, file, { timeoutMs = 120_000 } = {}) {
 /** Everything that shows the checks, the lock or the tests were changed. */
 function tamper(root, sprint, current, { base }) {
   const dir = sprintDir(sprint);
-  const lockRel = `${dir}/LOCK.json`;
   const found = [];
-  const plan = lines(tryGit(root, "log", "--diff-filter=A", "--format=%H", "--", lockRel)).pop() ?? null;
-  if (!plan) return { plan, found: ["the lock is not in a commit"] };
-  const first = JSON.parse(git(root, "show", `${plan}:${lockRel}`));
-  if (JSON.stringify([first.request, first.tests, first.checks, first.removes, first.approach, first.workflow]) !== JSON.stringify([current.request, current.tests, current.checks, current.removes, current.approach, current.workflow])) found.push("the lock changed after the plan commit");
-  for (const [f, hash] of Object.entries(first.files)) if (current.files[f] !== hash) found.push(`lock entry changed: ${f}`);
+  // The lock chain (onus-more.mjs): each version of the lock since the plan commit, then this one, continues the one before it.
+  const chain = chainFaults(root, sprint, current);
+  if (!chain) return { plan: null, found: ["the lock is not in a commit"] };
+  const { plan, first } = chain;
+  found.push(...chain.found);
   for (const f of lines(git(root, "show", "--name-only", "--format=", plan))) if (!f.startsWith("acceptance/") && f !== `.onus/workflows/${first.workflow}.md`) found.push(`the plan commit holds work: ${f}`);
   if (base) {
     const from = tryGit(root, "merge-base", base, plan);
