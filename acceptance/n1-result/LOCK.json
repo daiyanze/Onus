@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "sprint": "n1-result",
+  "request": "Sprint N1, unit 2 (issue #301): a result of its own, and the tests at the lock.\n\nPlan: `docs/plans/assurance-layer.md`, revision 11, part B, items 3 and 4. Faults A2 and A3 of part A.\n\n3. A result of its own. At `onus lock` and at `--add`, a check fails only when it ends by itself with an exit code that is not 0. These are refused, each with its reason: a timeout, a check that cannot start, a signal, and exit 0 with no output. A lock made before this rule stays valid.\n4. Tests at the lock. With `--tests`, `onus lock` runs the command one time. It keeps the exit and the last lines in the lock (`testsAtLock`; the lock chain holds it fixed). If the command fails, the lock is made and one line warns: the tests fail before the work, and `onus verify` cannot pass until they pass. If the tests fail in `onus verify` and failed at the lock, the evidence says so. It also says if the output is the same. A lock with no `testsAtLock` counts as one whose tests passed.\n\nThe lead's choices:\n- A refused check makes no lock. At `--add`, a refused check is not counted in `dropped`. The message names the file and the reason (`timeout`, `cannot start`, `signal`, or `no output`).\n- The test command runs with the same timeout as the checks. `testsAtLock` is `{ \"exit\": <exit>, \"output\": \"<last 20 lines>\" }`.\n- The warning line starts with `warning:` and says that the tests fail before the work and that `onus verify` cannot pass until they pass.\n- In the evidence, under the failing project tests: one line that says the tests failed at the lock too, and if the output is the same or not.\n- `onus ci` and the plan proof do not change for this.\n\nTest: in a fixture repository, `onus lock` refuses a check that ends by a timeout (`--timeout 1` and a check that sleeps), a check that is killed by a signal, and a check that ends with exit 0 and no output; each refusal names its reason, and no `LOCK.json` is made. `onus lock --tests \"<command that fails>\"`: the lock is made, `testsAtLock` holds the exit, and the warning line is printed. `onus verify` with those tests still failing: the evidence says that they failed at the lock too, and that the output is the same. A change of `testsAtLock` after the plan commit gives `tamper`.",
+  "tests": "npm test",
+  "files": {
+    "1-refuse-timeout.mjs": "79efd8a1b2c420e07c6d720c405c69d78712d822273cc926f55972af89e9afb1",
+    "10-tests-at-lock-tamper.mjs": "2aff6f12a1d53ae4ce896272df56887e2c816aaaabf16f7f7c95d408618b2ffd",
+    "2-refuse-signal.mjs": "4522d8be2ed7785dd4df2119962427ef91af5eb94a46f804d65a5942f14817a5",
+    "3-refuse-no-output.mjs": "7a165e9d905455b260830a9d6978be554d2bf3427e9329580c33ca2bf8142353",
+    "4-refuse-cannot-start.mjs": "3a2372ba6842efd66562b5637bcfb4f1449a2ddb6829e9d2b098c87b2254c020",
+    "5-refuse-at-add.mjs": "4d4e21f544372c8c91f576b994de3c166eede96c10c3e73cdb7f101ffa2f4eff",
+    "6-tests-at-lock.mjs": "852e31da7ecb477cfbbaede9b424b01eb4f7a1e2b044f038ca749e820564f654",
+    "7-tests-timeout.mjs": "e127d0aa62ab5277ac04079c0c130c12da2cfd106fb5115c2a1de348e9cf68cb",
+    "8-evidence-same.mjs": "9a71e406c371d6c542bf19843f7f4d6c3fd194e8f3fc9db60a4ac0fcf58b5066",
+    "9-evidence-not-same.mjs": "92062b944807c68f7b5481505b91eb9c671ec15e2cc4b403273532f36be6141f",
+    "COVERAGE.md": "0747cfceb0fd5c820e09adcf8d677bf6e47d7704e0d510e38196584776014595",
+    "REQUEST.md": "060a50f9386e641d3a6db6b6500f39affbfe1a8c4ffb35b2c92702fd2b896319",
+    "lib.mjs": "68d0ca118acbb52664bee713abf37615c5dc7a6fd6ff619adc67680f40b6b867"
+  },
+  "checks": [
+    {
+      "file": "1-refuse-timeout.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a check that ends by a timeout: wanted a refusal (exit not 0, a line with \"1-slow.sh\" and \"timeout\", no LOCK.json); got exit 0, LOCK.json made, output: locked: 1 checks, lock 79de4b836930. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "10-tests-at-lock-tamper.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the lock has no testsAtLock to change"
+    },
+    {
+      "file": "2-refuse-signal.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a check killed by a signal: wanted a refusal (exit not 0, a line with \"1-killed.sh\" and \"signal\", no LOCK.json); got exit 0, LOCK.json made, output: locked: 1 checks, lock 0fef85cdee01. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "3-refuse-no-output.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a check with exit 0 and no output: wanted a refusal (exit not 0, a line with \"1-silent.sh\" and \"no output\", no LOCK.json); got exit 0, LOCK.json made, output: locked: 1 checks, lock d8f86e528175. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "4-refuse-cannot-start.mjs",
+      "failExit": 1,
+      "failOutput": "not met: a check that cannot start: wanted a refusal (exit not 0, a line with \"1-start\" and \"cannot start\", no LOCK.json); got exit 0, LOCK.json made, output: locked: 1 checks, lock 202fae1b5f53. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "5-refuse-at-add.mjs",
+      "failExit": 1,
+      "failOutput": "not met: wanted a refusal at --add (exit not 0, a line with \"2-slow.sh\" and \"timeout\", the lock not changed, dropped 0); got exit 0, added true, dropped 0, lock changed, output: locked: 2 checks, lock e0b59433aebb. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "6-tests-at-lock.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the test command ran 0 times at the lock, not 1"
+    },
+    {
+      "file": "7-tests-timeout.mjs",
+      "failExit": 1,
+      "failOutput": "not met: wanted testsAtLock with an exit that is not 0 after the timeout of 1 second; got undefined after 0.1 s"
+    },
+    {
+      "file": "8-evidence-same.mjs",
+      "failExit": 1,
+      "failOutput": "not met: wanted verify not to pass and, under \"Project tests: FAIL\", a line that says the tests failed at the lock too with the same output; got exit 1, part: \"Project tests: FAIL\\n\\n`echo broken; exit 1` (1)\\n```\\nbroken\\n```\\n\\n\""
+    },
+    {
+      "file": "9-evidence-not-same.mjs",
+      "failExit": 1,
+      "failOutput": "not met: wanted verify not to pass and, under \"Project tests: FAIL\", a line that says the tests failed at the lock too with another output; got exit 1, part: \"Project tests: FAIL\\n\\n`cat app.txt; exit 1` (1)\\n```\\nhello\\n```\\n\\n\""
+    }
+  ],
+  "added": []
+}
