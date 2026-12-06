@@ -65,10 +65,10 @@ Give this text to the subagent word for word.
   ends with exit 0 and prints one line that says what it proved.
 - Each check must fail now, because the work is not there, and not
   because of a setup error. Run each one to see this.
-- Take the strongest proof the criterion allows. First: the real
-  surface (run the command, send the request, read the stored value
-  back). Second: a behaviour test in the project's test runner. Third:
-  a structure check (a file, a size, an import).
+- Take the strongest proof the criterion allows; the check's first lines
+  state the level, `// level: <level>` (`#` in `.sh` and `.py`): `surface` (run
+  the command, send the request, read the stored value back), else `test`
+  (a behaviour test in the project's runner), else `structure` (a file).
 - A check needs no network and no secret, and it leaves no file behind.
   For a criterion that a person judges by sight, it saves a picture in
   the folder `$ONUS_PICTURES`.
