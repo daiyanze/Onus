@@ -81,7 +81,7 @@ prints nothing, a missing evidence file: each one fails the run.
 | `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code (a timeout, a signal, a check that cannot start, or exit 0 with no output is refused). `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`, made when no workflow fits; the plan commit must hold it |
 | `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
-| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note |
+| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. `--setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository (for example `ln -s "$ONUS_ROOT/node_modules" node_modules`) |
 | `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
