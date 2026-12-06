@@ -2,14 +2,12 @@
 
 ## When
 
-A request is too large for one PR. It is cut into sprints: each sprint
-is one idea that a person can understand and try, in the order a person
-would learn the project. A sprint holds one or more `/onus` requests.
+A request is too large for one PR. Cut it into sprints of `/onus`
+requests, each one idea to try, in the order a person learns the project.
 
 ## Proof
 
-- Each request of the sprint has its own locked checks and evidence, and
-  each check must fail before its work.
+- Each request has evidence, and locked checks that fail before its work.
 - `onus ci` on the sprint's PR verifies each again; `onus note` passes.
 
 ## Steps
@@ -18,13 +16,15 @@ would learn the project. A sprint holds one or more `/onus` requests.
    last sprint branch while its PR is still open.
 2. Do each request with the skill; its PR has `sprint/<name>` as base.
    Merge it there when its statuses are green.
-3. Write `notes/<name>.md`, 40 lines at most, with the parts **Adds**,
+3. Then follow the workflow `examine` one time, on the diff of the whole
+   sprint branch: `onus examine <last request> --base <default branch>`.
+   Fix each kept finding in a PR into `sprint/<name>`.
+4. Write `notes/<name>.md`, 40 lines at most, with the parts **Adds**,
    **Why this shape**, **Ideas** (1 to 3), **Choices**, **Try it** (5
    minutes), **Evidence**, **Not done**, **Protected files**.
-4. Run `onus note notes/<name>.md` until it passes. Commit the note.
-5. Open one PR, `sprint/<name>` into the default branch. Its body is
-   the note.
-6. Post the evidence file of each request as a comment on that PR.
+5. Run `onus note notes/<name>.md` until it passes. Commit the note.
+6. Open one PR, `sprint/<name>` into the default branch, with the note
+   as its body. Post the evidence file of each request as a comment.
 7. Do not merge this PR: the owner reads the note and merges. Start the
    next sprint from this branch; the run does not wait.
 

@@ -269,7 +269,7 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
 }
 
 /** Commands that live beside this file, in onus-more.mjs: the gate and the additions. */
-const MORE = ["status", "ci", "probe", "note", "tokens", "spec", "workflow"];
+const MORE = ["status", "ci", "probe", "examine", "note", "tokens", "spec", "workflow"];
 
 let VERSION = "unknown"; try { VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version; } catch { /* a copy with no package.json */ }
 
@@ -338,7 +338,7 @@ async function main(argv) {
     return r.exit;
   }
   if (MORE.includes(command)) return import("./onus-more.mjs").then((more) => more.main(command, args, root, timeoutMs));
-  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref>");
+  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>");
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
