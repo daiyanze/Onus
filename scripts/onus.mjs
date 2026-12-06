@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, lockRules, planWorkflowFaults, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, lockRules, sizeLine, planWorkflowFaults, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -160,14 +160,14 @@ function blockedNote(root, sprint) {
 
 const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
 
-function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom, findings, removes, approach, workflow, flowFaults }) {
+function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom, findings, removes, approach, workflow, flowFaults, size }) {
   const passed = rows.filter((r) => r.pass).length;
   const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.keep ? "kept: it passed, " : ""}${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ...(r.pictures ?? []).map((f) => `![${f}](${sprint}/${r.file}/${f})`), ""].join("\n");
   const notPassed = rows.filter((r) => !r.pass);
   return [
     `# Evidence: ${sprint}`, "",
     `**${result}${note ? `: ${note}` : ""}** · ${passed} of ${rows.length} checks pass · head ${head} · plan ${plan ?? "none"} · lock ${id}`,
-    `${meta.when} · onus ${meta.onus} · node ${process.version} · runtime ${meta.runtime} · model ${meta.model}`, "",
+    `${meta.when} · onus ${meta.onus} · node ${process.version} · runtime ${meta.runtime} · model ${meta.model}`, "", ...(size ? [size, ""] : []),
     ...(open.length ? ["## No check proves these", "", ...open, ""] : []),
     ...(approach ? [`Approach: \`${approach}\``, ""] : []), ...(workflow ? [`Workflow: \`.onus/workflows/${workflow}.md\`${flowFaults ? `. FAIL: ${flowFaults}` : ""}`, ""] : []),
     ...(removes?.length ? [`The plan removes: ${removes.map((p) => `\`${p}\``).join(", ")}`, ""] : []),
@@ -228,7 +228,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       && lines(tryGit(root, "diff", "--name-only", was[3], "HEAD") ?? "x").every((f) => f.startsWith("evidence/"));
     if (!same) {
       mkdirSync(join(root, "evidence"), { recursive: true });
-      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "" }));
+      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), size: sizeLine(diffSize(root, plan)), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "" }));
     }
     if (!log.repeat) appendFileSync(log.path, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck, state, note })}\n`);
   }
