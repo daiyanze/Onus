@@ -458,3 +458,63 @@ test("ci memory: a run that is not tamper keeps s1.<blob id of the lock at the h
   rmSync(f.root, { recursive: true });
   rmSync(memory, { recursive: true });
 });
+
+test("lock refuses a check that ends by a timeout, by a signal, that cannot start, or with exit 0 and no output; no lock is made", () => {
+  const cases = [["1-slow.sh", "sleep 3\nexit 1\n", "timeout"], ["1-killed.sh", "kill -9 $$\n", "signal"], ["1-silent.sh", "exit 0\n", "no output"], ["1-start", "#!/bin/sh\nexit 1\n", "cannot start"]];
+  for (const [file, body, why] of cases) {
+    const f = fixture();
+    rmSync(join(f.root, "acceptance/s1/1-hello.sh"));
+    f.put(`acceptance/s1/${file}`, body);
+    assert.throws(() => lock(f.root, "s1", { timeoutMs: 1000 }), new RegExp(`${file} is refused: ${why}\\.`));
+    assert.equal(existsSync(join(f.root, LOCK_FILE)), false, file);
+    rmSync(f.root, { recursive: true });
+  }
+});
+
+test("lock --add refuses a check that ends by a timeout: the lock is the same, and dropped is not counted", () => {
+  const f = locked();
+  const before = readFileSync(join(f.root, LOCK_FILE), "utf8");
+  f.put("acceptance/s1/2-slow.sh", "sleep 3\nexit 1\n");
+  assert.throws(() => addCheck(f.root, "s1", "2-slow.sh", { timeoutMs: 1000 }), /2-slow\.sh is refused: timeout\./);
+  assert.equal(readFileSync(join(f.root, LOCK_FILE), "utf8"), before);
+  rmSync(f.root, { recursive: true });
+});
+
+test("lock --tests runs the tests one time and keeps testsAtLock; the CLI warns when they fail", () => {
+  const f = fixture();
+  const cli = spawnSync("node", [new URL("./onus.mjs", import.meta.url).pathname, "lock", "s1", "--tests", "echo run >> runs.txt; echo broken; exit 4"], { cwd: f.root, encoding: "utf8" });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.match(cli.stderr, /^warning: the tests fail before the work .*onus verify cannot pass until they pass\.$/m);
+  assert.equal(readFileSync(join(f.root, "runs.txt"), "utf8"), "run\n");
+  assert.deepEqual(readLockOf(f).testsAtLock, { exit: 4, output: "broken" });
+  rmSync(f.root, { recursive: true });
+  const g = locked({ tests: "sh test/app.test.sh" });
+  assert.deepEqual(readLockOf(g).testsAtLock, { exit: 0, output: "" });
+  rmSync(g.root, { recursive: true });
+});
+
+test("verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing", () => {
+  const said = (options, old = false) => {
+    const f = fixture();
+    lock(f.root, "s1", options);
+    if (old) { const l = readLockOf(f); delete l.testsAtLock; putLock(f, l); } // a lock made before testsAtLock
+    f.commit("plan: s1");
+    f.put("app.txt", "hello\n");
+    verify(f.root, "s1");
+    const text = readFileSync(join(f.root, "evidence/s1.md"), "utf8");
+    rmSync(f.root, { recursive: true });
+    return text.split(/^## /m).find((p) => p.startsWith("Project tests: FAIL")) ?? "";
+  };
+  assert.match(said({ tests: "echo broken; exit 1" }), /^The tests failed at the lock too \(1\); the output is the same\.$/m);
+  assert.match(said({ tests: "cat app.txt; exit 1" }), /^The tests failed at the lock too \(1\); the output is not the same\.$/m);
+  const old = said({ tests: "echo broken; exit 1" }, true);
+  assert.ok(old.length && !/at the lock/.test(old), old);
+});
+
+test("lock chain: testsAtLock is a fixed field", () => {
+  const f = locked({ tests: "echo broken; exit 1" });
+  putLock(f, { ...readLockOf(f), testsAtLock: { exit: 0, output: "all good" } });
+  f.commit("lock: the tests at the lock rewritten");
+  assert.deepEqual(verify(f.root, "s1").found, ["the lock changed after the plan commit"]);
+  rmSync(f.root, { recursive: true });
+});

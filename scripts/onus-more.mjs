@@ -7,11 +7,46 @@
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, Stop, flag, git, lines, runCheck, sprintDir, tryGit, verify } from "./onus.mjs";
+import { EXIT, Stop, flag, git, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+
+/**
+ * Why `onus lock` refuses the run of a check (`runCheck`), or null. A check fails only when it ends by itself with an
+ * exit code that is not 0: a timeout, a check that cannot start, a signal, and exit 0 with no output prove nothing.
+ */
+export function refusal(r) {
+  if (r.exit === "timeout") return "timeout";
+  if (r.exit === "error") return "cannot start";
+  if (typeof r.exit === "string" && r.exit.startsWith("SIG")) return "signal";
+  return r.exit === "no result" ? "no output" : null;
+}
+
+/** For `onus lock` and `--add`: the run of the check `file`, or a Stop that names the file and the reason. No lock is made or changed. */
+export function refuse(file, r) {
+  const why = refusal(r);
+  if (why) throw new Stop(`${file} is refused: ${why}. A check must end by itself, with an exit code (and output with exit 0).`);
+  return r;
+}
+
+/** Run the project's test command, with the timeout of the checks: its exit and its last lines. */
+export function runTests(root, command, timeoutMs) {
+  const r = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8", timeout: timeoutMs });
+  const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
+  return { command, exit, output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 && !r.error };
+}
+
+/**
+ * The evidence line under failing project tests that also failed at the lock (`testsAtLock`), or null. A lock with
+ * no `testsAtLock` counts as one whose tests passed.
+ */
+export function atLockLine(atLock, tests) {
+  if (!atLock || atLock.exit === 0 || tests.pass) return null;
+  return `The tests failed at the lock too (${atLock.exit}); the output is ${atLock.output === tests.output ? "the same" : "not the same"}.`;
+}
 
 /**
  * The versions of a sprint's lock in the history: the plan commit (the commit that first added the lock), then each
@@ -36,7 +71,7 @@ function firstLock(root, sprint) {
   return chain ? { plan: chain.plan, rel: chain.rel, id: chain.versions[0].id } : null;
 }
 
-const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.checks, l.removes, l.approach, l.workflow]);
+const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.checks, l.removes, l.approach, l.workflow]);
 
 /**
  * The lock chain: each version of the lock (`lockVersions`), then `current` (the file in the work tree), must

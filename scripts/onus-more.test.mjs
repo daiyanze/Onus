@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { approachFaults, chainFaults, isApproach, usesFaults, workflowFaults } from "./onus-more.mjs";
+import { approachFaults, atLockLine, chainFaults, isApproach, refusal, usesFaults, workflowFaults } from "./onus-more.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PARTS = {
@@ -151,4 +151,18 @@ test("each lock of this repository gives no fault of the lock chain", (t) => {
     if (!existsSync(path) || !git("log", "--format=%H", "-1", "--", `acceptance/${sprint}/LOCK.json`)) continue;
     assert.deepEqual(chainFaults(ROOT, sprint, JSON.parse(readFileSync(path, "utf8"))).found, [], sprint);
   }
+});
+
+test("refusal: a timeout, a check that cannot start, a signal and exit 0 with no output; an exit code is no refusal", () => {
+  assert.deepEqual(["timeout", "error", "SIGKILL", "SIGTERM", "no result", 1, 2, 0].map((exit) => refusal({ exit })),
+    ["timeout", "cannot start", "signal", "signal", "no output", null, null, null]);
+});
+
+test("atLockLine: only for tests that fail now and failed at the lock; it says if the output is the same", () => {
+  const now = { pass: false, output: "broken" };
+  assert.equal(atLockLine({ exit: 1, output: "broken" }, now), "The tests failed at the lock too (1); the output is the same.");
+  assert.equal(atLockLine({ exit: 1, output: "other" }, now), "The tests failed at the lock too (1); the output is not the same.");
+  assert.equal(atLockLine({ exit: 0, output: "" }, now), null);
+  assert.equal(atLockLine(undefined, now), null); // a lock with no testsAtLock: its tests passed
+  assert.equal(atLockLine({ exit: 1, output: "broken" }, { pass: true, output: "" }), null);
 });
