@@ -2,6 +2,7 @@
 // scripts/onus.mjs hands the command line to `main` here.
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
+//   onus probe <sprint> | --base <ref> [--setup "<command>"]  the files of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
@@ -248,6 +249,15 @@ export function planWorkflowFaults(root, plan, name) {
   return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
 }
 
+/** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
+export function touched(root, base) {
+  const from = tryGit(root, "merge-base", base, "HEAD");
+  if (!from) throw new Stop(`no common commit with ${base}`);
+  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
+  const names = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
+  return { changed, sprints: [...new Set(names)].sort() };
+}
+
 /**
  * The gate of a pull request, run at its head: verify each sprint that the
  * diff from `base` touches, with the evidence required, and prove its plan commit. `memory` is a folder
@@ -256,11 +266,7 @@ export function planWorkflowFaults(root, plan, name) {
  * saw (`<sprint>.<id>`), which must be a version of the lock in the history.
  */
 export function ci(root, { base, memory = null, requireSprint = false, setup = null, timeoutMs = 120_000, say = console.log } = {}) {
-  const from = tryGit(root, "merge-base", base, "HEAD");
-  if (!from) throw new Stop(`no common commit with ${base}`);
-  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
-  const touched = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
-  const sprints = [...new Set(touched)].sort();
+  const { changed, sprints } = touched(root, base);
   const results = sprints.map((sprint) => {
     const note = memory ? join(memory, sprint) : null;
     const first = firstLock(root, sprint);
@@ -474,6 +480,13 @@ export function main(command, args, root, timeoutMs) {
     const r = ci(root, { base, memory, requireSprint: flag(args, "--require-sprint", false), setup, timeoutMs });
     console.log(`ci: ${r.result}, ${r.sprints.length} ${r.sprints.length === 1 ? "sprint" : "sprints"} in this pull request${r.sprints.length ? `: ${r.sprints.join(", ")}` : ""}`);
     return r.exit;
+  }
+  if (command === "probe") {
+    if (!probe) throw new Stop("onus probe needs scripts/onus-probe.mjs beside scripts/onus.mjs");
+    const base = flag(args, "--base"), setup = flag(args, "--setup"), [sprint] = args;
+    if (!base === !sprint) throw new Stop("usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>]");
+    probe.probe(root, base ? touched(root, base).sprints : [sprint], { runCheck, setup, timeoutMs });
+    return 0;
   }
   if (command === "tokens") {
     const [sprint, ...files] = args;
