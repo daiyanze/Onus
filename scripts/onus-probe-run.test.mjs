@@ -50,7 +50,7 @@ test("probe: the work is the diff from the plan commit to the first evidence com
     assert.equal(w.plan, f.git("log", "--format=%H", "--grep", "^plan: s1"));
     assert.equal(w.done, f.git("log", "--format=%H", "--grep", "^evidence: s1"));
     assert.deepEqual(w.files, [{ path: "a.txt", added: false }, { path: "b.txt", added: false }, { path: "c.txt", added: true }]);
-    assert.match(sprintWork(f.root, "s2").skip, /no commit adds its LOCK\.json/);
+    assert.match(sprintWork(f.root, "s2").skipped, /no commit adds its LOCK\.json/);
   } finally { f.done(); }
 });
 
@@ -61,7 +61,7 @@ test("probe: with no evidence commit after the plan commit, the work is not know
     f.put("acceptance/s1/1-hello.sh", HELLO);
     lock(f.root, "s1");
     f.commit("plan: s1");
-    assert.match(sprintWork(f.root, "s1").skip, /no commit after the plan commit holds evidence\/s1\.md/);
+    assert.match(sprintWork(f.root, "s1").skipped, /no commit after the plan commit holds evidence\/s1\.md/);
   } finally { f.done(); }
 });
 
@@ -106,7 +106,7 @@ test("probe: a sprint with a check that fails at the head is skipped, and no uni
     let backs = 0;
     const units = (w) => fileUnits(w).map((u) => ({ ...u, back: (d) => { backs++; u.back(d); } }));
     const r = probeSprint(f.root, f.root, "s1", { runCheck, units });
-    assert.match(r.skip, /1-hello\.sh fails at the head; the probe is for a sprint that passes/);
+    assert.match(r.skipped, /1-hello\.sh fails at the head; the probe is for a sprint that passes/);
     assert.equal(backs, 0);
   } finally { f.done(); }
 });
@@ -143,7 +143,7 @@ test("probe: a setup that fails skips each sprint with the fault that names the 
     f.sprint("s1", { "1-hello.sh": HELLO }, { "a.txt": "hello\n" });
     const said = [];
     const out = probe(f.root, ["s1"], { runCheck, setup: "exit 4", say: (l) => said.push(l) });
-    assert.match(out.s1.skip, /^the setup failed in the copy \S*onus-probe-\S+ \(exit 4\)/);
+    assert.match(out.s1.skipped, /^the setup failed in the copy \S*onus-probe-\S+ \(exit 4\)/);
     assert.match(said[0], /^probe: s1: skipped: the setup failed/);
     assert.equal(f.git("worktree", "list").split("\n").length, 1);
   } finally { f.done(); }

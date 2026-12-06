@@ -111,14 +111,14 @@ const NOT_WORK = /^(acceptance|evidence|notes)\//;
 /**
  * The work of a sprint (rule 1): the diff from its plan commit (the commit that adds its LOCK.json) to the commit
  * that first holds evidence/<sprint>.md, with no acceptance/, evidence/ and notes/. Each file has `added`: true when
- * the plan commit does not hold it. Returns { plan, done, files }, or { skip } with the reason.
+ * the plan commit does not hold it. Returns { plan, done, files }, or { skipped } with the reason.
  */
 export function sprintWork(root, sprint) {
   const adds = (range, path) => (text(gitIn(root, "log", "--diff-filter=A", "--format=%H", ...range, "--", path)) ?? "").split("\n").filter(Boolean);
   const plan = adds([], `acceptance/${sprint}/LOCK.json`).pop();
-  if (!plan) return { skip: "no commit adds its LOCK.json" };
+  if (!plan) return { skipped: "no commit adds its LOCK.json" };
   const done = adds([`${plan}..HEAD`], `evidence/${sprint}.md`).pop();
-  if (!done) return { skip: `no commit after the plan commit holds evidence/${sprint}.md` };
+  if (!done) return { skipped: `no commit after the plan commit holds evidence/${sprint}.md` };
   const rows = (text(gitIn(root, "diff", "--no-renames", "--name-status", "-z", plan, done)) ?? "").split("\0");
   const files = [];
   for (let i = 0; i + 1 < rows.length; i += 2) if (!NOT_WORK.test(rows[i + 1])) files.push({ path: rows[i + 1], added: rows[i] === "A" });
@@ -140,13 +140,13 @@ export function fileUnits(work) {
  * Probe one sprint in the copy `dir` of the head. The locked checks run there first: when one fails, the sprint does
  * not pass and the probe skips it. Then for each unit (rule 3): `back`, the checks, quick ones first (by their time in
  * the first run), up to the first one that fails, then `again`. Returns { free, units, ms } (`free`: the names of the
- * units that no check depends on), or { skip } with the reason. No project test runs.
+ * units that no check depends on), or { skipped } with the reason. No project test runs.
  */
 export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, units = fileUnits } = {}) {
   const lockFile = join(dir, "acceptance", sprint, "LOCK.json");
-  if (!existsSync(lockFile)) return { skip: `no acceptance/${sprint}/LOCK.json at the head` };
+  if (!existsSync(lockFile)) return { skipped: `no acceptance/${sprint}/LOCK.json at the head` };
   const work = sprintWork(root, sprint);
-  if (work.skip) return work;
+  if (work.skipped) return work;
   const lock = JSON.parse(readFileSync(lockFile, "utf8"));
   const start = Date.now();
   const timed = [...lock.checks, ...(lock.added ?? [])].map((c) => {
@@ -155,7 +155,7 @@ export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, 
     return { file: c.file, pass: r.pass, ms: Date.now() - t };
   });
   const failed = timed.find((c) => !c.pass);
-  if (failed) return { skip: `${failed.file} fails at the head; the probe is for a sprint that passes` };
+  if (failed) return { skipped: `${failed.file} fails at the head; the probe is for a sprint that passes` };
   const order = timed.sort((a, b) => a.ms - b.ms || a.file.localeCompare(b.file)).map((c) => c.file);
   const all = units(work);
   const free = [];
@@ -181,8 +181,8 @@ export function probe(root, sprints, { runCheck, setup = null, timeoutMs = 120_0
     if (gitIn(root, "worktree", "add", "--detach", "--force", dir, "HEAD").status !== 0) throw new Error("git worktree add HEAD failed");
     const fault = setupFault(dir, root, setup, timeoutMs);
     for (const sprint of sprints) {
-      const r = (out[sprint] = fault ? { skip: fault } : probeSprint(root, dir, sprint, { runCheck, timeoutMs, units }));
-      if (r.skip) { say(`probe: ${sprint}: skipped: ${r.skip}`); continue; }
+      const r = (out[sprint] = fault ? { skipped: fault } : probeSprint(root, dir, sprint, { runCheck, timeoutMs, units }));
+      if (r.skipped) { say(`probe: ${sprint}: skipped: ${r.skipped}`); continue; }
       say(`probe: ${sprint}: ${r.free.length} of ${r.units} files of the work have no check that depends on them (${(r.ms / 1000).toFixed(1)} s)`);
       for (const name of r.free) say(`  ${name}`);
     }
