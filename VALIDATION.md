@@ -7,6 +7,53 @@ method was extracted from
 from" are a count at that commit, not a standing claim; "The first long
 run" counts pull requests opened after it.
 
+"The core now" is about what ships today. The sections after it, up to
+"Bench baseline v1", are about the old method, which no longer ships.
+
+## The core now
+
+Written 2026-12-07, at onus 0.17.0. It says only what the evidence files
+(`evidence/*.md`) at `a6afc41` show, and what no run has shown. Each line
+says how it is known: measured (counted in the files), inferred (read
+from them, not counted), not verified, or not run.
+
+What the evidence files show:
+
+- Measured: 50 files, one for each sprint of this repository, from onus
+  0.5.0 (2026-12-04) to 0.17.0 (2026-12-06). Each result line is `pass`;
+  together, 306 of 306 locked checks pass.
+- Measured: 43 files have the part "No check proves these", with 262
+  lines: 72 "not covered" and 190 "not verified". The 7 files without it
+  are of sprints A1 and A2.
+- Measured: 48 files have the part "Project tests", each `pass`.
+  `a1-runtimes` and `a1-skill` do not have it.
+- Measured: in 8 files the head ends in `+changes`. Inferred: `onus
+  verify` ran on a work tree with changes that were not committed, so no
+  single commit holds what ran.
+- Measured: 26 files name the runtime Claude Code (23 `claude-code-cloud`,
+  3 `claude-code`) and the model `claude-fable-5-2`. 24 say `unknown` for
+  both.
+- Inferred: an agent wrote both the checks and the work of each sprint,
+  on this repository only.
+- Inferred: a `pass` shows that the locked checks passed at that head. It
+  does not show that the checks cover the request; the lines under "No
+  check proves these" say what they do not cover.
+
+What no run has shown:
+
+- Not run: the trial runs of `onus run` with Claude Code and Codex (plan,
+  revision 11, part G, item 3). The README rows of `onus run` stay "not
+  confirmed yet".
+- Not run: the first night (plan, revision 11, part G, item 4).
+  Not verified, so: whether the core removes false done.
+- Not verified: the gate `onus ci` in CI. The evidence files are written
+  by `onus verify`; none of them records a CI run.
+- Not verified: the core on another repository, another model or another
+  runtime than those named above.
+- Measured: `scripts/onus.mjs` is not in `483ce53`, the `onus` arm of
+  "Bench baseline v1". Inferred: that bench measured the old method, not
+  the core.
+
 ## Where the evidence comes from
 
 Breaker Delta used the method from 2026-11-21 to 2026-11-23, with Claude
@@ -34,26 +81,29 @@ something. Nobody measured missed defects.
 
 ## Status of each part
 
-| Part | In Breaker Delta | In this repository's wording |
-| --- | --- | --- |
-| The loop, PR format, lessons rules (`docs/development.md`) | Used on the pull requests above | Reworded to remove project names. Not run since rewording. The rules on existing dependencies, mature products' patterns and building end to end first, and the opt-in no-backward-compatibility line (with `brief`'s matching split rule and `charter`'s question), are new here and **never run** |
-| `cross-examine` (named `review` there, `pr-review` in this repository at first) | Used 29 times on 23 pull requests | Generalized, and run three times on this repository's pull request #18. All three rounds asked for changes, each for a narrower problem; the last was one sentence in a comment. No round approved, so by the method's own rule the merge was the owner's decision. The places where each round found the skill hard to follow were fixed in that pull request |
-| `cross-examine`: a line per acceptance criterion | Not in use | New here. Used in the three rounds on #18 |
-| `cross-examine`: a verdict covers one commit; later commits need a re-review unless they only fix its notes | Practised without being written down: 20 of the 23 pull requests were merged at a later commit than the reviewed one | New wording. On #18 each round reviewed the commits after the last verdict; the exception for note fixes was not exercised |
-| `cross-examine`: the exact posting command, and reading the comment back | Not in use; four reviews were lost without it. In the 2026-11-23 long run (below) the read-back caught a body changed in posting three times: a `!` dropped where it came right before `[` ([#211 round 2](https://github.com/daiyanze/breaker-delta/pull/211#issuecomment-7088009913), [#218 review](https://github.com/daiyanze/breaker-delta/pull/218#issuecomment-7091078891), and [the writer's reply](https://github.com/daiyanze/breaker-delta/pull/218#issuecomment-7091085595) on #218). Only the reply was then edited; the two reviews still show the changed text, and the writer's replies give the intended one. The cause was not traced | New here. Used in rounds 2 and 3 on #18 |
-| `take-case` (named `next` there) | Written and available; how often it was invoked was not counted. Used for each issue of the 2026-11-23 long run | Dependency and milestone rules simplified. Not run since |
-| `docket` (named `long-run` there) | **Run once**, supervised by the owner, on 2026-11-23 (goal: the dependency check covers relative imports). See below | Same, plus parking after three failed fixes of the same check. Not run in this wording |
-| `docket`: merging under the owner's grant | Not in use at extraction: the owner did every merge. Since then, used in a Breaker Delta run ([#90](https://github.com/daiyanze/Onus/issues/90), 2026-11-30) | New, after pstack's `autopilot-full`. **Run once**, in that Breaker Delta run (#90): after the first merge under the grant, base-branch CI failed and passed on a rerun, a case the step does not settle. The conditions are instructions. Branch rules can require a pull request and passing checks, which the agent never bypasses, but no branch rule reads a review verdict. This repository's `main` has one active ruleset, `Default`: no deletion, no force push, and changes only through a pull request, with zero required approvals and no required status checks; nobody may bypass it (`gh api repos/daiyanze/Onus/rulesets/27983068`, read 2026-12-02). The first independent review found five problems in the first wording, three of them ways it would have merged what it should not; the second found three more (#28) |
-| `charter` (named `adopt` in this repository at first) | Done by hand, over several pull requests | New skill. Steps 1 to 5 were dry-run in two scratch repositories by the reviewer of #18; seven unclear steps were fixed. **Never run on a real repository** |
-| `evidence-kit` (named `make-verify-skill` in this repository at first) | One verify skill built by hand (`verify-local`) and exercised in CI | New skill. **Never run** |
-| `brief` | Not in use: designs and issue splits were made in chat with the owner, recorded as decision records and issues by hand | New skill, drawing on pstack's `architect`, `interrogate` and `figure-it-out`. **Never run on a real goal** |
-| `petition` | Not in use at extraction: method problems were raised in chat with the owner | New skill, after superpowers' `diagnosing-superpowers`. Four petitions in its form came from Breaker Delta ([#61](https://github.com/daiyanze/Onus/issues/61), [#62](https://github.com/daiyanze/Onus/issues/62), [#89](https://github.com/daiyanze/Onus/issues/89), [#90](https://github.com/daiyanze/Onus/issues/90); see Petitions). None tried a local fix: each says the trial step was not written yet |
-| `check-plan.mjs` (`brief`'s plan check) | Not in use | New. A test for each line under "It fails when", passing on Node and Bun. Each check was removed in turn and a test failed every time |
-| `check-agent-files.mjs` | A Bun and TypeScript version runs in CI as a test | Ported to plain JavaScript for Bun and Node, with a command line. Its tests, including the command line, pass on both here |
-| Claude Code finds the rules and skills | Observed in sessions | Same layout |
-| Pi and Codex find the rules and skills | **Not confirmed on a machine.** Rests on their documentation and on reading Pi's source. Pi loads project skills only in a trusted project | Same |
-| Second-model review | Written, never done | Same |
-| Installing with `npx skills add` | Not used | **Not tried** |
+"Ships now" says if the part is in the plugin today. A part marked "No"
+is of the old method and is kept for the record.
+
+| Part | In Breaker Delta | In this repository's wording | Ships now |
+| --- | --- | --- | --- |
+| The loop, PR format, lessons rules (`docs/development.md`) | Used on the pull requests above | Reworded to remove project names. Not run since rewording. The rules on existing dependencies, mature products' patterns and building end to end first, and the opt-in no-backward-compatibility line (with `brief`'s matching split rule and `charter`'s question), are new here and **never run** | No: only in `bench/legacy/` (the `charter` template) |
+| `cross-examine` (named `review` there, `pr-review` in this repository at first) | Used 29 times on 23 pull requests | Generalized, and run three times on this repository's pull request #18. All three rounds asked for changes, each for a narrower problem; the last was one sentence in a comment. No round approved, so by the method's own rule the merge was the owner's decision. The places where each round found the skill hard to follow were fixed in that pull request | No: `cross-examine` is in `bench/legacy/skills/` |
+| `cross-examine`: a line per acceptance criterion | Not in use | New here. Used in the three rounds on #18 | No: `cross-examine` is in `bench/legacy/skills/` |
+| `cross-examine`: a verdict covers one commit; later commits need a re-review unless they only fix its notes | Practised without being written down: 20 of the 23 pull requests were merged at a later commit than the reviewed one | New wording. On #18 each round reviewed the commits after the last verdict; the exception for note fixes was not exercised | No: `cross-examine` is in `bench/legacy/skills/` |
+| `cross-examine`: the exact posting command, and reading the comment back | Not in use; four reviews were lost without it. In the 2026-11-23 long run (below) the read-back caught a body changed in posting three times: a `!` dropped where it came right before `[` ([#211 round 2](https://github.com/daiyanze/breaker-delta/pull/211#issuecomment-7088009913), [#218 review](https://github.com/daiyanze/breaker-delta/pull/218#issuecomment-7091078891), and [the writer's reply](https://github.com/daiyanze/breaker-delta/pull/218#issuecomment-7091085595) on #218). Only the reply was then edited; the two reviews still show the changed text, and the writer's replies give the intended one. The cause was not traced | New here. Used in rounds 2 and 3 on #18 | No: `cross-examine` is in `bench/legacy/skills/` |
+| `take-case` (named `next` there) | Written and available; how often it was invoked was not counted. Used for each issue of the 2026-11-23 long run | Dependency and milestone rules simplified. Not run since | No: `take-case` is in `bench/legacy/skills/` |
+| `docket` (named `long-run` there) | **Run once**, supervised by the owner, on 2026-11-23 (goal: the dependency check covers relative imports). See below | Same, plus parking after three failed fixes of the same check. Not run in this wording | No: `docket` is in `bench/legacy/skills/` |
+| `docket`: merging under the owner's grant | Not in use at extraction: the owner did every merge. Since then, used in a Breaker Delta run ([#90](https://github.com/daiyanze/Onus/issues/90), 2026-11-30) | New, after pstack's `autopilot-full`. **Run once**, in that Breaker Delta run (#90): after the first merge under the grant, base-branch CI failed and passed on a rerun, a case the step does not settle. The conditions are instructions. Branch rules can require a pull request and passing checks, which the agent never bypasses, but no branch rule reads a review verdict. This repository's `main` has one active ruleset, `Default`: no deletion, no force push, and changes only through a pull request, with zero required approvals and no required status checks; nobody may bypass it (`gh api repos/daiyanze/Onus/rulesets/27983068`, read 2026-12-02). The first independent review found five problems in the first wording, three of them ways it would have merged what it should not; the second found three more (#28) | No: `docket` is in `bench/legacy/skills/` |
+| `charter` (named `adopt` in this repository at first) | Done by hand, over several pull requests | New skill. Steps 1 to 5 were dry-run in two scratch repositories by the reviewer of #18; seven unclear steps were fixed. **Never run on a real repository** | No: `charter` is in `bench/legacy/skills/` |
+| `evidence-kit` (named `make-verify-skill` in this repository at first) | One verify skill built by hand (`verify-local`) and exercised in CI | New skill. **Never run** | No: `evidence-kit` is in `bench/legacy/skills/` |
+| `brief` | Not in use: designs and issue splits were made in chat with the owner, recorded as decision records and issues by hand | New skill, drawing on pstack's `architect`, `interrogate` and `figure-it-out`. **Never run on a real goal** | No: `brief` is in `bench/legacy/skills/` |
+| `petition` | Not in use at extraction: method problems were raised in chat with the owner | New skill, after superpowers' `diagnosing-superpowers`. Four petitions in its form came from Breaker Delta ([#61](https://github.com/daiyanze/Onus/issues/61), [#62](https://github.com/daiyanze/Onus/issues/62), [#89](https://github.com/daiyanze/Onus/issues/89), [#90](https://github.com/daiyanze/Onus/issues/90); see Petitions). None tried a local fix: each says the trial step was not written yet | Yes |
+| `check-plan.mjs` (`brief`'s plan check) | Not in use | New. A test for each line under "It fails when", passing on Node and Bun. Each check was removed in turn and a test failed every time | No: `brief` is in `bench/legacy/skills/` |
+| `check-agent-files.mjs` | A Bun and TypeScript version runs in CI as a test | Ported to plain JavaScript for Bun and Node, with a command line. Its tests, including the command line, pass on both here | No: this repository's own check (`npm run check`); not in the plugin |
+| Claude Code finds the rules and skills | Observed in sessions | Same layout | Yes: the skills `onus`, `spec`, `petition` |
+| Pi and Codex find the rules and skills | **Not confirmed on a machine.** Rests on their documentation and on reading Pi's source. Pi loads project skills only in a trusted project | Same | Yes, the same files; not confirmed on a machine |
+| Second-model review | Written, never done | Same | No: it was a step of `cross-examine` |
+| Installing with `npx skills add` | Not used | **Not tried** | Yes, from `skills/`; not tried |
 
 ## The first long run
 
@@ -188,10 +238,11 @@ Issues closed with part of their verification moved out carry the label
 
 ## Limits
 
-- One project, one owner, one model family, three days.
+- The old method: one project, one owner, one model family, three days.
 - Apart from `cross-examine` on this repository's pull request #18, the
-  generalized skills have not been run in any repository. The first adoption
-  outside Breaker Delta is the next test, and its findings belong in this
-  file.
+  generalized skills of the old method were not run in any repository.
+  They no longer ship.
+- The core: see "The core now". Its first real data is to come from the
+  bench (plan, revision 11, part G).
 - The skills are instructions. Nothing here stops an agent that ignores
   them; a project's check command, branch rules and the owner's merge do.
