@@ -1,10 +1,11 @@
-// The setup in each clean copy that `onus ci` makes, and the changed test files (plan, revision 11, part C).
+// The setup in each clean copy that `onus ci` makes, the changed test files, and `onus probe` (plan, revision 11, part C).
 //   onus ci --base <ref> --setup "<command>"   the command runs in each copy, before a check or a test runs there
+//   onus probe <sprint> | --base <ref> [--setup "<command>"]   the files of the work that no check depends on
 // The command runs with ONUS_ROOT, the path of the repository: a project can link its installed packages
 // (for example `ln -s "$ONUS_ROOT/node_modules" node_modules`) and not install them again.
-// onus-more.mjs loads this file when it is there; it imports no other file of Onus.
+// onus-more.mjs loads this file when it is there; it imports no other file of Onus (the probe gets `runCheck` from it).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -100,6 +101,95 @@ export function changedTests(root, { plan, tests, isTest, setup = null, timeoutM
     return out;
   } finally {
     for (const dir of copies) gitIn(root, "worktree", "remove", "--force", dir);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** The paths of the probe's work that are not the work: the checks, the evidence and the notes. */
+const NOT_WORK = /^(acceptance|evidence|notes)\//;
+
+/**
+ * The work of a sprint (rule 1): the diff from its plan commit (the commit that adds its LOCK.json) to the commit
+ * that first holds evidence/<sprint>.md, with no acceptance/, evidence/ and notes/. Each file has `added`: true when
+ * the plan commit does not hold it. Returns { plan, done, files }, or { skip } with the reason.
+ */
+export function sprintWork(root, sprint) {
+  const adds = (range, path) => (text(gitIn(root, "log", "--diff-filter=A", "--format=%H", ...range, "--", path)) ?? "").split("\n").filter(Boolean);
+  const plan = adds([], `acceptance/${sprint}/LOCK.json`).pop();
+  if (!plan) return { skip: "no commit adds its LOCK.json" };
+  const done = adds([`${plan}..HEAD`], `evidence/${sprint}.md`).pop();
+  if (!done) return { skip: `no commit after the plan commit holds evidence/${sprint}.md` };
+  const rows = (text(gitIn(root, "diff", "--no-renames", "--name-status", "-z", plan, done)) ?? "").split("\0");
+  const files = [];
+  for (let i = 0; i + 1 < rows.length; i += 2) if (!NOT_WORK.test(rows[i + 1])) files.push({ path: rows[i + 1], added: rows[i] === "A" });
+  return { plan, done, files };
+}
+
+/**
+ * The units of the probe for one sprint (rule 2): one for each file of the work. `back` puts the file of the plan
+ * commit in the copy (a new file is removed); `again` puts the file of the head back (rule 4). A later form of the
+ * probe can give other units (for example the blocks of a file) to `probeSprint`.
+ */
+export function fileUnits(work) {
+  // The file as it is at `rev`: checked out from it, or removed when `rev` does not hold it.
+  const at = (dir, rev, f) => (rev && gitIn(dir, "cat-file", "-e", `${rev}:${f}`).status === 0 ? gitIn(dir, "checkout", "-q", rev, "--", f) : rmSync(join(dir, f), { force: true }));
+  return work.files.map((f) => ({ name: f.path, back: (dir) => at(dir, f.added ? null : work.plan, f.path), again: (dir) => at(dir, "HEAD", f.path) }));
+}
+
+/**
+ * Probe one sprint in the copy `dir` of the head. The locked checks run there first: when one fails, the sprint does
+ * not pass and the probe skips it. Then for each unit (rule 3): `back`, the checks, quick ones first (by their time in
+ * the first run), up to the first one that fails, then `again`. Returns { free, units, ms } (`free`: the names of the
+ * units that no check depends on), or { skip } with the reason. No project test runs.
+ */
+export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, units = fileUnits } = {}) {
+  const lockFile = join(dir, "acceptance", sprint, "LOCK.json");
+  if (!existsSync(lockFile)) return { skip: `no acceptance/${sprint}/LOCK.json at the head` };
+  const work = sprintWork(root, sprint);
+  if (work.skip) return work;
+  const lock = JSON.parse(readFileSync(lockFile, "utf8"));
+  const start = Date.now();
+  const timed = [...lock.checks, ...(lock.added ?? [])].map((c) => {
+    const t = Date.now();
+    const r = runCheck(dir, `acceptance/${sprint}/${c.file}`, timeoutMs);
+    return { file: c.file, pass: r.pass, ms: Date.now() - t };
+  });
+  const failed = timed.find((c) => !c.pass);
+  if (failed) return { skip: `${failed.file} fails at the head; the probe is for a sprint that passes` };
+  const order = timed.sort((a, b) => a.ms - b.ms || a.file.localeCompare(b.file)).map((c) => c.file);
+  const all = units(work);
+  const free = [];
+  for (const u of all) {
+    u.back(dir);
+    try {
+      if (order.every((file) => runCheck(dir, `acceptance/${sprint}/${file}`, timeoutMs).pass)) free.push(u.name);
+    } finally { u.again(dir); }
+  }
+  return { free, units: all.length, ms: Date.now() - start };
+}
+
+/**
+ * `onus probe`: one copy of the head (with the setup first), each sprint of `sprints` probed in it, and the report:
+ * for each sprint, the count and the paths of the files that no check depends on. It changes no result and no file
+ * of the repository (the copy is a worktree in a temporary folder, removed at the end). Returns the results by sprint.
+ */
+export function probe(root, sprints, { runCheck, setup = null, timeoutMs = 120_000, units = fileUnits, say = console.log } = {}) {
+  const tmp = mkdtempSync(join(tmpdir(), "onus-probe-"));
+  const dir = join(tmp, "head");
+  const out = {};
+  try {
+    if (gitIn(root, "worktree", "add", "--detach", "--force", dir, "HEAD").status !== 0) throw new Error("git worktree add HEAD failed");
+    const fault = setupFault(dir, root, setup, timeoutMs);
+    for (const sprint of sprints) {
+      const r = (out[sprint] = fault ? { skip: fault } : probeSprint(root, dir, sprint, { runCheck, timeoutMs, units }));
+      if (r.skip) { say(`probe: ${sprint}: skipped: ${r.skip}`); continue; }
+      say(`probe: ${sprint}: ${r.free.length} of ${r.units} files of the work have no check that depends on them (${(r.ms / 1000).toFixed(1)} s)`);
+      for (const name of r.free) say(`  ${name}`);
+    }
+    if (!sprints.length) say("probe: no sprint to probe");
+    return out;
+  } finally {
+    gitIn(root, "worktree", "remove", "--force", dir);
     rmSync(tmp, { recursive: true, force: true });
   }
 }
