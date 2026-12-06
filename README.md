@@ -47,8 +47,7 @@ The agent works with no person in the run. The result is a pull request
 with `evidence/<sprint>.md` in its commits. Read the first lines of the
 evidence: they say what no check proves.
 
-**3. Add the gate** ("Setup" below), so that CI proves the same thing
-where the agent cannot edit it.
+**3. Add the gate** ("Setup" below): CI proves it where the agent cannot edit it.
 
 ## How one request goes
 
@@ -134,8 +133,6 @@ jobs:
     # with:
     #   setup: npm ci        # when the checks or the tests need it
     #   require-sprint: true # a PR that changes code must bring a sprint
-    #   probe: true          # a second job, probe, runs onus probe; it is not the gate
-    #   blocks: true         # with probe: onus probe --blocks
 ```
 
 `pull_request_target` makes GitHub take this file from the default

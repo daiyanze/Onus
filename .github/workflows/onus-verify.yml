@@ -25,10 +25,10 @@ name: onus-verify
 # first run again.
 #
 # Probe (`probe: true`): a second job, `probe`, runs after `verify` passes.
-# It runs `onus probe --base <base>` (`--blocks` when `blocks` is true) and
-# writes the report to the job summary. It is not the gate: no job needs it,
-# so the status `onus / verify` does not wait for it, and its failure
-# changes no result.
+# It runs `onus probe` for the base of the pull request (`--blocks` when
+# `blocks` is true) and writes the report to the job summary. It is not the
+# gate: no job needs it, so the status `onus / verify` does not wait for it,
+# and its failure changes no result.
 
 on:
   workflow_call:
