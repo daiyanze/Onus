@@ -4,217 +4,161 @@
 <p>
 <a href="https://github.com/daiyanze/Onus/actions/workflows/check.yml"><img alt="check" src="https://github.com/daiyanze/Onus/actions/workflows/check.yml/badge.svg"></a>
 <a href="package.json"><img alt="version" src="https://img.shields.io/github/package-json/v/daiyanze/Onus?label=version"></a>
-<a href="#quick-start"><img alt="runtime: Claude Code" src="https://img.shields.io/badge/runtime-Claude%20Code-d97757"></a>
-<a href="#quick-start"><img alt="runtime: Codex" src="https://img.shields.io/badge/runtime-Codex-412991"></a>
-<a href="#quick-start"><img alt="runtime: Pi" src="https://img.shields.io/badge/runtime-Pi-555555"></a>
 </p>
 <p><a href="README.zh-CN.md">简体中文</a></p>
-<p>
-<a href="#quick-start">Quick start</a> · <a href="#how-one-request-goes">How it goes</a> · <a href="#features">Features</a> · <a href="#commands">Commands</a> · <a href="#workflows">Workflows</a> · <a href="#skills">Skills</a><br>
-<a href="#setup">Setup</a> · <a href="#runtimes-for-onus-run">Runtimes</a> · <a href="#what-it-does-not-do">What it does not do</a> · <a href="#the-old-method">The old method</a> · <a href="#versions">Versions</a> · <a href="#sources">Sources</a>
-</p>
 </div>
 
-A coding agent says "done" when the work is not done.
-With Onus, the agent cannot say "done": a script runs each locked check and writes the evidence.
-Three Agent Skills, one script with no dependency, and one GitHub workflow.
-What was tried, and what was not: [VALIDATION.md](VALIDATION.md) and [`evidence/`](evidence).
+A coding agent will tell you the task is done. Whether it did what you asked is a different question, and most of the time the only one answering it is the agent itself.
+
+Onus is a small plugin for the coding agent you already use. You give it a request. Before any code is written, a second agent turns the request into acceptance checks that can be run, and those checks are frozen. Your agent then does the work, and a script, not a model, runs the checks and says whether they pass. If they fail, the agent goes back to work.
+
+What you get at the end is a pull request with an evidence file in it: what each check printed before the work and what it prints now, the result of your project's tests, and a plain list of what remains unverified.
+
+Under the hood it is three Agent Skills, one script with no dependencies, and an optional CI check for GitHub.
+
+## See it in action
+
+Onus is built with Onus, so this repository is full of real runs. Here is one of them, [`evidence/g3-size.md`](evidence/g3-size.md), from the request to the evidence. The request asked for a new line in the evidence file itself:
+
+> `onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. …
+
+Before any code was written, the request became four checks, and each of them had to fail, because the feature did not exist yet. This is the first one, `1-size-line.mjs`, as the evidence file records it: what it printed when it was frozen, and what it prints now that the work is done. The number in brackets is its exit code.
+
+```text
+### 1-size-line.mjs: pass
+Before, at the lock (1):
+not met: after work A, the evidence has 0 lines that give 9 lines added, 5 removed, 2 files changed; wanted 1. Lines with a file count: []
+Now (0):
+onus verify writes one size line in the evidence, plan commit to head, acceptance/ and evidence/ not counted: Size: 17 lines added, 5 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+```
+
+The agent did the work, and the script ran all four checks again. The evidence file opens with the result, and, since this was the feature being built, with the new size line:
+
+```text
+**pass** · 4 of 4 checks pass · head c2f5514 · plan c6044ba · lock ea97fb3b571a
+Size: 93 lines added, 4 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+```
+
+Right below the result, before anything else, the file says what the checks do not prove. Two of its four lines:
+
+```text
+## No check proves these
+- not verified: There is no limit: the line changes no result. (Check 2 sees one large change, 2459 lines added in 61 files, give pass; no check can try every size.)
+- not verified: Each new rule has a test in `scripts/`. (Check 4 sees passing tests, with at least 2 tests named "size" in a file that imports onus-more.mjs or onus-probe.mjs; it cannot map each rule to a test.)
+```
+
+That is the whole product: you read a page like this one and decide for yourself, and you never have to take "done" on trust.
+
+## Why Onus?
+
+Agents are good at writing code and poor witnesses to their own work. Onus is an acceptance layer for work that runs with no person watching. It settles what "done" means before the work starts, and it does not take the agent's word for the result.
+
+| What you may already have | What it gives you | What Onus adds |
+| --- | --- | --- |
+| A coding agent that judges its own work | The agent reads the request, writes the code and decides when it is done. | The verdict comes from a script that runs the checks. No model decides the result. |
+| An agent that writes its own tests | Tests that grow together with the code, written in the same context. | Checks written before the code, by a subagent with no context from the agent that implements. Each one must fail first, and a later change to one is detected. |
+| The autonomous modes of a runtime such as Claude Code | An agent that keeps working for a long time without you. | A fixed finish line for that long run: checks frozen before the work, and a record of what ran. |
+| Skill packs for tests and code review, such as pstack or superpowers | Good habits for how the agent works: test first, review, debug with method. | Nothing about how to write code. Onus only records whether the frozen checks passed, and what they leave unverified. |
+
+Onus works beside all of these and does not replace any of them. Let your runtime drive the work and your skill packs shape how it is done; Onus answers one question, whether the request was met, and shows its evidence. None of the ideas is exclusive to Onus either. You could wire up the same thing with your own scripts and CI; Onus is a small, packaged version of it.
 
 ## Quick start
 
-You need a repository on GitHub, `git`, Node 22, and a coding agent.
-
-**1. Install the plugin.** In Claude Code:
+You need a repository on GitHub, `git`, Node 22 and a coding agent. In Claude Code, install the plugin:
 
 ```text
 /plugin marketplace add daiyanze/Onus
 /plugin install onus@onus
 ```
 
-Start the author and the writer as a named subagent type (for example `general-purpose`), not as a
-fork. A fork gets the lead's whole conversation (measured, W1). In Claude (Cowork), add
-`daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (`npm run plugin`). For Codex, Pi
-or another runtime, copy `skills/`, `scripts/` and `hooks/` into the project.
-
-**2. Give one request.**
+Then give it one request:
 
 ```text
 /onus "add a --json flag to the export command"
 ```
 
-The agent works with no person in the run. The result is a pull request with `evidence/<sprint>.md`
-in its commits.
+From here the agent works without you. When it finishes, you get a pull request with an evidence file, `evidence/<name>.md`, in its commits. Open that file first: it starts with the result and with what remains unverified. If a criterion cannot be met, the agent is told to stop and write down which one, what is missing and what it tried, and the run ends as blocked.
 
-**3. Read the evidence.** `onus verify` prints one result line. This is a real run of this
-repository:
+For other agents, see [Supported agents](#supported-agents). To make a failed verification stop a merge, the repository owner sets up the CI check one time: see [Setup](docs/reference.md#setup).
 
-```text
-$ node scripts/onus.mjs verify g1-levels
-verify: pass, 9 of 9 checks pass. Evidence: evidence/g1-levels.md
-```
-
-The first lines of [`evidence/g1-levels.md`](evidence/g1-levels.md) give the result, the levels and
-the size. Then they say what no check proves. Read that part first. Then add the gate
-([Setup](#setup)).
-
-## How one request goes
+## How it works
 
 ```mermaid
-flowchart LR
-  R["Request"] --> A["Author: one check per criterion"]
-  A --> L["onus lock"]
-  L --> P["Plan commit"]
-  P --> W["Writer does the work"]
-  W --> V["onus verify"]
-  V -- fail --> W
-  V -- pass --> E["evidence/sprint.md"]
-  E --> PR["PR"]
-  PR --> CI["onus ci: one status, onus / verify"]
+flowchart TD
+  R["Your request"] --> C["Define acceptance checks"]
+  C --> F["Freeze the checks"]
+  F --> I["Implement"]
+  I --> V{"Verify"}
+  V -- fail --> I
+  V -- pass --> E["Deliver with evidence"]
+  V -- blocked --> B["Stop and report what blocked the work"]
 ```
 
-The author is a subagent with no context from the writer. It writes the checks in
-`acceptance/<sprint>/`, and `COVERAGE.md` for what no check proves. `onus lock` refuses a check that
-passes now. The checks and the lock go in one commit before any work: the plan commit. The lead (the
-main session) then starts one writer, with `skills/onus/writer.md` as its brief and paths only. The
-writer does not edit a check. A changed check, a deleted test, an added `skip` or a missing evidence
-file fails the run.
+1. **Define.** The main agent passes your request, word for word, to a subagent that has no context from the agent that will implement it. That subagent writes one runnable check for each criterion, and a list of what its checks do not cover. Both the checks and the work are written by agents; the separation is one of context, and no person is involved unless you choose to read the checks.
+2. **Freeze.** Each check must fail before the work, on its own and with an exit code, so a check that already passes is refused. The checks and a hash of each one go into a single commit before any work starts.
+3. **Implement.** Your agent does the work with the tools and skills it already has. It is told not to edit a check.
+4. **Verify.** A script runs every frozen check and your project's tests, then writes the evidence file. A check that was changed, a test that was deleted or a `skip` that was added fails the run. On the agent's own machine this means a change to a frozen check is detected, not prevented.
+5. **Deliver.** The agent opens a pull request with the evidence file in its commits. A pass means that the frozen checks passed. It does not mean that the code is correct.
 
-## Features
+What actually stops a merge is the CI check. On each pull request, GitHub runs the frozen checks again in a clean copy, from a workflow that the pull request cannot edit. It blocks a merge only when it is a required status check, and the repository owner sets that up one time ([Setup](docs/reference.md#setup)). Without it, Onus reports and does not enforce.
 
-A script holds each guarantee. No prompt text does, and no model decides a result.
+Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is not confirmed yet on Claude Code or Codex.
 
-| Feature | Command |
+## What to use it for
+
+Onus fits any request whose result can be checked by running something. It ships a workflow for each of these kinds of work, and the proof differs from one to the next:
+
+| Kind of work | What the evidence shows |
 | --- | --- |
-| The checks exist before the work, and fail then; the lock holds each hash, so a change is tamper | `onus lock <sprint>` |
-| The evidence is what ran: the checks before and now, the tests, what no check proves | `onus verify <sprint>` |
-| The loop outside the agent: start, verify, continue until pass | `onus run <sprint>` |
-| The gate of a pull request, in a clean copy, where the agent cannot edit it | `onus ci --base <ref>` |
-| The files and paragraphs of the work that no check depends on | `onus probe --base <ref>` |
-| One line for each request of the branch, then the next action | `onus status` |
-| An examiner with no writer context; a finding stays only as a failing check | `onus examine <sprint> --base <ref>` |
-| The levels: each check states `surface`, `test` or `structure`; the evidence counts them | `onus lock` and `onus verify` |
+| A new feature | Each check failed before the work and passes after it. |
+| A bug fix | A check failed with the reported symptom before the fix, and passes now. |
+| Judging a pull request or a diff | Each finding is a check that fails on that code. A finding with no failing check is dropped. |
+| A project too large for one pull request | One pull request with its own evidence for each part. You merge them. |
 
-## Commands
+Besides `/onus`, two more skills come with the plugin: `spec` asks you at most 8 questions before a large project, and `petition` drafts a report when something in Onus itself gets in the way. A project can add workflows of its own. The details are in the [reference](docs/reference.md#workflows).
 
-`onus` is `node scripts/onus.mjs`.
+## Evidence
 
-| Command | What it does |
-| --- | --- |
-| `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code. A timeout, a signal, a check that cannot start, or exit 0 with no output is refused. `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`; the plan commit must hold it |
-| `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
-| `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
-| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. `onus ci --setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository |
-| `onus probe <sprint>` or `onus probe --base <ref>` | A report, not a gate: the files of the work that no check depends on. `--blocks` also gives the paragraphs of added lines. In `scripts/onus-probe.mjs`. Exit 0 |
-| `onus status [--all]` | One line for each request of the branch, then the next action. `--all`: each sprint with a lock |
-| `onus examine <sprint> --base <ref>` | The examiner on the diff: `$ONUS_EXAMINER`, else a subagent. It writes `evidence/<sprint>/examine.md` |
-| `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
-| `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
-| `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
-| `onus workflow <file>` | Check a workflow file: five parts, a proof that can fail, a `Reply` of 6 lines at most |
+Every change to Onus is made with Onus, and each one leaves an evidence file in [`evidence/`](evidence). [VALIDATION.md](VALIDATION.md) counts them and says how each number is known. Its part "The core now", written on 2026-12-07 at version 0.17.0, counts:
 
-## Workflows
+- 50 evidence files, one for each piece of work, each with the result `pass`. Together, 306 of 306 frozen checks pass.
+- 43 of those files list what no check proves, in 262 lines. A pass is never the whole story, and the files say so themselves.
+- 26 files name Claude Code as the runtime. The rest do not name one.
 
-A workflow is an opinion about one kind of work. The steps are the same; the proof differs. Each is
-a file of 40 lines at most in [`skills/onus/workflows/`](skills/onus/workflows).
+The same part is as plain about what has not been shown:
 
-| Workflow | When | Proof |
+- The trial runs of `onus run` with Claude Code and Codex have not been run.
+- The first overnight run (the "first night" of the plan) has not been run, so whether Onus removes false "done" is not verified.
+- The CI check is not verified in CI by this evidence: the files are written on the agent's machine, and none of them records a CI run.
+- Onus is not verified on another repository, another model or another runtime. An agent wrote both the checks and the work of every one of these runs, in this repository only.
+
+The benchmark further down in [VALIDATION.md](VALIDATION.md) measured an older, larger method that no longer ships. It is the reason Onus is this small, and it says nothing about the current core.
+
+## Supported agents
+
+Onus brings no runtime of its own. It runs inside the agent you have.
+
+| Agent | How to install | Status |
 | --- | --- | --- |
-| `feature` (default) | new behaviour | each check fails before and passes after |
-| `bugfix` | a reported defect | a check fails with the reported symptom before the fix |
-| `examine` | a pull request or a diff to judge | each finding is a check that fails on that code |
-| `sprint` | work too large for one pull request | one pull request and one note for each sprint; the owner merges it |
+| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run` is not confirmed yet. |
+| Claude (Cowork) | Add `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (build it with `npm run plugin`) | Not confirmed: [VALIDATION.md](VALIDATION.md) records no run there. |
+| Codex | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on the documentation of Codex. The shipped Stop hook is written for the Claude Code plugin, and `onus run` is not confirmed yet. |
+| Pi | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on Pi's documentation and source. Pi loads project skills only in a trusted project, and the shipped Stop hook is written for the Claude Code plugin. |
 
-A project adds its own in `.onus/workflows/<name>.md`, from `TEMPLATE.md`.
+## Limitations
 
-## Skills
+- The checks may not cover the whole request. The evidence file lists what they leave out; that list is the part to read.
+- An agent writes the checks and an agent writes the code, and the same model can do both. A separate context keeps the two from sharing notes. It does not give them different blind spots.
+- A pass means that the frozen checks passed, not that the code is correct, secure or free of bugs.
+- On the agent's machine, a change to a frozen check is detected, not prevented. Only the CI check, as a required status, stops a merge, and it needs the owner's one-time setup.
+- Onus costs extra tokens: one more agent writes the checks, and every verification runs the checks and your tests again.
+- Onus does not tell the agent how to write code, and it does not review code by reading it. Use a skill pack for that.
+- So far it has been used on this repository only, and `onus run` has had no trial run. See [Evidence](#evidence).
 
-- **`onus`**: the entry. It takes the request, starts the author, and follows a workflow.
-- **`spec`** (optional): the survey before a large project. At most 8 questions; the result is
-  `acceptance/SPEC.md`.
-- **`petition`**: report a problem with Onus itself, as a local draft that you send or not.
+## Documentation
 
-## Setup
-
-`onus verify` on the agent's machine stops accidents. The gate that the agent cannot edit is CI: it
-runs the locked checks again on each pull request. The owner does two things, one time.
-
-**1. Add the caller workflow**, `.github/workflows/onus.yml`, on the default branch:
-
-```yaml
-name: onus
-on: pull_request_target
-permissions:
-  contents: read
-  actions: read
-jobs:
-  onus:
-    uses: daiyanze/Onus/.github/workflows/onus-verify.yml@main
-    # with:
-    #   setup: npm ci        # when the checks or the tests need it
-    #   require-sprint: true # a PR that changes code must bring a sprint
-```
-
-With `pull_request_target`, GitHub takes this file from the default branch, so a pull request cannot
-change its own gate. The gate does not run until the file is on the default branch. In a public
-repository, allow `pull_request_target` in the Actions policy. The job has a token that can only
-read, and it does not run for a fork.
-
-**2. Make one setting.** In Settings, Rules, add a ruleset for the sprint branches (`sprint/**`) and
-`main`, with the rule "Require status checks to pass" and the required status check `onus / verify`.
-Then a pull request with a failing `onus verify` cannot merge. A private repository needs a paid
-GitHub plan for a ruleset.
-
-## Runtimes for `onus run`
-
-`onus run` verifies first (`pass` or `blocked`: 0 starts, so a timer can call it again). Then it
-starts the agent and continues the session with what did not pass. `$ONUS_SESSION` is a UUID kept in
-the git folder: no id, the start command; an id, the continue command. An exit that left the work as
-it was ends the run with `fail (the agent did no work)`. The prompt is in `$ONUS_PROMPT`.
-
-| Runtime | Start | Continue the same session | Probe |
-| --- | --- | --- | --- |
-| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | not confirmed yet |
-| Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
-
-```bash
-node scripts/onus.mjs run <sprint> \
-  --start 'claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"' \
-  --continue 'claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"'
-```
-
-The plugin also ships an optional Stop hook (`hooks/hooks.json`, `onus verify --hook`). On a branch
-`onus/<sprint>`, it keeps the agent in one session until verify passes. Add the permission flags of
-your runtime to each command. `ONUS_START` and `ONUS_CONTINUE` do the same as the two flags.
-
-## What it does not do
-
-- It does not make the checks good. The evidence says what no check proves; read that.
-- It does not run the agent. `onus run` starts the runtime you have.
-- It does not review code by reading it. `examine` keeps a finding only when a check fails for it.
-- It does not refuse a merge without the ruleset of [Setup](#setup).
-- It gives no guidance on how to write code. Use a skill pack for that beside it.
-
-## The old method
-
-Before version 0.6, Onus was a larger method: a charter, a long-run skill, an independent reviewer,
-a planning skill. The bench showed its cost and no gain ([VALIDATION.md](VALIDATION.md)), so the
-product kept one thing, the proof. The old skills are in `bench/legacy/skills/`, for the bench only;
-the plugin does not ship them.
-
-## Versions
-
-The release version is in `package.json` and `.claude-plugin/plugin.json`; `npm run check` fails
-when they differ. A skill has no version: its wording is named by its content hash,
-`tr -d '\r' < SKILL.md | git hash-object --stdin`. A petition cites that hash.
-
-## Sources
-
-- Anthropic's harness articles: a list of features that each start as
-  not passing; sprint contracts; an evaluator that no model argues with.
-- [pstack](https://github.com/cursor/plugins/tree/main/pstack) by poteto:
-  verify on the real surface; a playbook for each kind of work.
-- Matt Pocock's [`grill-me`](https://github.com/mattpocock/skills): the
-  interview of `spec`.
-- The papers and posts behind each rule of the core are in
-  [the plan](docs/plans/assurance-layer.md), "Method behind the core".
-- [Agent Skills specification](https://agentskills.io/specification).
+- [Reference](docs/reference.md): the commands and their flags, the workflows, the setup of the CI check, the runtimes for `onus run`, the versions, the older method and the sources.
+- [VALIDATION.md](VALIDATION.md): what was tried, what was measured and what was not.
+- [`evidence/`](evidence): the evidence file of every piece of work in this repository.
+- [The design](docs/plans/assurance-layer.md): why the core is built this way, and the research behind each rule.
+- [`skills/`](skills): the three skills, as the agent reads them.
