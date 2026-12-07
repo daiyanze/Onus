@@ -41,9 +41,12 @@ What the evidence files show:
 
 What no run has shown:
 
-- Not run: the trial runs of `onus run` with Claude Code and Codex (plan,
-  revision 11, part G, item 3). The README rows of `onus run` stay "not
-  confirmed yet".
+- Run: the trial of `onus run` with Claude Code (plan, revision 11, part G,
+  item 3; [docs/trial/README.md](docs/trial/README.md)), on 2026-12-07 with
+  Claude Code 2.1.323 and Onus 2742c50: run 1 pass after 1 start, run 2 pass
+  after 0 starts, run 3 pass after 2 starts (start 2 was the continue).
+- Not run: the trial of `onus run` with Codex. Its row stays "not confirmed
+  yet".
 - Not run: the first night (plan, revision 11, part G, item 4).
   Not verified, so: whether the core removes false done.
 - Not verified: the gate `onus ci` in CI. The evidence files are written
