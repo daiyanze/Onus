@@ -140,7 +140,7 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 
 | Agent | How to install | Status |
 | --- | --- | --- |
-| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run` is not confirmed yet. |
+| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run`, with `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` and `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`, is not confirmed yet. |
 | Claude (Cowork) | Add `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (build it with `npm run plugin`) | Not confirmed: [VALIDATION.md](VALIDATION.md) records no run there. |
 | Codex | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on the documentation of Codex. The shipped Stop hook is written for the Claude Code plugin, and `onus run` is not confirmed yet. |
 | Pi | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on Pi's documentation and source. Pi loads project skills only in a trusted project, and the shipped Stop hook is written for the Claude Code plugin. |

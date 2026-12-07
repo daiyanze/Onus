@@ -140,18 +140,21 @@ it was ends the run with `fail (the agent did no work)`. The prompt is in `$ONUS
 
 | Runtime | Start | Continue the same session | Probe |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` | `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` | not confirmed yet |
+| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | not confirmed yet |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
 
 ```bash
 node scripts/onus.mjs run <sprint> \
-  --start 'claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null' \
-  --continue 'claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null'
+  --start 'claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"' \
+  --continue 'claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"'
 ```
 
 The plugin also ships an optional Stop hook (`hooks/hooks.json`, `onus verify --hook`). On a branch
-`onus/<sprint>`, it keeps the agent in one session until verify passes. The Claude Code row has the flags for a
-run with no screen (`</dev/null`: else `claude -p` waits for stdin); add those of another runtime. `ONUS_START` and `ONUS_CONTINUE` do the same as the two flags.
+`onus/<sprint>`, it keeps the agent in one session until verify passes. Add the permission flags of
+your runtime to each command. `ONUS_START` and `ONUS_CONTINUE` do the same as the two flags.
+
+For a run with no screen, Claude Code needs `--permission-mode acceptEdits` and `</dev/null` on both commands
+(else `claude -p` waits for stdin). The row of "Supported agents" in the README has them.
 
 ## The old method
 
