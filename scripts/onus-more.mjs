@@ -55,6 +55,25 @@ export function runLog(root, sprint, { state, result, failing, found, blocked })
   return { path, repeat: false, result, note: "", stuck: key };
 }
 
+/** The words of the verify line when a state that passed before runs nothing again. */
+export const SAME_STATE = "this state passed before: no check or test ran again";
+
+/**
+ * The same state (`onus verify`, not `--fresh`, not `onus ci`): the last line of the sprint in the run log has this
+ * state, this lock id and the result pass, and evidence/<sprint>.md is there with this state on its state line. Then
+ * no check and no test runs again. The caller runs the tamper rules first, each time.
+ */
+export function passedBefore(root, sprint, { state, id }) {
+  if (!state) return false;
+  const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const last = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint).at(-1) : null;
+  const ev = join(root, "evidence", `${sprint}.md`);
+  return last?.state === state && last.lock === id && last.result === "pass" && existsSync(ev) && readFileSync(ev, "utf8").split("\n").includes(stateLine(state));
+}
+
+/** The line of the evidence with the state of the work (the git tree id, as in the run log). */
+export const stateLine = (state) => `Work state (git tree): \`${state ?? "none"}\``;
+
 /**
  * The session id of a sprint for `onus run` ($ONUS_SESSION): a UUID in `onus-session-<sprint>` of the git folder, where
  * no commit takes it. With no id there, one is made now (`fresh`: the start command); with one, the continue command.
@@ -332,7 +351,7 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     // Each lock id that the memory holds for the sprint must be a version of the lock in this history.
     const chain = memory ? lockVersions(root, sprint) : null;
     const foreign = memory ? foreignLock(memory, sprint, chain) : false;
-    const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false });
+    const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false, fresh: true }); // onus ci runs all, always: a log in the git folder decides nothing here
     const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], setup: null };
     const early = proof.faults;
     // A setup that fails proves nothing about the plan commit: the sprint is fail, not tamper.
