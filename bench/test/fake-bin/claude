@@ -3,18 +3,24 @@
 // tests. It writes a fixed set of transcripts (a writer that loads `brief` and
 // `docket`, a reviewer and a checks subagent) where Claude Code keeps them,
 // under $HOME/.claude/projects/<working directory as a folder name>/.
+// It honours CLAUDE_CONFIG_DIR, as Claude Code does: the transcripts go under it.
+// FAKE_CLAUDE_ONUS=1: the writer also reads the SKILL.md of a user-level Onus plugin.
 // FAKE_CLAUDE_HANG=1: write the transcripts, then hang until the harness kills it
 // (no result line, so no session id and no usage on stdout).
-import { cpSync, mkdirSync, realpathSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "../fixtures/role-transcripts");
-const project = join(homedir(), ".claude/projects", realpathSync(process.cwd()).replace(/[^a-zA-Z0-9]/g, "-"));
+const project = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects", realpathSync(process.cwd()).replace(/[^a-zA-Z0-9]/g, "-"));
 mkdirSync(join(project, "s9"), { recursive: true });
 cpSync(join(fixtures, "s9.jsonl"), join(project, "s9.jsonl"));
 cpSync(join(fixtures, "subagents"), join(project, "s9/subagents"), { recursive: true });
+if (process.env.FAKE_CLAUDE_ONUS) {
+  const read = { type: "assistant", isSidechain: false, sessionId: "s9", timestamp: "2026-12-03T10:00:09.000Z", message: { id: "m9", role: "assistant", model: "deepseek-v4.1-flash", content: [{ type: "tool_use", id: "z", name: "Read", input: { file_path: join(homedir(), ".claude/plugins/cache/onus/onus/0.20.0/skills/onus/SKILL.md") } }], usage: { input_tokens: 1, output_tokens: 1 } } };
+  appendFileSync(join(project, "s9.jsonl"), `${JSON.stringify(read)}\n`);
+}
 if (process.env.FAKE_CLAUDE_HANG) for (;;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
 console.log(JSON.stringify({
   type: "result", is_error: false, num_turns: 6, total_cost_usd: 0.001, session_id: "s9",

@@ -26,7 +26,8 @@ test("dry run of the three arms: gate and examine name onus verify, only examine
 });
 
 test("the arms of the old test are refused, and the default is gate,examine", () => {
-  for (const arm of ["onus", "onus-noreview", "review-only"]) {
+  // `onus` is now the arm of the plugin as it ships (arms.test.mjs), not the old arm.
+  for (const arm of ["onus-noreview", "review-only"]) {
     const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", arm, "--checkpoints", "t1-hard", "--dry-run"]);
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, new RegExp(`unknown arm ${arm}`));

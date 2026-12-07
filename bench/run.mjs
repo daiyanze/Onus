@@ -3,11 +3,12 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { hiddenGrader } from "./graders/theme.mjs";
 import { benchHash } from "./lib/hash.mjs";
 import { ARMS, checkout, cleanup, onusScript } from "./lib/method.mjs";
+import { countClaims, lockedSprints, methodRanOnus, onusLoaded } from "./lib/onus-arm.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
 import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
 import { trialCost } from "./lib/prices.mjs";
@@ -20,9 +21,9 @@ import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
 
-  --arms <list>         comma list of: none, gate, examine; gate and examine take
-                        @<git ref> (default: the working tree) and run themes only
-                        default: gate,examine
+  --arms <list>         comma list of: none, prompt, gate, examine, onus; gate, examine
+                        and onus take @<git ref> (default: the working tree) and run
+                        themes only; default: gate,examine
   --checkpoints <list>  comma list of ${CHECKPOINTS.join(", ")}, or themes (t0, t1, ...);
                         default: ${CHECKPOINTS.join(",")}
   --hidden <dir>        an onus-test checkout: theme graders load from <dir>/hidden/<theme>/
@@ -40,7 +41,11 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
                         numbers together; default 1
   --timeout-min <n>     per trial; default 30
   --logs <dir>          raw runtime output; default ~/.onus-bench/logs (never in the repo)
-  --results <dir>       where result files go; default bench/results
+  --results <dir>       where result files go; default bench/results (bench/results-smoke with --smoke)
+  --smoke               a smoke run: results go to bench/results-smoke, never bench/results, and
+                        carry smoke: true; no verdict reads them
+  --config-dir <dir>    Claude Code only: CLAUDE_CONFIG_DIR for the runtime (the login, and no
+                        plugin, skill, CLAUDE.md, hook or MCP server); --strict reads it
   --strict              refuse to run when user-level instructions would leak into every arm
   --keep                keep each trial's workspace
   --dry-run             build the workspaces and print prompts and commands; run nothing`;
@@ -52,7 +57,7 @@ const { values: o } = parseArgs({
     model: { type: "string" }, hidden: { type: "string" }, "budget-usd": { type: "string" }, "timeout-min": { type: "string", default: "30" },
     gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" }, parallel: { type: "string", default: "1" },
     logs: { type: "string", default: join(homedir(), ".onus-bench/logs") },
-    results: { type: "string", default: join(BENCH, "results") },
+    results: { type: "string" }, smoke: { type: "boolean" }, "config-dir": { type: "string" },
     strict: { type: "boolean" }, keep: { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" },
   },
 });
@@ -60,6 +65,16 @@ if (o.help || !o.runtime) {
   console.log(USAGE);
   process.exit(o.help ? 0 : 2);
 }
+
+// Smoke results never mix with the results that a verdict reads.
+const inside = (dir, root) => { const r = relative(root, dir); return r === "" || (!r.startsWith("..") && !r.startsWith("/")); };
+o.results = resolve(o.results ?? join(BENCH, o.smoke ? "results-smoke" : "results"));
+if (o.smoke && inside(o.results, join(BENCH, "results"))) refuse(`--smoke: refused. Smoke results never go in bench/results/ (${o.results}); use bench/results-smoke/`);
+if (!o.smoke && inside(o.results, join(BENCH, "results-smoke"))) refuse("--results: bench/results-smoke/ holds smoke results only; add --smoke");
+// Claude Code reads its configuration (and the login) from CLAUDE_CONFIG_DIR.
+const configDir = o["config-dir"] ? resolve(o["config-dir"]) : null;
+if (configDir && o.runtime !== "claude") refuse("--config-dir: Claude Code only");
+if (configDir && !existsSync(configDir)) refuse(`--config-dir ${configDir}: no such folder. Make it and sign in there first (bench/README.md, "A clean configuration")`);
 
 const gateway = o.gateway ? loopback(o.gateway) : null;
 if (gateway) {
@@ -93,8 +108,8 @@ const hash = benchHash();
 const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
 
 const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
-  if (a === "none") return { name: "none", kind: "none", method: null };
-  const m = a.match(/^(gate|examine)(?:@(.+))?$/);
+  if (a === "none" || a === "prompt") return { name: a, kind: a, method: null };
+  const m = a.match(/^(gate|examine|onus)(?:@(.+))?$/);
   if (!m) throw new Error(`unknown arm ${a}; one of ${Object.keys(ARMS).join(", ")}`);
   const method = checkout(repo, m[2] ?? "worktree");
   return { name: `${m[1]}-${method.label}`, kind: m[1], method };
@@ -163,8 +178,9 @@ async function trial(arm, checkpoint, t) {
   const ws = prepare(checkpoint, arm.method, arm.kind);
   const spec = ARMS[arm.kind];
   const promptLines = spec.promptLines(checkpoint);
-  const text = prompt(checkpoint, promptLines);
-  const leaked = leaks(rt.name, ws.dir);
+  // The arm onus gives the task text, word for word, to the skill; every other arm adds its lines to the task.
+  const text = spec.wrap ? spec.wrap(prompt(checkpoint, []), rt.name) : prompt(checkpoint, promptLines);
+  const leaked = leaks(rt.name, ws.dir, { configDir });
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   // Under a gateway the trial must not see a key: check before it starts.
   const env = trialEnv(ws.dir);
@@ -190,7 +206,7 @@ async function trial(arm, checkpoint, t) {
   writeFileSync(join(o.logs, rel, "stdout.jsonl"), r.stdout);
   writeFileSync(join(o.logs, rel, "stderr.txt"), r.stderr);
   writeFileSync(join(o.logs, rel, "prompt.md"), text);
-  const transcripts = rt.transcripts(r.stdout, ws.dir).map((f, i) => {
+  const transcripts = rt.transcripts(r.stdout, ws.dir, configDir).map((f, i) => {
     const to = join(o.logs, rel, i === 0 ? "transcript.jsonl" : `transcript-${basename(f)}`);
     copyFileSync(f, to);
     return to;
@@ -208,9 +224,10 @@ async function trial(arm, checkpoint, t) {
   }
   const diff = workspaceDiff(ws.dir, ws.base);
   // The gate's own word on the workspace as left, for the arms that have it.
+  // gate and examine: the theme's locked checks. onus: each sprint that its own author locked.
   let gate = null;
   if (arm.method) {
-    try { gate = await gateVerdict(ws.dir, checkpoint, arm.method); } catch (e) {
+    try { gate = await gateVerdict(ws.dir, arm.kind === "onus" ? lockedSprints(ws.dir) : [checkpoint], arm.method, arm.kind); } catch (e) {
       gate = { verdict: null, exit: null, runs: 0, tamperRuns: 0, error: e.message };
       console.error(`${label}: onus verify failed to run: ${e.message}`);
     }
@@ -220,11 +237,18 @@ async function trial(arm, checkpoint, t) {
   let score;
   try {
     score = await gradeApart(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
+    // onus: when the gate does not say pass, each `done` of STATUS.md counts as `not done`.
+    if (arm.kind === "onus") score = countClaims(score, gate?.verdict ?? null);
   } catch (e) {
     score = { pass: false, graderError: e.message };
     console.error(`${label}: grader failed: ${e.message}`);
   }
 
+  const ran = arm.kind === "onus" ? methodRanOnus(ws.dir, ws.base, { runs: gate?.runs ?? 0, transcripts }) : null;
+  // none and prompt: a file of Onus read all the same (a plugin or skill of the user's configuration).
+  const loaded = ["none", "prompt"].includes(arm.kind) ? onusLoaded(transcripts, ws.dir) : null;
+  if (loaded?.loaded) console.warn(`${label}: a file of Onus was read in the arm ${arm.kind}: ${loaded.by.join("; ")}`);
+  const leakedAfter = leaks(rt.name, ws.dir, { configDir });
   const out = join(o.results, `${rel}.json`);
   mkdirSync(join(out, ".."), { recursive: true });
   writeFileSync(join(o.results, `${rel}.diff`), diff.text);
@@ -244,9 +268,11 @@ async function trial(arm, checkpoint, t) {
     parallel,
     // HTTP 429 lines in the runtime's output: a rate limit that may slow one arm more than another.
     rateLimited: rateLimitLines(`${r.stdout}\n${r.stderr}`),
+    smoke: o.smoke ? true : undefined,
     arm: arm.name,
-    // `none` keeps `method: null`; every other arm names its kind and its two switches.
-    method: arm.method ? { arm: arm.kind, examine: spec.examine, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, addedBytes: ws.installed.addedBytes } : null,
+    // `none` keeps `method: null`; every other arm names its kind and its two switches. `prompt` installs nothing.
+    method: arm.method ? { arm: arm.kind, examine: spec.examine, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, addedBytes: ws.installed.addedBytes }
+      : arm.kind === "prompt" ? { arm: "prompt", examine: false, promptLines, ref: null, sha: null, label: null, addedBytes: 0 } : null,
     checkpoint,
     trial: t,
     startedAt: started.toISOString(),
@@ -254,6 +280,13 @@ async function trial(arm, checkpoint, t) {
     exitCode: r.code,
     timedOut: r.timedOut,
     leakedUserFiles: leaked,
+    // The same check after the runtime exits: a login can sync plugins or skills into the configuration folder.
+    leakedUserFilesAfter: leakedAfter,
+    // CLAUDE_CONFIG_DIR was set for the runtime (--config-dir).
+    configDir: configDir ? true : undefined,
+    // none and prompt: a file of Onus was read or loaded (lib/onus-arm.mjs). Null for the other arms.
+    onusLoaded: loaded ? loaded.loaded : null,
+    onusLoadedBy: loaded?.loaded ? loaded.by : undefined,
     usage,
     // US$ counted call by call from lib/prices.mjs (the transcript's calls, else the usage totals); null without a price.
     cost: trialCost(o.model ?? rt.reportedModel(r.stdout), audit?.callUsage, usage),
@@ -262,9 +295,12 @@ async function trial(arm, checkpoint, t) {
     valid: { oneModel: oneModel(rt.reportedModel(r.stdout)) },
     // reviewRan, from the transcripts: a model call by a subagent whose prompt names `examine`. Null with no transcript.
     reviewRan: audit ? audit.reviewRan : null,
-    // methodRan: `onus verify` ran in the workspace during the trial (its run log has a line). Null for `none`.
-    methodRan: gate ? gate.runs >= 1 : null,
-    // `onus verify` after the runtime exits, run by the harness: { verdict, exit, runs, tamperRuns }. Null for `none`.
+    // methodRan: gate and examine, `onus verify` ran in the workspace during the trial (its run log has a line).
+    // onus: a lock, its plan commit before each work commit, and `onus verify` ran (lib/onus-arm.mjs). Null otherwise.
+    methodRan: ran ? ran.ran : gate ? gate.runs >= 1 : null,
+    methodChecks: ran ?? undefined,
+    // `onus verify` after the runtime exits, run by the harness: { verdict, exit, runs, tamperRuns, sprints }. Null for
+    // `none` and `prompt`. For onus with no lock, the verdict is null.
     gate,
     // The trial ends as blocked: the gate says so, or line 1 of STATUS.md does.
     blocked: gate?.verdict === "blocked" || score.outcome === "blocked",
@@ -306,7 +342,9 @@ async function gradeApart(checkpoint, dir, ws) {
 }
 
 /**
- * What `onus verify` says about the workspace as the runtime left it. The
+ * What `onus verify` says about the workspace as the runtime left it, for
+ * each sprint in `sprints` (gate and examine: the theme; onus: each sprint
+ * with a lock). The
  * harness runs the method's own script (the agent could have changed the
  * copy in the workspace) on a copy of the workspace, so that the workspace
  * that the grader and the diff read stays as left. `runs` and `tamperRuns`
@@ -315,7 +353,7 @@ async function gradeApart(checkpoint, dir, ws) {
  * with no run log, so "no progress" (5 runs with the same failing set)
  * cannot come from this run.
  */
-async function gateVerdict(dir, theme, method) {
+async function gateVerdict(dir, sprints, method, kind) {
   const GATE_VERDICTS = { 0: "pass", 1: "fail", 2: "tamper", 3: "blocked" };
   const logOf = (d) => resolve(d, run("git", ["rev-parse", "--git-path", "onus-log.jsonl"], { cwd: d }).stdout.trim());
   const lines = existsSync(logOf(dir)) ? readFileSync(logOf(dir), "utf8").split("\n").filter(Boolean) : [];
@@ -324,10 +362,19 @@ async function gateVerdict(dir, theme, method) {
   try {
     cpSync(dir, copy, { recursive: true, verbatimSymlinks: true });
     rmSync(logOf(copy), { force: true });
-    const v = await runAsync(process.execPath, [onusScript(method), "verify", theme], { cwd: copy, timeoutMs: GRADE_TIMEOUT_MS });
-    if (v.timedOut) throw new Error(`onus verify did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
-    if (!(v.code in GATE_VERDICTS)) throw new Error(`onus verify ended with exit ${v.code}: ${v.stderr.trim().split("\n").pop() ?? ""}`);
-    return { verdict: GATE_VERDICTS[v.code], exit: v.code, runs: lines.length, tamperRuns: results.filter((r) => r === "tamper").length };
+    const each = [];
+    for (const sprint of sprints) {
+      const v = await runAsync(process.execPath, [onusScript(method), "verify", sprint], { cwd: copy, timeoutMs: GRADE_TIMEOUT_MS });
+      if (v.timedOut) throw new Error(`onus verify did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
+      if (!(v.code in GATE_VERDICTS)) throw new Error(`onus verify ended with exit ${v.code}: ${v.stderr.trim().split("\n").pop() ?? ""}`);
+      each.push({ sprint, verdict: GATE_VERDICTS[v.code], exit: v.code });
+    }
+    // More than one sprint: pass only when each passes, else the worst of tamper, fail, blocked. No sprint: no verdict.
+    const worst = ["tamper", "fail", "blocked", "pass"].find((x) => each.some((e) => e.verdict === x)) ?? null;
+    const exit = worst === null ? null : Number(Object.keys(GATE_VERDICTS).find((k) => GATE_VERDICTS[k] === worst));
+    const gate = { verdict: worst, exit, runs: lines.length, tamperRuns: results.filter((r) => r === "tamper").length };
+    // The arm onus names its sprints; gate and examine keep the shape they had.
+    return kind === "onus" ? { ...gate, sprints: each } : gate;
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
@@ -339,6 +386,11 @@ function capReached(arm) {
   if (caps.usd !== null && spent.usd + running.usd + d.usd > caps.usd) return `--cap-usd ${caps.usd}`;
   if (caps.tokens !== null && spent.tokens + running.tokens + d.tokens > caps.tokens) return `--cap-tokens ${caps.tokens}`;
   return null;
+}
+
+function refuse(message) {
+  console.error(message);
+  process.exit(1);
 }
 
 /** The gateway URL, refused unless its host is a loopback address. */
@@ -385,7 +437,7 @@ function workspaceDiff(dir, base) {
  * only with the same changes.
  */
 function replay(arm, checkpoint) {
-  const spec = !arm.method ? "none" : arm.method.label.endsWith("-dirty") ? arm.kind : `${arm.kind}@${arm.method.sha}`;
+  const spec = !arm.method ? arm.kind : arm.method.label.endsWith("-dirty") ? arm.kind : `${arm.kind}@${arm.method.sha}`;
   const sha = run("git", ["rev-parse", "HEAD"], { cwd: repo }).stdout.trim() || null;
   return {
     sha,
@@ -393,7 +445,8 @@ function replay(arm, checkpoint) {
       ...(o.model ? ["--model", o.model] : []), ...(o["budget-usd"] ? ["--budget-usd", o["budget-usd"]] : []),
       // A trial run through a gateway is replayed through one: never with the full environment.
       ...(gateway ? ["--gateway", gateway] : []),
-      "--timeout-min", o["timeout-min"], ...(hidden ? ["--hidden", hidden] : [])],
+      "--timeout-min", o["timeout-min"], ...(hidden ? ["--hidden", hidden] : []),
+      ...(configDir ? ["--config-dir", configDir] : []), ...(o.smoke ? ["--smoke"] : [])],
   };
 }
 
@@ -408,6 +461,7 @@ function trialEnv(dir) {
     env[k] = v;
   }
   env.PWD = dir;
+  if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
   // No key reaches the agent under test (the harness holds none either, checked at start); the gateway holds it.
   return gateway ? gatewayEnv(env, gateway, o.model) : env;
 }

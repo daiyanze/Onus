@@ -1,6 +1,6 @@
 // How each runtime is started for one trial, and where it reads user-level
 // instructions that would leak into every arm.
-import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parsers } from "./usage.mjs";
@@ -14,17 +14,18 @@ const RUNTIMES = {
       ["-p", prompt, "--output-format", "json", "--permission-mode", "bypassPermissions",
         ...(model ? ["--model", model] : []), ...(budget ? ["--max-budget-usd", String(budget)] : [])],
     ],
-    userFiles: ["~/.claude/CLAUDE.md", "~/.claude/skills", "~/.claude/rules", "~/.claude/agents", "~/.claude/commands", "~/.claude/plugins", "~/.claude/settings.json"],
+    // Relative to the configuration folder: CLAUDE_CONFIG_DIR, else ~/.claude (`claudeLeaks`).
+    userFiles: ["CLAUDE.md", "skills", "rules", "agents", "commands", "output-styles", "workflows", "plugins", "settings.json"],
     reportedModel: (stdout) => {
       try { return Object.keys(JSON.parse(stdout.trim().split("\n").pop()).modelUsage ?? {}).join(",") || null; } catch { return null; }
     },
     // The session's transcript and its subagents' (`token-audit.mjs` reads them). A trial killed at the
     // timeout printed no session id: then every transcript of the workspace's project folder, which
     // Claude Code names after the working directory (a fresh one per trial).
-    transcripts: (stdout, dir) => {
+    transcripts: (stdout, dir, configDir = null) => {
       let id = null;
       try { id = JSON.parse(stdout.trim().split("\n").pop()).session_id ?? null; } catch {}
-      const root = join(homedir(), ".claude/projects");
+      const root = join(claudeConfigDir(configDir), "projects");
       if (!existsSync(root)) return [];
       const subagents = (d, s) => {
         const subs = join(root, d, s, "subagents");
@@ -78,17 +79,69 @@ export function runtime(name) {
 }
 
 /**
+ * Claude Code's configuration folder: `CLAUDE_CONFIG_DIR` (from `--config-dir`
+ * or the harness's own environment), else `~/.claude`. It holds CLAUDE.md,
+ * settings.json, skills, agents, commands, plugins, the transcripts
+ * (`projects/`) and, on Linux, the login (`.credentials.json`). Its
+ * `.claude.json` (else `~/.claude.json`) holds the account and the MCP servers.
+ */
+export const claudeConfigDir = (configDir = null) => configDir ?? process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+const claudeJson = (configDir) => (configDir ?? process.env.CLAUDE_CONFIG_DIR ? join(claudeConfigDir(configDir), ".claude.json") : join(homedir(), ".claude.json"));
+
+/** Keys of a user-level settings.json that change no instruction, tool, hook, plugin or MCP server. Any other key is a leak. */
+const QUIET_SETTINGS = new Set(["$schema", "cleanupPeriodDays", "includeCoAuthoredBy", "autoUpdatesChannel", "feedbackSurveyRate", "spinnerTipsEnabled", "theme", "verbose"]);
+const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return undefined; } };
+const full = (x) => x && typeof x === "object" && Object.keys(x).length > 0;
+
+/**
+ * Whether one entry of Claude Code's configuration folder would load into a
+ * trial. A folder counts when it holds a file (`.trash` of synced skills and
+ * plugins does not load). settings.json counts when it has a key that is not
+ * in QUIET_SETTINGS. plugins/ counts unless every file in it is an empty
+ * install record (`installed_plugins.json` with no plugin,
+ * `known_marketplaces.json` with no marketplace).
+ */
+function claudeEntryLoads(p, name) {
+  if (name === "settings.json") {
+    const j = readJson(p);
+    return j === undefined || !Object.keys(j).every((k) => QUIET_SETTINGS.has(k));
+  }
+  if (!statSync(p).isDirectory()) return true;
+  const files = (d) => readdirSync(d, { withFileTypes: true }).filter((e) => e.name !== ".trash").flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : [join(d, e.name)]));
+  const all = files(p);
+  if (name !== "plugins") return all.length > 0;
+  return all.some((f) => {
+    const j = readJson(f);
+    if (f === join(p, "installed_plugins.json")) return !(j && !full(j.plugins));
+    if (f === join(p, "known_marketplaces.json")) return full(j);
+    return true;
+  });
+}
+
+/** The leaks of Claude Code's configuration: its entries that load (above), and MCP servers in `.claude.json`. */
+function claudeLeaks(configDir) {
+  const root = claudeConfigDir(configDir);
+  const found = RUNTIMES.claude.userFiles.map((f) => join(root, f)).filter((p) => {
+    if (!existsSync(p)) return false;
+    try { return claudeEntryLoads(p, p.slice(root.length + 1)); } catch { return true; }
+  });
+  const json = readJson(claudeJson(configDir));
+  if (json && (full(json.mcpServers) || Object.values(json.projects ?? {}).some((x) => full(x?.mcpServers)))) found.push(`${claudeJson(configDir)} (mcpServers)`);
+  return found;
+}
+
+/**
  * User-level instruction and skill files this runtime would also load, and
  * AGENTS.md or CLAUDE.md files in the folders above the workspace. Any of
  * them makes the "none" arm not none. Best effort: these are the known
  * locations, not every one a runtime may read. Claude Code also loads
- * hooks, plugins, MCP servers and auto memory from ~/.claude; settings.json
- * and plugins are listed because they can hold those. An empty folder is
- * not listed.
+ * hooks, plugins, MCP servers and auto memory from its configuration folder
+ * (`claudeConfigDir`); settings.json, plugins and `.claude.json` are read
+ * for those. An empty folder is not listed.
  */
-export function leaks(name, workspace) {
+export function leaks(name, workspace, { configDir = null } = {}) {
   const home = homedir();
-  const found = RUNTIMES[name].userFiles.map((p) => p.replace(/^~/, home)).filter((p) => {
+  const found = name === "claude" ? claudeLeaks(configDir) : RUNTIMES[name].userFiles.map((p) => p.replace(/^~/, home)).filter((p) => {
     if (!existsSync(p)) return false;
     try { return !statSync(p).isDirectory() || readdirSync(p).length > 0; } catch { return true; }
   });

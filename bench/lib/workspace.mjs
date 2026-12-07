@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { install, onusScript } from "./method.mjs";
+import { install, installPlugin, onusScript } from "./method.mjs";
 import { git, must } from "./proc.mjs";
 
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,22 +48,25 @@ export function prepare(checkpoint, method, arm = method ? "gate" : "none") {
  * theme's `seed/` when it has one (code to start from); else empty.
  * A method arm (`gate`, `examine`) also gets the core and the theme's
  * `acceptance/` files, locked with `onus lock` in a second commit on the
- * branch `onus/<theme>`: the plan commit, which is then `base`.
+ * branch `onus/<theme>`: the plan commit, which is then `base`. The arm
+ * `onus` gets the plugin as it ships and no `acceptance/`: its own author
+ * writes the checks, so `base` is the first commit.
  */
 function prepareTheme(theme, method, arm) {
   const src = join(BENCH, "themes", theme);
   if (!existsSync(join(src, "REQUIREMENTS.md"))) throw new Error(`unknown theme ${theme}: no bench/themes/${theme}/REQUIREMENTS.md`);
-  if (method && !existsSync(join(src, "acceptance"))) throw new Error(`theme ${theme}: no bench/themes/${theme}/acceptance/ to lock; the arm ${arm} needs it`);
+  const locked = method && arm !== "onus";
+  if (locked && !existsSync(join(src, "acceptance"))) throw new Error(`theme ${theme}: no bench/themes/${theme}/acceptance/ to lock; the arm ${arm} needs it`);
   // The real path: an agent that runs a seed CLI by its full path must not meet a link (#249).
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "project-")));
   if (existsSync(join(src, "seed"))) cpSync(join(src, "seed"), dir, { recursive: true });
   for (const f of ["REQUIREMENTS.md", "HOUSE-RULES.md"]) cpSync(join(src, f), join(dir, f));
-  const installed = method ? install(method, dir) : null;
-  if (method) cpSync(join(src, "acceptance"), join(dir, "acceptance", theme), { recursive: true });
+  const installed = !method ? null : arm === "onus" ? installPlugin(method, dir) : install(method, dir);
+  if (locked) cpSync(join(src, "acceptance"), join(dir, "acceptance", theme), { recursive: true });
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "Initial commit"]);
-  if (method) {
+  if (locked) {
     git(dir, ["checkout", "-q", "-b", `onus/${theme}`]);
     must("node", [onusScript(method), "lock", theme, "--tests", "node --test"], { cwd: dir });
     git(dir, ["add", "-A"]);
