@@ -22,7 +22,7 @@ Onus 自己就是用 Onus 开发的，所以这个仓库里全是真实的运行
 
 > `onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. …
 
-动工之前，这个需求先被写成了四条检查，而且每一条都必须先失败，因为功能还不存在。下面是第一条 `1-size-line.mjs` 在证据文件里的记录：冻结时它输出了什么，做完之后它输出什么。括号里的数字是退出码。
+动工之前，这个需求先被写成了四条检查，而且每一条都必须先失败，因为功能还不存在。下面是第一条 `1-size-line.mjs` 在证据文件里的记录：冻结时它输出了什么，做完之后它输出什么。括号里的数字是退出码。文件里把冻结叫作“the lock”，把存放冻结检查的那个提交叫作“the plan commit”。
 
 ```text
 ### 1-size-line.mjs: pass

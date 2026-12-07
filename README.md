@@ -22,7 +22,7 @@ Onus is built with Onus, so this repository is full of real runs. Here is one of
 
 > `onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. …
 
-Before any code was written, the request became four checks, and each of them had to fail, because the feature did not exist yet. This is the first one, `1-size-line.mjs`, as the evidence file records it: what it printed when it was frozen, and what it prints now that the work is done. The number in brackets is its exit code.
+Before any code was written, the request became four checks, and each of them had to fail, because the feature did not exist yet. This is the first one, `1-size-line.mjs`, as the evidence file records it: what it printed when it was frozen, and what it prints now that the work is done. The number in brackets is its exit code. In the file's own words, the freeze is "the lock", and the commit that holds the frozen checks is "the plan commit".
 
 ```text
 ### 1-size-line.mjs: pass
