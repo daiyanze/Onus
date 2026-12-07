@@ -1,12 +1,12 @@
 # Evidence: m1-replay
 
-**pass** · 4 of 4 checks pass · head 629c039+changes · plan 6b7ea9f · lock 6422e0930133
-2026-12-07T23:38:20.522Z · onus 0.20.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 4 of 4 checks pass · head 4013181+changes · plan 6b7ea9f · lock 6422e0930133
+2026-12-07T23:57:10.489Z · onus 0.20.0 · node v22.23.5 · runtime unknown · model unknown
 
 Levels, stated by the author (no script sees if a check drives the real thing): 0 surface, 0 test, 4 structure.
 Each check is a structure check: no check drives the real surface or runs a behaviour test.
 
-Size: 87 lines added, 0 removed, 1 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 98 lines added, 0 removed, 1 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
@@ -51,7 +51,7 @@ not met: notes/M1-replay.md is not there
 ```
 Now (0):
 ```
-notes/M1-replay.md: red 0 + green 57 + could not run 2 = sprints 59, as sprint by sprint; each that could not run has a reason; 2 locks with no test command are among them
+notes/M1-replay.md: red 26 + green 31 + could not run 2 = sprints 59, as sprint by sprint; each that could not run has a reason; 2 locks with no test command are among them
 ```
 
 ### 3-minutes.mjs: pass
@@ -62,7 +62,7 @@ not met: notes/M1-replay.md is not there
 ```
 Now (0):
 ```
-notes/M1-replay.md: minutes: 8.1
+notes/M1-replay.md: minutes: 13.5
 ```
 
 ### 4-no-change.mjs: pass
@@ -73,5 +73,5 @@ not met: notes/M1-replay.md is not there
 ```
 Now (0):
 ```
-the work since origin/sprint/M1 changes 9 paths, each in notes/M1-replay.md, findings/, evidence/ or acceptance/m1-replay/; no script, skill, workflow or rule
+the work since origin/sprint/M1 changes 10 paths, each in notes/M1-replay.md, findings/, evidence/ or acceptance/m1-replay/; no script, skill, workflow or rule
 ```
