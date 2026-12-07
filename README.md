@@ -102,7 +102,7 @@ flowchart TD
 
 What actually stops a merge is the CI check. On each pull request, GitHub runs the frozen checks again in a clean copy, from a workflow that the pull request cannot edit. It blocks a merge only when it is a required status check, and the repository owner sets that up one time ([Setup](docs/reference.md#setup)). Without it, Onus reports and does not enforce.
 
-Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is not confirmed yet on Claude Code or Codex.
+Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is confirmed on Claude Code by one [trial run](docs/trial/README.md) (Claude Code 2.1.323), and not yet on Codex.
 
 ## What to use it for
 
@@ -127,7 +127,7 @@ Every change to Onus is made with Onus, and each one leaves an evidence file in 
 
 The same part is as plain about what has not been shown:
 
-- The trial runs of `onus run` with Claude Code and Codex have not been run.
+- The trial run of `onus run` with Codex has not been run.
 - The first overnight run (the "first night" of the plan) has not been run, so whether Onus removes false "done" is not verified.
 - The CI check is not verified in CI by this evidence: the files are written on the agent's machine, and none of them records a CI run.
 - Onus is not verified on another repository, another model or another runtime. An agent wrote both the checks and the work of every one of these runs, in this repository only.
@@ -140,7 +140,7 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 
 | Agent | How to install | Status |
 | --- | --- | --- |
-| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run`, with `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` and `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`, is not confirmed yet. |
+| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run`, with `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` and `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`, is confirmed by one [trial run](docs/trial/README.md) (Claude Code 2.1.323, 2026-12-07). |
 | Claude (Cowork) | Add `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (build it with `npm run plugin`) | Not confirmed: [VALIDATION.md](VALIDATION.md) records no run there. |
 | Codex | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on the documentation of Codex. The shipped Stop hook is written for the Claude Code plugin, and `onus run` is not confirmed yet. |
 | Pi | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on Pi's documentation and source. Pi loads project skills only in a trusted project, and the shipped Stop hook is written for the Claude Code plugin. |
@@ -153,7 +153,7 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 - On the agent's machine, a change to a frozen check is detected, not prevented. Only the CI check, as a required status, stops a merge, and it needs the owner's one-time setup.
 - Onus costs extra tokens: one more agent writes the checks, and every verification runs the checks and your tests again.
 - Onus does not tell the agent how to write code, and it does not review code by reading it. Use a skill pack for that.
-- So far it has been used on this repository only, and `onus run` has had no trial run. See [Evidence](#evidence).
+- So far it has been used on this repository only, and `onus run` has had one trial run, on Claude Code only. See [Evidence](#evidence).
 
 ## Documentation
 

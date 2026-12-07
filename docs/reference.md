@@ -140,7 +140,7 @@ it was ends the run with `fail (the agent did no work)`. The prompt is in `$ONUS
 
 | Runtime | Start | Continue the same session | Probe |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | not confirmed yet |
+| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | confirmed by one [trial run](trial/README.md) (Claude Code 2.1.323, 2026-12-07) |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
 
 ```bash

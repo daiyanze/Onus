@@ -102,7 +102,7 @@ flowchart TD
 
 真正能拦住合并的是 CI 检查。每个 pull request 上，GitHub 都会在一份干净的副本里把冻结的检查再跑一遍，而运行它的 workflow 是这个 pull request 改不到的。只有把它设为必需的状态检查（required status check），它才会阻止合并，这需要仓库所有者配置一次（见 [Setup](docs/reference.md#setup)）。没有这一步，Onus 只报告结果，不做强制。
 
-另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 和 Codex 上都还没有得到确认。
+另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 上已由一次[试运行](docs/trial/README.md)确认（Claude Code 2.1.323），在 Codex 上还没有得到确认。
 
 ## 适用场景
 
@@ -127,7 +127,7 @@ Onus 的每次改动都是用 Onus 完成的，每次都会在 [`evidence/`](evi
 
 对于还没有证实的事，这一节同样直说：
 
-- `onus run` 在 Claude Code 和 Codex 上的试运行还没有做。
+- `onus run` 在 Codex 上的试运行还没有做。
 - 第一次整夜运行（计划里的“first night”）还没有做，所以 Onus 能否消除“谎报完成”尚未验证。
 - 这些证据并不能验证 CI 检查在 CI 里的表现：文件都是在 agent 的机器上写出来的，没有一份记录过 CI 运行。
 - Onus 还没有在别的仓库、别的模型或别的 runtime 上验证过。这些运行里的检查和实现都是 agent 写的，而且只发生在这一个仓库。
@@ -140,7 +140,7 @@ Onus 不自带 runtime，它运行在你现有的 agent 里。
 
 | Agent | 安装方式 | 状态 |
 | --- | --- | --- |
-| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环（`claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` 与 `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`）尚未确认。 |
+| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环（`claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` 与 `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`）已由一次[试运行](docs/trial/README.md)确认（Claude Code 2.1.323，2026-12-07）。 |
 | Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（用 `npm run plugin` 构建） | 未确认：[VALIDATION.md](VALIDATION.md) 里没有在它上面运行的记录。 |
 | Codex | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Codex 的文档。自带的 Stop hook 是为 Claude Code 插件写的，`onus run` 也尚未确认。 |
 | Pi | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Pi 的文档和源码。Pi 只在受信任的项目里加载项目级 skill；自带的 Stop hook 是为 Claude Code 插件写的。 |
@@ -153,7 +153,7 @@ Onus 不自带 runtime，它运行在你现有的 agent 里。
 - 在 agent 的机器上，对冻结检查的改动只是会被发现，并没有被阻止。只有设为必需状态检查的 CI 检查才能拦住合并，而它需要仓库所有者做一次配置。
 - Onus 会多花 token：多一个 agent 来写检查，每次验证还要把检查和你的测试再跑一遍。
 - Onus 不教 agent 怎么写代码，也不靠阅读来审查代码。这些事请交给 skill 包。
-- 到目前为止它只在这一个仓库里用过，`onus run` 也还没有试运行过。见[证据](#证据)。
+- 到目前为止它只在这一个仓库里用过，`onus run` 只在 Claude Code 上试运行过一次。见[证据](#证据)。
 
 ## 文档
 
