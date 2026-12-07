@@ -183,9 +183,8 @@ node scripts/onus.mjs run <sprint> \
 ```
 
 The plugin also ships an optional Stop hook (`hooks/hooks.json`, `onus verify --hook`). On a branch
-`onus/<sprint>`, it keeps the agent in one session until verify passes. A run with no screen needs permission flags: the Claude Code
-row has them (`--permission-mode acceptEdits`, and `</dev/null` so that `claude -p` does not wait for
-stdin). For another runtime, add its own. `ONUS_START` and `ONUS_CONTINUE` do the same as the two flags.
+`onus/<sprint>`, it keeps the agent in one session until verify passes. The Claude Code row has the flags for a
+run with no screen (`</dev/null`: else `claude -p` waits for stdin); add those of another runtime. `ONUS_START` and `ONUS_CONTINUE` do the same as the two flags.
 
 ## What it does not do
 
