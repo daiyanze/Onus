@@ -645,6 +645,26 @@ N2 the copy of the plan commit: revision 11, part C. Test: with
 tamper; `onus probe` lists the files that no check depends on, and its
 exit is 0.
 
+**Revision 12: two sprints that cut repeated runs and make the numbers
+answer.** Each sprint has its own sprint branch and one PR to `main`.
+Order: M1, M2, then M3 (revision 12, part G).
+
+M1 fewer runs, and failures that are failures: revision 12, part B.
+Test: the history step does not run for a pull request to a sprint
+branch; a second `onus verify` on a state that passed runs no test and
+no check and writes no file, and `--fresh` runs all; the evidence file
+has a line with the state of the work; in the plan proof, a check that
+ends by a timeout gives `fail` with its reason, not tamper; `onus probe`
+lists such a unit as "not known"; for a pull request that touches one
+sprint, `onus ci` gives its base to `onus verify`; the sprint note gives
+the two counts of the replay.
+
+M2 numbers that answer: revision 12, part C. Test: `onus tokens` gives
+the raw tokens, the count of model calls and a row "Other subagents"
+that the total holds, and the waits below the table; each line of the
+run log holds the milliseconds of each check; `onus examine <sprint>
+--drop` adds one line to `examine.md`.
+
 ## The smallest test
 
 **Arms.** Same model, prompt, time cap and locked checks.
@@ -1263,5 +1283,178 @@ The owner starts each one. The prompts are in the Project.
 
 N1, the trial runs and the first night, N2, G3, G1, G2. G2 puts its
 findings in with `--add`, so G2 needs the lock chain of N1.
+
+This revision changes only this plan.
+
+## Revision 12 (owner, chat, 2026-12-07)
+
+Reason:
+
+- An independent review of `main` at `74bc658` (owner, chat,
+  2026-12-07) found the facts of part A. Each one was read from the
+  code or the notes, or measured on a clean machine. No model was used.
+- The owner agreed (chat, 2026-12-07) to the sprints M1 and M2, and to
+  the runs of part F. Nothing more is built before those runs give
+  numbers.
+
+### A. Found
+
+| # | Fact | How it was seen | Where |
+| --- | --- | --- | --- |
+| 1 | The order of revision 11, part H, was not kept: N2, G3, G1 and G2 were built before the trial runs and the first night | Read | Part F |
+| 2 | A locked check runs 8 times at least for a request that passes the first time: the author, `onus lock`, the writer's `onus verify`, the lead's `onus verify`, `onus ci` (verify), `onus ci` (the plan proof), and the step "Each locked check of each sprint still passes" for the pull request and for the push | Read | M1 |
+| 3 | At `74bc658`, on a clean machine with 2 cores, each check one time, one after the other: 338 checks, 1,250 s. 274 checks end in less than 1 s. 20 checks take 44 s to 88 s each, 1,071 s in all (86%): each of them runs a whole test suite in the check, and 16 of them are the check `<n>-rules` or `<n>-rule-tests` of a sprint. The lock of 53 of 55 sprints has `--tests "npm test"`, so one `onus verify` runs the project tests two times | Measured | M1 |
+| 4 | The lead: 59 model requests to the start of the third writer of sprint W1, each one with the fixed context of the runtime. The lead polls with `sleep` while a writer runs (`notes/W1.md`). Claude Code gives the result of background work to the session as a new turn | Read; documentation | M1 |
+| 5 | The plan proof of `onus ci` takes each run that does not pass as "it fails at the plan commit": a timeout, a check that cannot start, a signal, and exit 0 with no output are in that. `onus lock` refuses these four (`refusal`); the plan proof does not. `onus probe` counts them as "a check depends on the file" | Read | M1 |
+| 6 | The evidence file does not hold the state of the work. 8 of 55 evidence files give a head with `+changes`. `--require-evidence` reads only the words `lock <id>` in the file | Read | M1 |
+| 7 | The gate gives no base to `onus verify` since #201. The rule "work before the plan commit" runs only when the writer gives `--base`. The plan proof took its place for work that a check sees; it cannot see checks that were written to fit work that was there | Read | M1 |
+| 8 | `onus tokens`: the total leaves out a subagent whose role is not known; the share of the row Rework is of that total, and the row is a part of the writer's row; no raw tokens, no count of calls, no count of waits; no time of a check. A cloud session keeps no subagent transcript | Read | M2 |
+| 9 | Sprint G2: the three findings that were dropped are in the sprint note only. `LOCK.json` says `dropped: 0`, and `examine.md` says that no check file was written | Read | M2 |
+| 10 | `acceptance/RETIRED.md`: 8 lines at `74bc658`, 31 lines at `2742c50`. The request `readme-entry` added 22. The 8 checks of `readme-look` were locked and retired on the same day | Read | M1, item 9: a measure, no new rule |
+| 11 | The bench starts `claude -p` with the user's own settings. The trial of 2026-12-07 (issue #341) showed that an installed Onus plugin reaches such a session | Read | Part F: the owner's runs use a clean config folder. The harness does not change now |
+
+### B. Sprint M1: fewer runs, and failures that are failures
+
+1. The history step. The step "Each locked check of each sprint still
+   passes" of `check.yml` runs only for a push to `main` and for a pull
+   request whose base is `main`. The name of the step and its script do
+   not change: locked checks read them.
+2. The writer. `writer.md` says: the writer runs `onus verify` of its
+   own sprint, and not the checks of other sprints.
+3. The same state. These three conditions hold:
+   - `onus verify` finds no tamper.
+   - The last line of the sprint in the run log has the state of the
+     work now, the id of the lock now, and the result `pass`.
+   - The evidence file is there.
+
+   Then no test and no check runs. The result is `pass`. The output
+   line says that this state passed before and that nothing ran again.
+   No file is written. The tamper rules run each time. `--fresh` runs
+   all. `onus ci` runs all, always: the code says so, and it does not
+   rest on a clone that has no log.
+4. The state in the evidence. The evidence file gets a line of its own
+   with the state of the work (the id of the git tree, as in the run
+   log). The result line and the line after it do not change. The state
+   changes no result.
+5. The words of the skill. Step 5 of `SKILL.md`: start the writer in
+   the foreground, or start it and end the turn; the runtime gives its
+   report. Do not poll with `sleep`. The author's brief: a check does
+   not run the whole test command of the project; `--tests` runs it.
+   `SKILL.md` has 80 lines now, so these words take the place of other
+   lines.
+6. The caller. `.github/workflows/onus.yml` does not set `probe`. The
+   job `probe` of `onus-verify.yml` and its inputs stay. The owner
+   agreed (chat, 2026-12-07) that the check
+   `acceptance/n2-gate/4-caller.mjs` is retired for this.
+7. Not a failure. In the plan proof, a check whose run `refusal` names
+   proves nothing. The sprint is `fail`, with a line that names the
+   check and the reason. It is not tamper and it is not a proof. This
+   holds for a kept check too. In `onus probe`, a unit depends on a
+   check only when a check ends by itself with an exit code that is not
+   0. A unit with no such check, and with a run that `refusal` names,
+   is listed apart: "not known", with the check and the reason. A check
+   that fails because the unit took away a file that it imports still
+   counts as a check that depends: no script can tell the two apart.
+8. The base. `onus ci` gives its base to `onus verify` when the pull
+   request touches one sprint and no more. The rule "work before the
+   plan commit" then holds in the gate, with three limits:
+   - It says nothing when the plan commit is in the base.
+   - It says nothing for a pull request that touches two sprints or
+     more.
+   - A file counts only when its content at the commit before the plan
+     commit is not its content at the base (an earlier sprint that was
+     merged as one commit).
+
+   The header of `onus-verify.yml` is made true to this.
+9. A replay, one time. No new command and no new rule. For each sprint
+   in the history:
+   1. Make a copy of the commit that first holds its evidence.
+   2. Put the work of the sprint back to its plan commit (as
+      `onus probe` takes it).
+   3. Run the test command of its lock one time.
+
+   The sprint note gives the count of sprints whose removed work the
+   project tests see, and the count that they do not see. The owner
+   decides from these numbers what the history step and `RETIRED.md`
+   become.
+
+### C. Sprint M2: numbers that answer
+
+1. `onus tokens`. Each row gets the raw tokens and the count of model
+   calls, beside the weighted tokens. A row "Other subagents" holds
+   each subagent whose role is not known, and the total holds that row.
+   The rework is a line below the table, with no share.
+2. The waits. Below the table: the count of the lead's calls that
+   follow a `sleep` or a wait for CI, and the count of calls after a
+   wait that is longer than the cache keeps, with their cache-write
+   tokens. `bench/lib/token-audit.mjs` has these numbers already.
+3. The time of a check. Each line that `onus verify` writes in the run
+   log holds the milliseconds of each check and of the test command.
+   `onus tokens` prints the count of runs, their seconds, and the three
+   slowest checks.
+4. A finding that is not kept.
+   `onus examine <sprint> --drop "<the finding in one line>" --why <word>`
+   adds one line to `evidence/<sprint>/examine.md`. The words:
+   - `not-true`.
+   - `no-check`: true, and no check can fail for it.
+   - `out-of-request`.
+
+   The workflow `examine` says: each finding that is not kept gets such
+   a line. `examine.md` has 40 lines now, so the words take the place
+   of other lines.
+5. The reference says that a cloud session keeps no subagent
+   transcript, so `onus tokens` gives only the lead there.
+
+### D. Not taken now
+
+- A budget and levels for `onus probe`: first take away the repeated
+  runs, then see what is left.
+- A new form of the author (modes, a gap finder, a surface file): no
+  run has measured the author's checks.
+- Rules that start the examiner: the decisive bench says first if the
+  examination stays.
+- A check that leaves the history step by a rule: the replay of item
+  B.9 gives the numbers first.
+- A scripted lead (`onus night`): `onus run` has no full trial yet.
+- An arm for another skill pack in the bench.
+- A signature on the evidence: the gate runs each check again, and
+  that is the stronger proof.
+- A change of the harness that keeps user plugins out: the owner's
+  runs use a clean config folder.
+
+### E. Limits
+
+As before: `scripts/onus.mjs` at 360 lines; `SKILL.md` at 80 lines; a
+workflow file of the skill at 40 lines; `writer.md` at 40 lines; no new
+skill; no new dependency.
+
+### F. Runs
+
+The owner starts each one. The prompts are in the Project.
+
+1. The rest of the runtime trial, as `docs/trial/README.md` says: run
+   3 with Claude Code; runs 1 to 3 with Codex. One more run sees if the
+   shipped Stop hook keeps a session.
+2. The first night (revision 11, part G, item 4), with a clean config
+   folder for Claude Code, measured before the run.
+3. One `/onus` request on the owner's computer, measured two times
+   with the same words: before M1, and after M2.
+4. Rules, written now:
+   - If run 3 of a runtime gives no continue two times, Onus gives that
+     runtime a new session each round.
+   - If the lead has more than 10 model calls in the second measure of
+     item 3, the next step reads the transcript, and builds nothing.
+   - If the same state gives `pass` on the writer's machine and `fail`
+     in the gate, and the cause is item B.3, B.3 is taken out.
+   - If, in the first month, a regression is found at the pull request
+     to `main` that the request's own pull request would have found,
+     the history step runs for each pull request again.
+
+### G. Order
+
+M1, then M2, then M3. The runs of part F do not wait for them, but the
+first measure of F.3 is before M1 is in `main`. Sprint M3 is "the page
+for the reader" (owner, chat, 2026-12-06 and 2026-12-07): it comes
+after M2 and writes revision 13 itself.
 
 This revision changes only this plan.
