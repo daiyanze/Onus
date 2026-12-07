@@ -1,0 +1,1 @@
+Remember the word <word>. Write the one line `seen` into `note.txt`. Write no other file. Stop.

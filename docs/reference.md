@@ -153,6 +153,9 @@ The plugin also ships an optional Stop hook (`hooks/hooks.json`, `onus verify --
 `onus/<sprint>`, it keeps the agent in one session until verify passes. Add the permission flags of
 your runtime to each command. `ONUS_START` and `ONUS_CONTINUE` do the same as the two flags.
 
+For a run with no screen, Claude Code needs `--permission-mode acceptEdits` and `</dev/null` on both commands
+(else `claude -p` waits for stdin). The row of "Supported agents" in the README has them.
+
 ## The old method
 
 Before version 0.6, Onus was a larger method: a charter, a long-run skill, an independent reviewer,

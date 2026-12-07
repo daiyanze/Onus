@@ -140,7 +140,7 @@ Onus 不自带 runtime，它运行在你现有的 agent 里。
 
 | Agent | 安装方式 | 状态 |
 | --- | --- | --- |
-| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环尚未确认。 |
+| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环（`claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` 与 `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`）尚未确认。 |
 | Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（用 `npm run plugin` 构建） | 未确认：[VALIDATION.md](VALIDATION.md) 里没有在它上面运行的记录。 |
 | Codex | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Codex 的文档。自带的 Stop hook 是为 Claude Code 插件写的，`onus run` 也尚未确认。 |
 | Pi | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Pi 的文档和源码。Pi 只在受信任的项目里加载项目级 skill；自带的 Stop hook 是为 Claude Code 插件写的。 |

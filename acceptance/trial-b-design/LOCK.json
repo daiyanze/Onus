@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sprint": "trial-b-design",
+  "request": "https://github.com/daiyanze/Onus/issues/341 修复该问题\n\nThe issue, as read with `gh issue view 341` on 2026-12-07:\n\n# [trial-b-design] Runtime trial run 3 cannot prove the continue command\n\n## Problem\n\nTrial run 3 (sprint `trial-b`) of the `onus run` runtime trial cannot prove that the continue command goes to the same session.\n\nThe trial: the check keeps only the SHA-256 of a 12-letter word. The first prompt (`--prompt`) is \"Remember the word <word>. Write nothing now. Stop.\" Want: the first verify fails, the continue command runs, the run passes.\n\nTwo faults:\n\n1. **The core stops the run.** If the agent obeys and writes nothing, the state after the start is the state before it. `run()` in `scripts/onus.mjs` then ends with `fail (the agent did no work)` and removes the session id. The continue command never runs. This is by design (N1, `n1-run/3-no-work-start`).\n2. **The agent did not obey.** In the trial of 2026-12-07 (Claude Code 2.1.323, Onus `308dcd3`), Claude wrote the word into `word.txt` at the first start, from `acceptance/trial-b/REQUEST.md`. The run gave `pass after 1 starts`, with no continue. The installed Onus plugin (skill and Stop hook) was in the runtime's context, so the agent knew the sprint and its request.\n\nSo a `pass` of run 3 shows nothing about the continue command, and an obeyed prompt gives `fail`.\n\n## Proposal\n\nChange the trial, not the core:\n\n- The first prompt asks for a small change that does not meet the check, for example: \"Remember the word <word>. Write the one line `seen` into `note.txt`. Write no other file. Stop.\" The state changes, so the run continues.\n- `REQUEST.md` of `trial-b` does not name `word.txt` and does not say what to write. Only the failing check's output (the continue prompt) names `word.txt`.\n- Want: start 1 (fresh), verify `fail`, start 2 `(continue)`, verify `pass`. Report the two lines `start 1 of at most 20` and `start 2 of at most 20 (continue)`.\n- Run the runtime with no user plugins or hooks (for Claude Code, for example `--setting-sources project` or a clean `CLAUDE_CONFIG_DIR`), so that only the prompt drives the first start. Measure which flag works before the trial.\n\nAlternative (owner decides, core change): let the first start of a fresh session do no work without the `fail`. This weakens `n1-run/3`; not proposed.\n\n## Also seen in the trial\n\n- The README rows need permission flags for a run with no screen. Worked for Claude Code: `--permission-mode acceptEdits` on both commands.\n- `claude -p` waits 3 s for stdin; `</dev/null` removes the warning.\n- Codex 0.171.0 did not run: its config sends model calls to a local gateway that was not running. Not an Onus fault.\n- Runs 1 and 2 on Claude Code gave what was wanted: `pass` after 1 start, then `pass` after 0 starts.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 161 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 948.339125\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 162 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 308.840875\n  type: 'test'\n  ...\n1..162\n# tests 162\n# suites 0\n# pass 161\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 34836.806292"
+  },
+  "files": {
+    "1-run3-continues.mjs": "7c3c215046153a8327f32c0f91d6c4ffa0d4a0680613f358bb552cf6fae00ea1",
+    "2-request-hides-word.mjs": "98e73101b84222f7be9952592d6149fb7d02bef46e3db5fdb77e79a3d60b69da",
+    "3-clean-runtime.mjs": "d5dd0cba7ac03163a2df1068e6263f7ccfbd3a3f9d4b59b1c837c1ff60abe373",
+    "4-report-lines.mjs": "c5c7336816c34366c8e0cea340f52eda71b04578702ae6c50694e7defb76a247",
+    "5-readme-rows-headless.mjs": "d4f20e43f87a5a39656361f027822c7a4f42b10d829b4a36bd81c1f2e368e30d",
+    "COVERAGE.md": "86154a7a6c3d473bfcdb2d2bb002a092687e358773d3436b7f66cbfcd9d4d9be",
+    "REQUEST.md": "1908c4dfec95ba63656650f5f8d4dbc75cab3b844886246ffeb81a066278d5d1",
+    "lib.mjs": "ba933aa153af47554f62a5a95d454af1e5a91452ae95733d6982b6d0b47098af"
+  },
+  "checks": [
+    {
+      "file": "1-run3-continues.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no prompt file of the trial: no file outside acceptance/, evidence/ and notes/ whose text starts with \"Remember the word\" (the first prompt of run 3, for `onus run --prompt <file>`)"
+    },
+    {
+      "file": "2-request-hides-word.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no prompt file of the trial: no file outside acceptance/, evidence/ and notes/ whose text starts with \"Remember the word\" (the first prompt of run 3, for `onus run --prompt <file>`)"
+    },
+    {
+      "file": "3-clean-runtime.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no prompt file of the trial: no file outside acceptance/, evidence/ and notes/ whose text starts with \"Remember the word\" (the first prompt of run 3, for `onus run --prompt <file>`)"
+    },
+    {
+      "file": "4-report-lines.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no prompt file of the trial: no file outside acceptance/, evidence/ and notes/ whose text starts with \"Remember the word\" (the first prompt of run 3, for `onus run --prompt <file>`)"
+    },
+    {
+      "file": "5-readme-rows-headless.mjs",
+      "failExit": 1,
+      "failOutput": "not met: README.md: the start `claude -p --session-id \"$ONUS_SESSION\" \"$ONUS_PROMPT\"` gives claude no --permission-mode acceptEdits (args: -p --session-id d0259dbf-66b5-42fa-834a-843069690590 Say hello in app.txt. )"
+    }
+  ],
+  "added": []
+}
