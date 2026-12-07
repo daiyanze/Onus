@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sprint": "claude-confirmed",
+  "request": "Mark the Claude Code loop of `onus run` as confirmed, where the docs of daiyanze/Onus now say it is \"not confirmed yet\": `README.md`, `README.zh-CN.md` and `docs/reference.md`. The proof is the runtime trial of `docs/trial/README.md`, run on 2026-12-07 with Claude Code 2.1.323 and Onus 2742c50: run 1 gave `pass` after 1 start, run 2 gave `pass` after 0 starts, run 3 gave `pass after 2 starts` (start 2 was the continue), and the measure step found no Onus skill or hook in the runtime's context. Codex stays not confirmed: it did not run.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 1,
+    "output": "ok 151 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 770.473166\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 152 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 297.590416\n  type: 'test'\n  ...\n1..152\n# tests 152\n# suites 0\n# pass 150\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 32581.965042"
+  },
+  "files": {
+    "1-readme-en.mjs": "fee7b9f72ef17b686650aa87951b3908c1cb590cd2e4498b3ec457339886dd1b",
+    "2-readme-zh.mjs": "c70e27d06b26a793385ffa18980d75f2aa6842f9ee339ea404982f4c4f51c5e5",
+    "3-reference.mjs": "984bb2221b04a8f3015c634f37fc2c2b74276374c283e1dc0fbb825c0379e602",
+    "4-trial-cited.mjs": "4f2fd85186f84e06fd294a3ec1406e8e97d4bcc4d63dd79a1078cb688373ff44",
+    "COVERAGE.md": "faf701952e14c051446459c30599eba249f82b9db640ad36d714bc9504326085",
+    "REQUEST.md": "36f9028a9a6ca7be47f5ad1d674756d41c1ddf99602ad7ffb5c9b7ab4ca1442e",
+    "lib.mjs": "5939cc6b5811d1506e2e39d8244d923e19c77cd147b6d9d82ef9573fad0c52d6"
+  },
+  "checks": [
+    {
+      "file": "1-readme-en.mjs",
+      "failExit": 1,
+      "failOutput": "not met: README.md: the Claude Code row still says \"not confirmed\"; no sentence of the Claude Code row says the loop of `onus run` is confirmed; a line outside the table still says the Claude Code loop is not confirmed or not run: \"`onus run` is not confirmed yet on Claude Code or Codex\"; a line outside the table still says the Claude Code loop is not confirmed or not run: \"- The trial runs of `onus run` with Claude Code and Codex have not been run\"; a line outside the table still says the Claude Code loop is not confirmed or not run: \"and `onus run` has had no trial run\""
+    },
+    {
+      "file": "2-readme-zh.mjs",
+      "failExit": 1,
+      "failOutput": "not met: README.zh-CN.md: the Claude Code row still says \"尚未确认\"; no sentence of the Claude Code row says the loop of `onus run` is confirmed; a line outside the table still says the Claude Code loop is not confirmed or not run: \"`onus run` 在 Claude Code 和 Codex 上都还没有得到确认\"; a line outside the table still says the Claude Code loop is not confirmed or not run: \"- `onus run` 在 Claude Code 和 Codex 上的试运行还没有做\"; a line outside the table still says the Claude Code loop is not confirmed or not run: \"`onus run` 也还没有试运行过\""
+    },
+    {
+      "file": "3-reference.mjs",
+      "failExit": 1,
+      "failOutput": "not met: docs/reference.md: the Probe cell of Claude Code says \"not confirmed yet\""
+    },
+    {
+      "file": "4-trial-cited.mjs",
+      "failExit": 1,
+      "failOutput": "not met: README.md neither links to docs/trial/README.md nor names Claude Code 2.1.323; README.zh-CN.md neither links to docs/trial/README.md nor names Claude Code 2.1.323; docs/reference.md neither links to docs/trial/README.md nor names Claude Code 2.1.323"
+    }
+  ],
+  "added": []
+}
