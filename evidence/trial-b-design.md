@@ -1,11 +1,11 @@
 # Evidence: trial-b-design
 
-**pass** · 5 of 5 checks pass · head c020c2a · plan 135c817 · lock c6ca9dc9b4cd
-2026-12-07T03:09:33.438Z · onus 0.20.0 · node v26.7.0 · runtime unknown · model unknown
+**pass** · 5 of 5 checks pass · head 2822ee0 · plan 135c817 · lock c6ca9dc9b4cd
+2026-12-07T04:14:02.899Z · onus 0.20.0 · node v26.7.0 · runtime unknown · model unknown
 
 Levels: no level is stated by the checks (a lock of before the level rule).
 
-Size: 111 lines added, 9 removed, 5 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 511 lines added, 323 removed, 6 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
