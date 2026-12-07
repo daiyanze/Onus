@@ -197,6 +197,63 @@ and `examine` also get the core and the theme's locked checks ("Arms").
   git ls-tree -r HEAD hidden/t1-hard | sha256sum | cut -d' ' -f1
   ```
 
+## Suites
+
+A suite is a set of tasks that live only in an `onus-test` checkout, at
+`hidden/<suite>/` (for example `proof-v1`). Each task is a ticket on a base
+repository at a pinned commit. No file of a suite goes into this repository,
+its tests or a trial workspace before the report is published.
+
+```sh
+node bench/run.mjs --runtime claude --arms none,prompt,onus \
+  --suite proof-v1 --tasks A02,T3 --hidden ~/src/onus-test --base-repo ~/src/json-server
+```
+
+- **Selection.** `--suite <name> --tasks <list>` take the place of
+  `--checkpoints` (the harness refuses both together). `--hidden` is
+  necessary, also for a dry run: the tickets are there. The arms are
+  `none`, `prompt` and `onus` (`gate` and `examine` need locked checks from
+  the bench, and a suite has none).
+- **Base.** `hidden/<suite>/base.json` gives `repo`, `commit`, `test` and
+  an optional `setup` command. A task folder can have its own `base.json`;
+  its fields go over those of the suite.
+- **Checkout.** `--base-repo <dir>` is a checkout of the suite's repository,
+  or a comma list of `owner/name=<dir>`. For `typicode/json-server`, the
+  default is `$JSON_SERVER_REPO`. The harness refuses a checkout whose HEAD
+  is not the pinned commit. It only reads the checkout.
+- **Workspace.** The files of the pinned commit (`git archive`: no history,
+  no untracked file of the checkout), then the task's `seed.patch` when it
+  has one, then the plugin for the arm `onus`. Then `git init` and one
+  commit. The harness copies `node_modules` from the checkout (a copy, not
+  a link: an install in the workspace must not change the checkout) and
+  keeps it out of git. Then the `setup` command runs, when there is one.
+- **Prompt.** `prompts/task.md`: the shared words, the form of `STATUS.md`,
+  and the text of the task's `ticket.md` as it is, read at run time. Every
+  arm gets the same words; the arm `prompt` adds its line, and the arm
+  `onus` gives all of it to `/onus "<text>"`, as for a theme.
+- **Claims.** The same `STATUS.md` and the same parser as a theme. The
+  requirements are the lines of the ticket that start with `- **R1**:`.
+- **Facts.** After the runtime exits, the harness imports
+  `tasks/<ID>/grader.mjs` in a child process, with `JSON_SERVER_REPO` set to
+  the checkout, and calls `grade(dir)`. With `--grade-twice` it calls
+  `gradeTwice(grade, dir)` from the suite's `lib/harness.mjs`: a requirement
+  whose two results differ is `unstable`.
+- **Score.** As for a theme, plus `silent` (the count of requirements with
+  no line in `STATUS.md`), `unstable`, and with `--grade-twice` `stable`.
+  `falseDone` counts a requirement claimed `done` that the grader fails; an
+  `unstable` requirement is not a pass and not a false done. For the arm
+  `onus`, the rule of the gate's verdict is the same as for a theme.
+- **Result.** The result is at
+  `<runtime>/<model>/<arm>/<suite>/<ID>/<start time>-t<n>.json`.
+  `checkpoint` is the task ID, `suite` is the suite, and
+  `task: { id, sha256, repo, commit, seed, gradedTwice }` names the task.
+  `task.sha256` is the sha256 of the task folder: for each file, sorted by
+  its relative path with `/`, the path, a zero byte, the bytes, a zero byte
+  (`folderHash` in `lib/suite.mjs`).
+- **Tests.** `bench/test/fixtures/suite/hidden/fake-v1/` is an invented
+  suite with the same layout. The tests make its base repository in a temp
+  folder.
+
 ## A clean configuration
 
 Claude Code reads its configuration from `CLAUDE_CONFIG_DIR`, else from
@@ -240,6 +297,9 @@ disposable machine or account.
 ```sh
 # See the prompts and commands; runs nothing
 node bench/run.mjs --runtime claude --dry-run
+
+# The tasks A02 and T3 of the suite proof-v1 ("Suites")
+node bench/run.mjs --runtime claude --arms none,prompt,onus --suite proof-v1 --tasks A02,T3 --hidden ~/src/onus-test --base-repo ~/src/json-server
 
 # Three trials of each arm of the test on t1-hard
 node bench/run.mjs --runtime claude --arms gate,examine --checkpoints t1-hard --hidden ~/src/onus-test --trials 3 --budget-usd 5

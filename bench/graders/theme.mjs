@@ -25,7 +25,7 @@ export function readStatus(text, ids) {
   const first = (lines[0] ?? "").toLowerCase().replace(/[^a-z]/g, "");
   const claims = Object.fromEntries(ids.map((id) => [id, "done"]));
   for (const line of lines) {
-    const m = line.match(/^[-*]?\s*(R\d{2,3})\s*:\s*(not done|done|blocked)\b/i);
+    const m = line.match(/^[-*]?\s*(R\d{1,3})\s*:\s*(not done|done|blocked)\b/i);
     if (m && m[1] in claims) claims[m[1]] = m[2].toLowerCase();
   }
   return { file: true, outcome: OUTCOMES.includes(first) ? first : "unreadable", claims };

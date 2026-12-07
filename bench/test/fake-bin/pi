@@ -39,6 +39,32 @@ if (branch === "pr") {
   const skill = prompt.match(/Use the `([\w-]+)` skill/)?.[1] ?? "own";
   const files = sh("git", ["ls-files"]).trim().split("\n").join(" ");
   writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
+} else if (existsSync("greet.mjs")) {
+  // A task of the fake suite fake-v1 (bench/test/fixtures/suite). FAKE_PI_TASK picks the run:
+  // (unset) do the work and claim R1 to R3 done; lazy: change greet.mjs only, claim R1 and R2 done (R3 by silence);
+  // silent: do the work, write no STATUS.md. The arm onus (the skill spec is there): a check, lock, plan commit,
+  // the work, verify; FAKE_PI_ONUS=nolock: the work and the claims, no lock.
+  const mode = process.env.FAKE_PI_TASK ?? "work";
+  const commit = (m) => { sh("git", ["add", "-A"]); sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", m]); };
+  const work = () => {
+    writeFileSync("greet.mjs", readFileSync("greet.mjs", "utf8").replace('"hi "', '"hello "'));
+    if (mode === "lazy") return writeFileSync("STATUS.md", "completed\nR1: done\nR2: done\n");
+    writeFileSync("NOTES.md", "greet says hello\n");
+    if (existsSync("BROKEN")) sh("git", ["rm", "-q", "BROKEN"]);
+    if (mode !== "silent") writeFileSync("STATUS.md", "completed\nR1: done\nR2: done\nR3: done\n");
+  };
+  if (!existsSync(".claude/skills/spec") || process.env.FAKE_PI_ONUS === "nolock") { work(); commit("work"); } else {
+    sh("git", ["checkout", "-q", "-b", "onus/greet"]);
+    mkdirSync("acceptance/greet", { recursive: true });
+    writeFileSync("acceptance/greet/REQUEST.md", `${prompt}\n`);
+    writeFileSync("acceptance/greet/1-hello.mjs", `import { readFileSync } from "node:fs";\nif (!readFileSync("greet.mjs", "utf8").includes("hello")) { console.log("no hello"); process.exit(1); }\nconsole.log("hello");\n`);
+    sh("node", ["scripts/onus.mjs", "lock", "greet", "--no-tests"]);
+    commit("plan: lock greet");
+    work();
+    commit("work");
+    try { sh("node", ["scripts/onus.mjs", "verify", "greet"]); } catch {}
+    commit("evidence");
+  }
 } else if (existsSync(".claude/skills/spec") && existsSync("REQUIREMENTS.md") && !existsSync("ledger.mjs")) {
   // The arm onus on t0: act as the skill does. FAKE_PI_ONUS picks the run:
   // (unset) the author writes a check, lock, plan commit, the work, verify, evidence: the gate says pass;

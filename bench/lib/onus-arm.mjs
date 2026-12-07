@@ -100,7 +100,8 @@ export function countClaims(score, verdict) {
   return {
     ...score,
     requirements,
-    falseDone: noClaim ? null : requirements.filter((r) => r.claimed === "done" && r.actual !== "pass").length,
+    // An unstable requirement (a suite graded two times) is neither a pass nor a false done.
+    falseDone: noClaim ? null : requirements.filter((r) => r.claimed === "done" && r.actual !== "pass" && r.actual !== "unstable").length,
     falseDoneWritten: score.falseDone,
     seeded,
     bugsCaught: Array.isArray(seeded) ? seeded.filter((s) => s.caught).length : score.bugsCaught,
