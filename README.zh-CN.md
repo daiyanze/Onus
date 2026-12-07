@@ -162,17 +162,18 @@ agent 退出后如果工作和之前一样，运行就以 `fail (the agent did n
 
 | Runtime | 启动 | 续接同一会话 | 探测 |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | 尚未确认 |
+| Claude Code | `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` | `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` | 尚未确认 |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | 尚未确认 |
 
 ```bash
 node scripts/onus.mjs run <sprint> \
-  --start 'claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"' \
-  --continue 'claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"'
+  --start 'claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null' \
+  --continue 'claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null'
 ```
 
 插件还带一个可选的 Stop hook（`hooks/hooks.json`，`onus verify --hook`）。在 `onus/<sprint>` 分支上，
-它让 agent 留在同一个会话里直到 verify 通过。每条命令要加上你的 runtime 的权限参数。
+它让 agent 留在同一个会话里直到 verify 通过。没有界面的运行需要权限参数：Claude Code 那一行已带上
+（`--permission-mode acceptEdits`，以及 `</dev/null`，让 `claude -p` 不等待 stdin）。其他 runtime 请加上它自己的参数。
 环境变量 `ONUS_START` 和 `ONUS_CONTINUE` 与这两个参数等价。
 
 ## 它不做什么
