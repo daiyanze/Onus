@@ -3,7 +3,7 @@
 // bench/test/fixtures/suite and a base repository built in a temp folder.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -155,7 +155,7 @@ test("a trial of a task: the grader of the task grades it; the result names the 
   assert.equal(j.score.requirements.find((r) => r.id === "R3").actual, "pass", "the grader found node_modules and the base checkout");
   assert.deepEqual(t.of("prompt", "F2").score.requirements.map((r) => r.actual), ["pass", "pass"]);
   const c = j.evidence.replay.command;
-  assert.deepEqual(c.slice(c.indexOf("--suite"), c.indexOf("--suite") + 6), ["--suite", "fake-v1", "--tasks", "F1", "--base-repo", `fake/base=${s.base}`]);
+  assert.deepEqual(c.slice(c.indexOf("--suite"), c.indexOf("--suite") + 6), ["--suite", "fake-v1", "--tasks", "F1", "--base-repo", `fake/base=${realpathSync(s.base)}`]);
   const promptMd = readFileSync(run("find", [t.logs, "-path", "*/none/fake-v1/F1/*", "-name", "prompt.md"]).stdout.trim(), "utf8");
   assert.ok(promptMd.includes("- **R1**: `greet(\"x\")` gives `hello x`."));
   t.done();
