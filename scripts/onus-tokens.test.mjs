@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { tokens } from "./onus-more.mjs";
+import { runTimeLines, runTimes, tokens } from "./onus-more.mjs";
 
 // Weighted tokens: input + 1.25 cache write + 5 output. Raw tokens: their sum.
 const said = (at, content, agentId) => ({ type: "user", isSidechain: Boolean(agentId), timestamp: `2026-12-06T10:${at}:00Z`, message: { role: "user", content }, ...(agentId && { agentId }) });
@@ -15,9 +15,13 @@ const MAIN = [said("00", "Run sprint s1."), call("01", "m1", 1000, 100)];
 const WRITER = [said("02", "Follow skills/onus/writer.md.", "w1"), call("03", "w1a", 500, 100, "w1")];
 
 /** The table of `onus tokens s1` on the transcripts, in an empty git repository. */
-async function table(...sets) {
+async function table(...sets) { return tableWithLog([], ...sets); }
+
+/** The same, with these run log lines in the git folder. */
+async function tableWithLog(log, ...sets) {
   const root = mkdtempSync(join(tmpdir(), "onus-tokens-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
+  if (log.length) writeFileSync(join(root, ".git", "onus-log.jsonl"), log.map((l) => JSON.stringify(l)).join("\n") + "\n");
   const files = sets.map((entries, i) => { const f = join(root, `t${i}.jsonl`); writeFileSync(f, entries.map((e) => JSON.stringify(e)).join("\n")); return f; });
   try { return await tokens(root, "s1", files); } finally { rmSync(root, { recursive: true, force: true }); }
 }
@@ -75,6 +79,29 @@ test("tokens counts the lead's calls after a sleep or a wait for CI, and the cal
   const sub = [said("02", "Follow skills/onus/writer.md.", "w1"), call("02", "w1a", 100, 0, "w1", bash("z", "sleep 30")), call("08", "w1b", 100, 0, "w1", undefined, 200)];
   const t = await table(lead, sub);
   assert.match(t, /\nLead calls after a sleep or a wait for CI: 2\n/);
-  assert.match(t, /\nCalls after a wait longer than the cache keeps \(over 4 minutes\): 2 calls, 1000 cache-write tokens$/);
+  assert.match(t, /\nCalls after a wait longer than the cache keeps \(over 4 minutes\): 2 calls, 1000 cache-write tokens\n/);
   assert.match(await table(MAIN), /\nMain-session calls after a sleep or a wait for CI: 0\n/);
+});
+
+const timed = (checks, tests) => ({ sprint: "s1", result: "pass", failing: [], found: [], ms: { checks, tests } });
+
+test("tokens prints the count of verify runs, their seconds, and the three slowest checks by their mean time", async () => {
+  const log = [timed({ "1-a.sh": 200, "2-b.sh": 10, "3-c.sh": 900, "4-d.sh": 400 }, 300), timed({ "1-a.sh": 400, "2-b.sh": 30, "3-c.sh": 700, "4-d.sh": 600 }, 500),
+    { ...timed({ "9-x.sh": 5000 }, 0), sprint: "other" }];
+  const t = await tableWithLog(log, MAIN);
+  assert.match(t, /\nVerify runs in the run log: 2; 4\.0 s in all \(1\.8 s, 2\.2 s\)\n/);
+  assert.match(t, /\nSlowest checks \(mean time in one verify\): 3-c\.sh 0\.8 s, 4-d\.sh 0\.5 s, 1-a\.sh 0\.3 s$/);
+});
+
+test("tokens takes an old run log line (no times) as a run with no seconds", async () => {
+  const old = { sprint: "s1", result: "fail", failing: ["1-a.sh"], found: [], stuck: "[]", state: "x", note: "" };
+  const t = await tableWithLog([old, timed({ "1-a.sh": 1500 }, 100)], MAIN);
+  assert.match(t, /\nVerify runs in the run log: 2, 1 with times; 1\.6 s in all \(1\.6 s\)\n/);
+  assert.doesNotMatch(t, /NaN|undefined|null/);
+  assert.deepEqual(runTimeLines([old]), ["Verify runs in the run log: 1, 0 with times", "Slowest checks (mean time in one verify): none with times"]);
+});
+
+test("runTimes gives the ms of each check and of the tests; a tamper (nothing ran) has its checks {} and no tests", () => {
+  assert.deepEqual(runTimes([{ file: "1-a.sh", ms: 12 }], { ms: 34 }), { ms: { checks: { "1-a.sh": 12 }, tests: 34 } });
+  assert.deepEqual(runTimes([], null), { ms: { checks: {} } });
 });
