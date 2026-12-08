@@ -6,10 +6,9 @@ description: Onus - take one request to a pull request with proof that it is don
 # Onus: proof of done
 
 You do not say "done". A script runs each check and writes the evidence.
-No person takes part: where the request leaves a choice open, choose,
-and write the choice and its reason in the PR. `onus` is
-`node <dir>/scripts/onus.mjs`: `<dir>` is the project root when the file
-is there, else the plugin folder, two folders up.
+No person takes part: make each open choice, and write it with its reason
+in the PR. `onus` is `node <dir>/scripts/onus.mjs`: `<dir>` is the project
+root when the file is there, else the plugin folder, two folders up.
 
 ## Steps
 
@@ -41,8 +40,10 @@ is there, else the plugin folder, two folders up.
 5. **Writer.** Start a subagent with `writer.md` beside this file as its
    brief. Give it paths, not text: the request, `acceptance/<sprint>/`, the
    workflow file, the approach file (or "no approach") and `writer.md`. One
-   writer at a time. With no subagent tool, start it in a new session, as
-   step 3 says. Neither way works: follow `writer.md` yourself.
+   writer at a time. Start it in the foreground, or start it and end the
+   turn: the runtime gives its report. Do not poll with `sleep`. With no
+   subagent tool, start it in a new session, as step 3 says. Neither way
+   works: follow `writer.md` yourself.
 6. **Verify.** When the writer reports, run `onus verify <sprint>` yourself.
 7. **Again.** `onus verify` does not pass: continue the same writer where
    the runtime can; give it the result line and the evidence file's path.
@@ -53,8 +54,6 @@ is there, else the plugin folder, two folders up.
 
 ## The author's brief
 
-Give this text to the subagent word for word.
-
 - You write the acceptance checks for one request. You do not do the
   work, and you do not run `onus lock`.
 - Write only in `acceptance/<sprint>/`. Put the request, word for word,
@@ -62,7 +61,8 @@ Give this text to the subagent word for word.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
   (`.mjs`, `.sh` or `.py`). A helper file's name starts with no digit.
 - A check runs from the root of the repository. It is good only when it
-  ends with exit 0 and prints one line that says what it proved.
+  ends with exit 0 and prints one line that says what it proved. It does
+  not run the whole test command of the project: `--tests` runs it.
 - Each check must fail now, because the work is not there, and not
   because of a setup error. Run each one to see this.
 - Take the strongest proof the criterion allows; the check's first lines

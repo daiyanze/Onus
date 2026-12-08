@@ -81,7 +81,7 @@ test("blocks: every check runs for each paragraph; the free paragraphs and the c
       "3-keep.sh": 'grep -q "keep me" c.txt && test -e d.txt && echo kept\n',
     }, { "a.txt": "hello\n", "c.txt": "keep me\nnew line\n\nold para\n", "d.txt": "one\n\ntwo\n" });
     const r = probeSprint(f.root, f.root, "s1", { runCheck, blocks: true });
-    assert.deepEqual(r.blocks, { free: ["c.txt:1-2", "d.txt:1-1", "d.txt:3-3"], units: 4, kept: ["3-keep.sh"] });
+    assert.deepEqual(r.blocks, { free: ["c.txt:1-2", "d.txt:1-1", "d.txt:3-3"], unknown: [], units: 4, kept: ["3-keep.sh"] });
     assert.equal(probeSprint(f.root, f.root, "s1", { runCheck }).blocks, undefined);
     assert.equal(f.git("status", "--porcelain"), "");
   } finally { f.done(); }

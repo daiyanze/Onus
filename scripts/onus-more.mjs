@@ -55,6 +55,25 @@ export function runLog(root, sprint, { state, result, failing, found, blocked })
   return { path, repeat: false, result, note: "", stuck: key };
 }
 
+/** The words of the verify line when a state that passed before runs nothing again. */
+export const SAME_STATE = "this state passed before: no check or test ran again";
+
+/**
+ * The same state (`onus verify`, not `--fresh`, not `onus ci`): the last line of the sprint in the run log has this
+ * state, this lock id and the result pass, and evidence/<sprint>.md is there with this state on its state line. Then
+ * no check and no test runs again. The caller runs the tamper rules first, each time.
+ */
+export function passedBefore(root, sprint, { state, id }) {
+  if (!state) return false;
+  const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const last = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint).at(-1) : null;
+  const ev = join(root, "evidence", `${sprint}.md`);
+  return last?.state === state && last.lock === id && last.result === "pass" && existsSync(ev) && readFileSync(ev, "utf8").split("\n").includes(stateLine(state));
+}
+
+/** The line of the evidence with the state of the work (the git tree id, as in the run log). */
+export const stateLine = (state) => `Work state (git tree): \`${state ?? "none"}\``;
+
 /**
  * The session id of a sprint for `onus run` ($ONUS_SESSION): a UUID in `onus-session-<sprint>` of the git folder, where
  * no commit takes it. With no id there, one is made now (`fresh`: the start command); with one, the continue command.
@@ -179,16 +198,22 @@ function provePlan(root, sprint, first, timeoutMs, setup = null) {
   try {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
     const fault = setup ? (probe ? probe.setupFault(dir, root, setup, timeoutMs) : NO_PROBE) : null;
-    if (fault) return { faults: [], setup: fault };
+    if (fault) return { faults: [], refused: [], setup: fault };
     const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
-    // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there.
-    const wrong = checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass !== Boolean(c.keep));
-    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], setup: null };
+    // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there. A run that
+    // `refusal` names proves nothing, kept or not: it is not tamper and not a proof, and the sprint is fail.
+    const runs = checks.map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
+    const refused = runs.filter((c) => refusal(c.run)).map((c) => `${REFUSED_AT_PLAN}: ${c.file} (${refusal(c.run)})`);
+    const wrong = runs.filter((c) => !refusal(c.run) && c.run.pass !== Boolean(c.keep));
+    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], refused, setup: null };
   } finally {
     tryGit(root, "worktree", "remove", "--force", dir);
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/** The words of the line of `onus ci` for a check whose run in the copy of the plan commit proves nothing. */
+export const REFUSED_AT_PLAN = "proves nothing at the plan commit";
 
 /** The approach whose behaviour checks pass before the work. No other approach takes `--keep`. */
 export const KEEP_APPROACH = "refactor";
@@ -306,6 +331,19 @@ export function planWorkflowFaults(root, plan, name) {
   return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
 }
 
+/**
+ * The work before the plan commit (`onus verify --base`): each file outside acceptance/ that differs from the common
+ * commit with `base` to the commit before the plan commit. A file counts only when its content there is not its
+ * content at `base` (an earlier sprint merged into the base as one commit). Nothing when the plan commit is in the base.
+ */
+export function earlyWork(root, base, plan) {
+  if (isAncestor(root, plan, base)) return [];
+  const from = tryGit(root, "merge-base", base, plan);
+  if (!from) return [`no common commit with ${base}`];
+  const differs = new Set(lines(git(root, "diff", "--name-only", base, `${plan}~1`)));
+  return lines(git(root, "diff", "--name-only", from, `${plan}~1`)).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
+}
+
 /** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
 export function touched(root, base) {
   const from = tryGit(root, "merge-base", base, "HEAD");
@@ -332,11 +370,12 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     // Each lock id that the memory holds for the sprint must be a version of the lock in this history.
     const chain = memory ? lockVersions(root, sprint) : null;
     const foreign = memory ? foreignLock(memory, sprint, chain) : false;
-    const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false });
-    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], setup: null };
+    // The base goes to verify only for a pull request that touches one sprint: with two or more, the work of one is before the plan commit of the next.
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false, fresh: true }); // onus ci runs all, always: a log in the git folder decides nothing here
+    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], refused: [], setup: null };
     const early = proof.faults;
-    // A setup that fails proves nothing about the plan commit: the sprint is fail, not tamper.
-    let result = forged || foreign || early.length ? "tamper" : proof.setup ? "fail" : r.result;
+    // A setup that fails, or a check whose run `refusal` names, proves nothing about the plan commit: fail, not tamper.
+    let result = forged || foreign || early.length ? "tamper" : proof.setup || proof.refused.length ? "fail" : r.result;
     // The changed test files (onus-probe.mjs): for a sprint that passes, whose lock has a test command whose tests
     // passed at the lock (no testsAtLock: passed), a test file of the plan commit that the work changed must fail before the work.
     const planLock = first && result === "pass" && probe ? JSON.parse(git(root, "show", `${first.plan}:${first.rel}`)) : null;
@@ -347,7 +386,7 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     const head = chain && result !== "tamper" ? tryGit(root, "rev-parse", "--verify", "-q", `HEAD:${chain.rel}`) : null;
     if (head) { mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, `${sprint}.${head}`), ""); }
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
-    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
+    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, ...proof.refused, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
     return result;
   });
   // A sprint note that the pull request changes must be a good note.

@@ -1,0 +1,7 @@
+- not covered: Build issue #347 of daiyanze/Onus: plan revision 12, part B, items 3 and 4 (`docs/plans/assurance-layer.md`).
+- not covered: the last line of the sprint in the run log has ... the id of the lock now, and the result `pass` (no check sees a lock id or a result that changes while the state stays: a change of LOCK.json is a change of the state)
+- not verified: The output line says that this state passed before and that nothing ran again. (Check 1 matches loose words in the verify line; it cannot judge what the line means.)
+- not verified: `onus ci` runs all, always: the code says so, and it does not rest on a clone that has no log. (Check 6 sees that `onus ci` runs the check with a pass line in the run log; it does not read the code.)
+- not verified: The state changes no result. (Check 7 sees one state with the result pass; no check compares two states with the same result.)
+- not covered: Keep the result line of the evidence and the words of each tamper line where a locked check or a test reads them. (The locked checks of other sprints and `--tests "npm test"` prove this; no check of this sprint runs them.)
+- not covered: No check of this request runs the whole test command of the project (`npm test`): `--tests "npm test"` of the lock runs it.
