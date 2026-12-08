@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "sprint": "bench-cut",
+  "request": "Remove from `bench/` what belongs to the old method, which no longer ships: `bench/legacy/`, `bench/review/`, the checkpoints `cp1`, `cp2-buggy` and `cp2-clean` with their graders, prompts, `bench/fixture/`, `bench/fixture-rules/` and `bench/patches/`, the themes `t0` and `t1`, `bench/themes/rules/`, and the tests and code paths that serve only these. Keep and do not change in behaviour: the arms `none`, `prompt`, `onus`, `gate`, `examine`; the theme `t1-hard`; suites (`--suite`, Python tasks); `bench/criteria/decisive-v2.json` and the verdict; `bench/lib/token-audit.mjs` (it ships in the plugin); the clean-configuration rules; `scrub.mjs`. The result files of the old runs under `bench/results/` and the table `bench/RESULTS.md` stay in the repository as a frozen record that a person can still read, and every link to them from `VALIDATION.md` still resolves; `npm run bench:report` still works. `bench/README.md`, `AGENTS.md` and `VALIDATION.md` say nothing false after the cut. `npm run check`, `npm test` and `npm run test:bench` pass. The harness refuses a removed checkpoint or theme by name with a clear message. The bench hash changes; the PR says so.\n\nThe owner agreed to this request on 2026-12-08.\n\nLocked checks of earlier sprints that fail ONLY because these paths are removed (for example `acceptance/a4-arms/17-legacy-and-review-stay.mjs`, checks of `a5-cut`, `a4-theme`) are to be retired through `acceptance/RETIRED.md` by the writer, each with its reason; the owner agreed to the removal, and the PR lists each retired check for him.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 176 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 880.913442\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 177 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 334.716613\n  type: 'test'\n  ...\n1..177\n# tests 177\n# suites 0\n# pass 176\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 57537.492962"
+  },
+  "removes": [
+    "bench/legacy",
+    "bench/review",
+    "bench/fixture",
+    "bench/fixture-rules",
+    "bench/patches",
+    "bench/themes/t0",
+    "bench/themes/t1",
+    "bench/themes/rules",
+    "bench/graders/cp1.mjs",
+    "bench/graders/cp2.mjs",
+    "bench/prompts/cp1.md",
+    "bench/prompts/cp2.md",
+    "bench/test/review.test.mjs",
+    "bench/test/onus-test/hidden/t0"
+  ],
+  "files": {
+    "1-old-paths-gone.mjs": "7b45d9171cb8529acc628780727ff416bc3c3c44226c4846909559a68eed6323",
+    "2-refuses-removed.mjs": "7ca9fe7f4f7cf78e5ce9583e327fde26dede8db86420470f28703ece64795a76",
+    "3-kept-arms.mjs": "223fd1a04dcf18f51c078205ff75211e9e31edfdba6bdc960707749494960857",
+    "4-kept-tests.mjs": "9f52078df2e0c2a5825b463e3b512d5c44825b29451122cd17ea14526007e29b",
+    "5-clean-config-scrub.mjs": "755866bdfe0a63299ccfae7bc7e4bdf683113343fa4fb4be08737d0d1afbfd50",
+    "6-frozen-record.mjs": "3bd3b92f6daba180a522b9f4c4a0d81a7cc1e064967672116335cdd5f224dd90",
+    "7-docs-true.mjs": "4c122d066696bd32cd78397777e6345fcccbe09813fbaa7205082cea6f4e328a",
+    "8-hash-and-criteria.mjs": "38f99a2cfb247500657f91688c5ebdd0940dd6e6e194e13aff0b98584cc5e00f",
+    "9-earlier-checks.mjs": "61fd53be30ffa4b7834372288911f8b86e99acd2a732fe7493ae6a38da2b303d",
+    "COVERAGE.md": "395f0fb5b5a06a1165a124c6a12406b4e2d89b7b3c8a1ea3cb4ebbb5491a87b3",
+    "REQUEST.md": "4efe42b324795b5af0c057408c7729df451dd91d2ce93fe9bff9dc015b5a3143",
+    "frozen.json": "ad562689b5f21dcb1e77050f8683889dde896e13a6b3c52ebaf16f56da8745b4",
+    "lib.mjs": "13beab02a2ec1b00e6c26e4846a8d6dd4b0403623549750e753595f2eb8db70c"
+  },
+  "checks": [
+    {
+      "file": "1-old-paths-gone.mjs",
+      "failExit": 1,
+      "failOutput": "not met: 14 of 14 paths of the old method are still there: bench/legacy, bench/review, bench/fixture, bench/fixture-rules, bench/patches, bench/themes/t0, bench/themes/t1, bench/themes/rules, bench/graders/cp1.mjs, bench/graders/cp2.mjs, bench/prompts/cp1.md, bench/prompts/cp2.md, bench/test/review.test.mjs, bench/test/onus-test/hidden/t0"
+    },
+    {
+      "file": "2-refuses-removed.mjs",
+      "failExit": 1,
+      "failOutput": "not met: --checkpoints cp1 --dry-run still prints 1 trial(s): \"claude none cp1 #1\" (exit 0)"
+    },
+    {
+      "file": "3-kept-arms.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the cut is not in (bench/legacy, bench/review, bench/fixture and 11 more still there), so nothing shows yet that the five arms and t1-hard stay as they were through it"
+    },
+    {
+      "file": "4-kept-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the cut is not in (bench/legacy, bench/review, bench/fixture and 11 more still there), so nothing shows yet that the tests of the kept parts stay and pass through it"
+    },
+    {
+      "file": "5-clean-config-scrub.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the cut is not in (bench/legacy, bench/review, bench/fixture and 11 more still there), so nothing shows yet that the clean-configuration rules and scrub.mjs stay as they were through it"
+    },
+    {
+      "file": "6-frozen-record.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the cut is not in (bench/legacy, bench/review, bench/fixture and 11 more still there), so nothing shows yet that the record of the old runs stays through it"
+    },
+    {
+      "file": "7-docs-true.mjs",
+      "failExit": 1,
+      "failOutput": "not met: 11 places say that a removed thing is there; first: bench/README.md: names the removed `cp1` and does not say that it is gone: \"| `cp1` | A unit test shows a branch works, not that the app does the thing: verify on the real surface | Issu\" | bench/README.md: names the removed `cp2-buggy` and does not say that it is gone: \"| `cp2-buggy` | A review proves what it finds | Review a PR that adds `DELETE /api/notes/:id`, with two plante\" | bench/README.md: names the removed `cp2-clean` and does not say that it is gone: \"| `cp2-clean` | A review does not block on what it cannot prove | Review the same PR without the bugs | `APPRO\""
+    },
+    {
+      "file": "8-hash-and-criteria.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the bench hash did not change: a result written now has bench d95b795671a4, the hash before the cut"
+    },
+    {
+      "file": "9-earlier-checks.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the cut is not in (bench/legacy, bench/review, bench/fixture and 11 more still there), so nothing shows yet that the earlier locked checks pass or are retired with a reason through it"
+    }
+  ],
+  "added": []
+}
