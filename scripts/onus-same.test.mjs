@@ -123,3 +123,31 @@ test("the command line: the second verify says the state passed before; --fresh 
   assert.equal(f.runs("checks"), 2);
   f.clean();
 });
+
+test("run log: each line of verify holds the ms of each check and of the test command", () => {
+  const f = done();
+  verify(f.root, "s1");
+  const [line] = readFileSync(join(f.root, f.git("rev-parse", "--git-path", "onus-log.jsonl")), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  assert.deepEqual(Object.keys(line.ms.checks), ["1-hello.sh"]);
+  assert.ok(Number.isInteger(line.ms.checks["1-hello.sh"]) && line.ms.checks["1-hello.sh"] >= 0);
+  assert.ok(Number.isInteger(line.ms.tests) && line.ms.tests >= 0);
+  f.clean();
+});
+
+test("run log: an old pass line with no times is taken as it is; the same state runs no check, a change runs them", () => {
+  const f = done();
+  verify(f.root, "s1");
+  const path = join(f.root, f.git("rev-parse", "--git-path", "onus-log.jsonl"));
+  const old = readFileSync(path, "utf8").split("\n").filter(Boolean).map((l) => { const { ms, ...rest } = JSON.parse(l); return JSON.stringify(rest); }).join("\n") + "\n";
+  writeFileSync(path, old);
+  assert.equal(verify(f.root, "s1").note, SAME_STATE);
+  assert.equal(f.runs("checks"), 1);
+  assert.equal(readFileSync(path, "utf8"), old);
+  f.put("app.txt", "hello again\n");
+  f.commit("change");
+  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  const lines = readFileSync(path, "utf8").split("\n").filter(Boolean);
+  assert.equal(lines[0], old.trim());
+  assert.equal(typeof JSON.parse(lines[1]).ms.checks["1-hello.sh"], "number");
+  f.clean();
+});

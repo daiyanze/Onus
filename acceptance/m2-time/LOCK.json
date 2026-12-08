@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sprint": "m2-time",
+  "request": "Sprint M2 of docs/plans/assurance-layer.md, revision 12, part C, item 3 (issue #353). Base branch: sprint/M2.\n\n3. The time of a check. Each line that `onus verify` writes in the run log holds the milliseconds of each check and of the test command. `onus tokens` prints the count of runs, their seconds, and the three slowest checks.\n\nAlso:\n- An old line of the run log has no times. `onus tokens` and `onus verify` must take such a line as it is. The rule of the same state (revision 12, B.3) must hold with the new lines.\n- In a fixture repository: two runs of `onus verify` on two states, then `onus tokens`: the count of runs, their seconds and the slowest checks.\n- No check runs the whole test command. Each new rule in a script has a test. `npm run check`, `npm test` and `npm run test:bench` pass. `scripts/onus.mjs` stays at 360 lines or fewer. No new skill, no new dependency.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 180 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 853.72175\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 181 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 377.098125\n  type: 'test'\n  ...\n1..181\n# tests 181\n# suites 0\n# pass 180\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 37457.8545"
+  },
+  "files": {
+    "1-times-in-log.mjs": "9cdb77ebd10944511b91e34fdf2c26925175ffe435bbdff27d4438c6fa2b5bd1",
+    "2-tokens-runs.mjs": "2d7611c181b4969c9d8b9fec90fb12ec74b8ea443cadc8a0ea4cf991f90d62ac",
+    "3-old-line.mjs": "f838f77a05367a30a4dcb129ee323b0c924867ccae311afcd238d6187daf8ccc",
+    "4-same-state.mjs": "0b0667995fe6e329463923152f936736cd41f2bc6e46a336ecd128854e9da00a",
+    "5-tests-limits.mjs": "65f4e9d853915b2efe5aafd7fea1bc92af63351dfdddb4780c89699d38be7ed8",
+    "COVERAGE.md": "20907ea1e382197625b26bb5773650df25bdfc8b441ba3a11dbf18ddfce5b497",
+    "REQUEST.md": "acf06d86c022835a8af0d5fa5c559244b43f147014c9eb2f014c430b90e00c59",
+    "lib.mjs": "9daf59aab02a7c811550964b4f0dd2bf2409c71d8bf7dfac520843aeaf4c6975"
+  },
+  "checks": [
+    {
+      "file": "1-times-in-log.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the run log line: no milliseconds for 1-quick.sh; no milliseconds for 2-instant.sh; no milliseconds for 3-slow.sh; no milliseconds for 4-mid.sh; no milliseconds for the test command; the line: {\"when\":\"2026-12-08T09:35:52.087Z\",\"sprint\":\"s1\",\"head\":\"d1770f0\",\"lock\":\"d566fb795f19\",\"result\":\"pass\",\"failing\":[],\"found\":[],\"stuck\":null,\"state\":\"f5dba67f8475084eaead6f49c48e52304dc35e3c\",\"note\":\"\"}"
+    },
+    {
+      "file": "2-tokens-runs.mjs",
+      "failExit": 1,
+      "failOutput": "Main-session calls after a sleep or a wait for CI: 0\nCalls after a wait longer than the cache keeps (over 4 minutes): 0 calls, 0 cache-write tokens\n\nOpened, each skill file and approach:\n- skills/onus/SKILL.md: 0\n- skills/onus/approaches/INDEX.md: 0\n- skills/onus/approaches/investigate.md (approach): 0\n- skills/onus/approaches/perf.md (approach): 0\n- skills/onus/approaches/prototype.md (approach): 0\n- skills/onus/approaches/refactor.md (approach): 0\n- skills/onus/approaches/root-cause.md (approach): 0\n- skills/onus/approaches/text-to-checks.md (approach): 0\n- skills/onus/workflows/TEMPLATE.md: 0\n- skills/onus/workflows/bugfix.md: 0\n- skills/onus/workflows/examine.md: 0\n- skills/onus/workflows/feature.md: 0\n- skills/onus/workflows/sprint.md: 0\n- skills/onus/writer.md: 0\n- skills/petition/SKILL.md: 0\n- skills/spec/SKILL.md: 0"
+    },
+    {
+      "file": "3-old-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the new run log line after an old one: no milliseconds for 1-quick.sh; no milliseconds for 2-instant.sh; no milliseconds for 3-slow.sh; no milliseconds for 4-mid.sh; no milliseconds for the test command"
+    },
+    {
+      "file": "4-same-state.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the first onus verify wrote no new line with times: no milliseconds for 1-quick.sh; no milliseconds for 2-instant.sh; no milliseconds for 3-slow.sh; no milliseconds for 4-mid.sh; no milliseconds for the test command"
+    },
+    {
+      "file": "5-tests-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no test file under scripts/ differs from HEAD"
+    }
+  ],
+  "added": []
+}

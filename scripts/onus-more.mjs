@@ -107,9 +107,36 @@ export function refuse(file, r) {
 
 /** Run the project's test command, with the timeout of the checks: its exit and its last lines. */
 export function runTests(root, command, timeoutMs) {
-  const r = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8", timeout: timeoutMs });
+  const start = Date.now(), r = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8", timeout: timeoutMs }), ms = Date.now() - start;
   const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
-  return { command, exit, output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 && !r.error };
+  return { command, exit, output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 && !r.error, ms };
+}
+
+/**
+ * The times of one verify for its run log line: `ms.checks` (check file -> milliseconds) and `ms.tests` (the test
+ * command; a tamper runs neither, so its checks are {}. An old line has no `ms`; each reader takes it as it is.
+ */
+export function runTimes(rows, tests) {
+  return { ms: { checks: Object.fromEntries(rows.map((r) => [r.file, r.ms])), ...(tests ? { tests: tests.ms } : {}) } };
+}
+
+const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+
+/**
+ * The time lines of `onus tokens`, from the run log lines of a sprint: the count of runs and their seconds (each
+ * run: its checks and its test command), then the three slowest checks by their mean time in a run. A line with no
+ * times (an old line) counts as a run with no seconds.
+ */
+export function runTimeLines(runs) {
+  const timed = runs.filter((r) => r.ms && typeof r.ms === "object");
+  const each = timed.map((r) => Object.values(r.ms.checks ?? {}).reduce((t, ms) => t + ms, 0) + (r.ms.tests ?? 0));
+  const all = each.reduce((t, ms) => t + ms, 0);
+  const count = `Verify runs in the run log: ${runs.length}${timed.length === runs.length ? "" : `, ${timed.length} with times`}`;
+  const by = new Map();
+  for (const r of timed) for (const [file, ms] of Object.entries(r.ms.checks ?? {})) by.set(file, [...(by.get(file) ?? []), ms]);
+  const slow = [...by].map(([file, t]) => [file, t.reduce((a, b) => a + b, 0) / t.length]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return [timed.length ? `${count}; ${secs(all)} in all (${each.map(secs).join(", ")})` : count,
+    `Slowest checks (mean time in one verify): ${slow.length ? slow.map(([f, ms]) => `${f} ${secs(ms)}`).join(", ") : "none with times"}`];
 }
 
 /**
@@ -454,7 +481,7 @@ export function mainCallsAfterWait(files, category) {
  * The token report of one sprint, from Claude Code transcripts: a row for each part, with its weighted tokens,
  * raw tokens, model calls, share, and what it bought. A part with tokens and nothing bought is marked `waste?`.
  * Each subagent with no row of its own is in "Other subagents"; the total is the sum of the rows. Below the
- * table: the rework, with no share, and the waits.
+ * table: the rework, with no share, the waits, and the times of the verify runs (`runTimeLines`).
  */
 export async function tokens(root, sprint, files) {
   const { auditFiles, category, WAIT_MS } = await import("../bench/lib/token-audit.mjs");
@@ -489,7 +516,7 @@ export async function tokens(root, sprint, files) {
     "",
     `Rework (in the writer's tokens): ${Math.round(a.tokensAfterFirstFailedFix)} weighted tokens after the first failed fix`,
     `${main} calls after a sleep or a wait for CI: ${mainCallsAfterWait(files, category)}`,
-    `Calls after a wait longer than the cache keeps (over ${WAIT_MS / 60_000} minutes): ${long.length} calls, ${long.reduce((t, c) => t + c.cacheWrite, 0)} cache-write tokens`].join("\n");
+    `Calls after a wait longer than the cache keeps (over ${WAIT_MS / 60_000} minutes): ${long.length} calls, ${long.reduce((t, c) => t + c.cacheWrite, 0)} cache-write tokens`, ...runTimeLines(runs)].join("\n");
 }
 
 /** The `.md` files under `dir`, as paths relative to `base`. */
