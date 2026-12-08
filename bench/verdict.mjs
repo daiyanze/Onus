@@ -7,7 +7,7 @@
 //   node bench/verdict.mjs --pilot --results bench/results-pilot
 //   node bench/verdict.mjs --look
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { benchHash } from "./lib/hash.mjs";
 import { BENCH } from "./lib/workspace.mjs";
@@ -20,6 +20,14 @@ const { values: o } = parseArgs({
     pilot: { type: "boolean" }, look: { type: "boolean" }, n: { type: "string" },
   },
 });
+// Smoke results (bench/results-smoke) are never read: refused by folder here, and by `smoke: true` in lib/verdict.mjs.
+{
+  const r = relative(join(BENCH, "results-smoke"), resolve(o.results));
+  if (r === "" || (!r.startsWith("..") && !isAbsolute(r))) {
+    console.error("refused: bench/results-smoke holds smoke results; a verdict never reads them");
+    process.exit(1);
+  }
+}
 // The criteria are fixed: the file in the bench, judged against results of the current bench hash only.
 const criteria = JSON.parse(readFileSync(join(BENCH, "criteria/decisive-v2.json"), "utf8"));
 const current = benchHash();

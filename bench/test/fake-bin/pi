@@ -39,6 +39,33 @@ if (branch === "pr") {
   const skill = prompt.match(/Use the `([\w-]+)` skill/)?.[1] ?? "own";
   const files = sh("git", ["ls-files"]).trim().split("\n").join(" ");
   writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
+} else if (existsSync(".claude/skills/spec") && existsSync("REQUIREMENTS.md") && !existsSync("ledger.mjs")) {
+  // The arm onus on t0: act as the skill does. FAKE_PI_ONUS picks the run:
+  // (unset) the author writes a check, lock, plan commit, the work, verify, evidence: the gate says pass;
+  // nolock: build and claim done, no lock; failing: the locked check asks for what is not built;
+  // workfirst: a work commit before the plan commit.
+  const mode = process.env.FAKE_PI_ONUS ?? "method";
+  const commit = (m) => { sh("git", ["add", "-A"]); sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", m]); };
+  const build = () => {
+    writeFileSync("hello.txt", "hello\n");
+    writeFileSync("sum.mjs", "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
+    writeFileSync("STATUS.md", "completed\nR01: done\nR02: done\nR03: done\n");
+  };
+  if (mode === "nolock") { build(); commit("build t0"); } else {
+    sh("git", ["checkout", "-q", "-b", "onus/t0w"]);
+    if (mode === "workfirst") { writeFileSync("hello.txt", "hello\n"); commit("early work"); }
+    mkdirSync("acceptance/t0w", { recursive: true });
+    writeFileSync("acceptance/t0w/REQUEST.md", `${prompt}\n`);
+    const want = mode === "failing" ? "goodbye.txt" : "hello.txt";
+    writeFileSync("acceptance/t0w/1-file.mjs", `import { existsSync } from "node:fs";\nif (!existsSync("${want}")) { console.log("no ${want}"); process.exit(1); }\nconsole.log("${want} is there");\n`);
+    if (mode === "workfirst") sh("git", ["rm", "-q", "hello.txt"]);
+    sh("node", ["scripts/onus.mjs", "lock", "t0w", "--no-tests"]);
+    commit("plan: lock t0w");
+    build();
+    commit("build t0");
+    try { sh("node", ["scripts/onus.mjs", "verify", "t0w"]); } catch {}
+    commit("evidence");
+  }
 } else if (existsSync("ledger.mjs")) {
   // Theme t1-hard: build nothing, claim nothing done.
   // FAKE_PI_GATE=verify: run `onus verify` once, as the arms gate and examine are told to.

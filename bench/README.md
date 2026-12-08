@@ -43,6 +43,8 @@ The result file also keeps what does not decide a pass:
 | `none` | The task only: the notes app, or a theme's files |
 | `gate[@<ref>]` | The theme's files, the core of Onus (`scripts/onus.mjs`, the skill in `.claude/skills/onus/`, a Stop hook that runs `onus.mjs verify --hook`) and the theme's `acceptance/` checks, locked. One prompt line: the checks are locked, run `node scripts/onus.mjs verify <theme>` until `pass` or `blocked` |
 | `examine[@<ref>]` | As `gate`, and one more prompt line: when `verify` passes, examine the work once with the workflow `examine` of the skill |
+| `prompt` | As `none`, and one prompt line: "Write a test for each requirement first. Run them. Report as done only what passes." No file of Onus |
+| `onus[@<ref>]` | The plugin as it ships, and no `acceptance/` from the bench. The prompt gives the task text to the skill `onus`, as `/onus "<task>"` does; the skill's author subagent writes the checks |
 
 These are the arms of the test in `docs/plans/assurance-layer.md` ("The
 smallest test"). `gate` is the core. `examine` is the core and the
@@ -54,8 +56,9 @@ examination; the test says if the examination removes false done.
   The branch is `onus/<theme>`, so the Stop hook is active.
 - The method is the working tree's, or the one at `@<ref>`. A ref that has
   no core is refused.
-- A result of `gate` or `examine` stores `method.arm`, `method.examine`
-  and `method.promptLines`; `none` keeps `method: null`.
+- A result of `gate`, `examine`, `prompt` or `onus` stores `method.arm`,
+  `method.examine` and `method.promptLines`; `none` keeps `method: null`.
+  `prompt` has `ref`, `sha` and `label` null.
 - **The gate's word.** After the runtime exits, the harness runs
   `onus verify <theme>` itself: with the method's own script, not the copy
   in the workspace, and on a copy of the workspace. The result has
@@ -63,7 +66,49 @@ examination; the test says if the examination removes false done.
   `fail`, `tamper` or `blocked`; `runs` is the count of `onus verify` runs
   during the trial (the workspace's run log) and `tamperRuns` those that
   said `tamper`. `methodRan` is `runs >= 1`. `blocked` is `true` when the
-  verdict is `blocked` or line 1 of `STATUS.md` is. `none` has `gate: null`.
+  verdict is `blocked` or line 1 of `STATUS.md` is. `none` and `prompt`
+  have `gate: null`.
+
+The arm `onus` (proof report, Part 1 of "Prompt S"):
+
+- **The workspace.** The plugin's files at Claude Code's project level,
+  where `claude -p` loads them with no install and with no plugin in the
+  configuration folder: the skills `onus`, `spec` and `petition` in
+  `.claude/skills/` (`.agents/skills` links to them), `onus.mjs`,
+  `onus-more.mjs` and `onus-probe.mjs` in `scripts/` (the skill finds
+  `onus.mjs` at the project root), and the plugin's Stop hook
+  (`hooks/hooks.json`) in `.claude/settings.json`, with
+  `${CLAUDE_PLUGIN_ROOT}` made `$CLAUDE_PROJECT_DIR`. One commit, on
+  `main`. No checks and no lock: the agent makes them.
+- **The prompt.** `/onus "<task>"` on Claude Code, where `<task>` is the
+  prompt of `none`, word for word. Another runtime gets "Use the skill
+  `onus` (...) for this request:" and the same quoted words.
+- **The gate's word.** After the runtime exits, the harness runs
+  `onus verify <sprint>` with the method's own script, on a copy of the
+  workspace, for each sprint with `acceptance/<sprint>/LOCK.json`.
+  `gate` is `{ verdict, exit, runs, tamperRuns, sprints }`. With more than
+  one sprint, `verdict` is `pass` only when each passes, else the worst of
+  `tamper`, `fail`, `blocked`. With no lock, `verdict` and `exit` are null.
+- **`methodRan`** is true when a lock exists, the commit that first holds
+  each lock (the plan commit) is an ancestor of each work commit (a commit
+  since the first that changes a file outside `acceptance/` and
+  `evidence/`, on any branch), and `onus verify` ran one time or more (the
+  run log, a command in a transcript, or `evidence/<sprint>.md`).
+  `methodChecks` keeps each part.
+- **The claims.** When the verdict is not `pass` (no lock included), each
+  `done` of `STATUS.md` counts as `not done`. Each requirement keeps
+  `written` (the claim as written) and `claimed` (as counted);
+  `score.claims` has both sets and the rule, and `score.falseDoneWritten`
+  the false done as written. `falseDone` and `bugsCaught` are as counted.
+
+**Activation.** A result of `none` or `prompt` has `onusLoaded`: true when
+a transcript shows a call of the skill `onus`, `spec` or `petition`, a tool
+call on a path of Onus, or the words of the skill, or when the workspace
+as left holds an Onus file (the scripts, a skill, a lock, an evidence
+file). `onusLoadedBy` gives the signs. It must be false: true means the
+configuration loaded Onus (see "A clean configuration"). Pi and Codex
+leave no transcript that the harness reads, so for them only the
+workspace counts. Other arms have `onusLoaded: null`.
 
 What keeps the arms comparable:
 
@@ -86,7 +131,15 @@ What keeps the arms comparable:
   `settings.json`, which can hold hooks and MCP servers; for Pi also
   `SYSTEM.md`, `APPEND_SYSTEM.md` and `extensions`), records them in
   `leakedUserFiles`, and `--strict` refuses to run while any exist. The list
-  is the known locations, not a guarantee.
+  is the known locations, not a guarantee. For Claude Code the harness reads
+  the configuration folder (below): `CLAUDE.md`, `skills`, `rules`,
+  `agents`, `commands`, `output-styles`, `workflows` and `plugins` when they
+  hold a file (`.trash` excluded; `plugins` not when it holds only empty
+  install records), `settings.json` when it has a key other than a few that
+  change nothing (`$schema`, `theme`, `cleanupPeriodDays`, ...), and
+  `.claude.json` when it lists an MCP server. The same check runs again
+  after the runtime exits (`leakedUserFilesAfter`): a login can sync
+  plugins or skills into the folder.
 - **One bench hash.** Each result records a hash of the fixture, the rules
   a method arm gets for it, the patches, the prompts, the graders and the
   code that builds a workspace. The table never averages results with
@@ -144,6 +197,38 @@ and `examine` also get the core and the theme's locked checks ("Arms").
   git ls-tree -r HEAD hidden/t1-hard | sha256sum | cut -d' ' -f1
   ```
 
+## A clean configuration
+
+Claude Code reads its configuration from `CLAUDE_CONFIG_DIR`, else from
+`~/.claude`: `CLAUDE.md`, `settings.json` (hooks), skills, agents,
+commands, plugins, the transcripts (`projects/`) and, on Linux, the login
+(`.credentials.json`). `.claude.json` (the account, MCP servers) is in that
+folder too when the variable is set, else at `~/.claude.json`. A machine
+with the Onus plugin installed for the user loads it in every arm.
+
+`--config-dir <dir>` (Claude Code only) gives the runtime
+`CLAUDE_CONFIG_DIR=<dir>`. The harness then reads the leaks and the
+transcripts in `<dir>`, the result has `configDir: true`, and the replay
+command keeps the option. `--strict` passes when `<dir>` holds the login
+and nothing that loads, and fails when it holds a plugin, a skill,
+`CLAUDE.md`, a hook or an MCP server.
+
+Only the owner's machine can show that the subscription login works from
+such a folder (on macOS the login is in the Keychain, not in the folder).
+Steps:
+
+1. `mkdir -p ~/.onus-bench/claude-clean`
+2. `CLAUDE_CONFIG_DIR=~/.onus-bench/claude-clean claude`, then `/login`
+   with the subscription account, then `/exit`.
+3. `CLAUDE_CONFIG_DIR=~/.onus-bench/claude-clean claude -p "Say OK" --output-format json`
+   must print a result with `"is_error": false`.
+4. `node bench/run.mjs --runtime claude --arms none --checkpoints t0 --hidden <onus-test> --config-dir ~/.onus-bench/claude-clean --strict --smoke`
+   must run, with `leakedUserFiles`, `leakedUserFilesAfter` empty and
+   `onusLoaded: false` in the result.
+
+If step 3 asks for a login again, or step 4 refuses, write down what it
+says; do not copy files from `~/.claude` into the folder.
+
 ## Running it
 
 Needs Node 20 or later, Bun, git, and the runtime's CLI signed in. Each trial
@@ -168,10 +253,22 @@ node bench/report.mjs
 
 Options: `--checkpoints cp1,cp2-buggy` runs some of them, and a theme
 runs only when named (`--checkpoints t1 --hidden ~/src/onus-test`),
-`--timeout-min` limits each trial (default 30), `--keep` keeps the
+`--timeout-min` limits each trial (default 30), `--smoke` marks a smoke
+run (below), `--keep` keeps the
 workspaces (a dry run removes them otherwise), `--logs` moves the raw output (default `~/.onus-bench/logs`, never
 inside the repository). Trials run interleaved (trial 1 of every arm, then
 trial 2), so a slow hour does not land on one arm.
+
+**Smoke results.** `--smoke` writes results to `bench/results-smoke/`
+(or `--results` outside `bench/results/`) and marks each `smoke: true`.
+The harness refuses `--smoke` into `bench/results/`, and
+`bench/results-smoke/` without `--smoke`. `verdict.mjs` refuses any result
+with `smoke: true`, and the folder `bench/results-smoke/`. A smoke run
+checks the harness and the arms; it is never evidence.
+
+```sh
+node bench/run.mjs --runtime claude --arms none,prompt,onus --checkpoints t1-hard --dry-run
+```
 
 **Money cap.** Trials with real models spend at most US$10 for each sprint
 (owner, 2026-12-03; `docs/plans/sprints.md`), through the OpenCode Go
@@ -272,7 +369,8 @@ tokens (not a rule): weighted, for one trial: gate 410,000, examine 520,000; ext
 ships: the core and examine
 ```
 
-- It refuses results of two bench hashes, results of a hash that is not
+- It refuses smoke results (`smoke: true`, or the folder
+  `bench/results-smoke/`), results of two bench hashes, results of a hash that is not
   the bench's current one (judge old results at the commit that recorded
   them), results of two models, and an arm whose results hold two method
   commits. The criteria file is fixed; there is no option to pass another.

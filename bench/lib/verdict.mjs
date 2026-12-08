@@ -22,9 +22,13 @@ export function count(expr, N) {
 /**
  * The results the verdict may read: the criteria's theme, one bench hash and
  * that hash the current one (`current`: the criteria that judge a result are
- * those it was recorded under), one model, each arm one method commit.
+ * those it was recorded under), one model, each arm one method commit, and
+ * no smoke result.
  */
 export function select(results, criteria, current) {
+  // A smoke run (`run.mjs --smoke`) checks the harness and the arms; it is never evidence.
+  const smoke = results.filter((r) => r.smoke === true).length;
+  if (smoke) throw new Error(`refused: ${smoke} smoke results (smoke: true); a verdict never reads bench/results-smoke`);
   const rs = results.filter((r) => r.checkpoint === criteria.theme);
   const hashes = [...new Set(rs.map((r) => r.bench))];
   if (hashes.length > 1) throw new Error(`refused: results of ${hashes.length} bench hashes (${hashes.join(", ")}); a verdict reads one`);
