@@ -25,7 +25,9 @@ jobs:
         run: npm test
       - name: This repository's skills pass the check
         run: npm run check
+      # Only for main: a sprint branch runs the checks of its own sprint (onus ci, the gate).
       - name: Each locked check of each sprint still passes
+        if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
         run: |
           git config --global user.email ci@example.com && git config --global user.name ci
           # A check on acceptance/RETIRED.md held for its own PR alone: skip it, and say so.
