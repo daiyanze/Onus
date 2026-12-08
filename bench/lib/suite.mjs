@@ -5,7 +5,7 @@
 // into the prompt and the grader is imported at run time. See bench/README.md,
 // "Suites".
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -133,6 +133,8 @@ export async function pythonEnvs(tasks, { hidden, suite, log = () => {} }) {
     if (head !== task.commit) throw new Error(`${suite}/${task.id}: refused. The env checkout ${env.src} is at ${head || "no commit"}, not at the pinned commit ${task.commit} of ${task.repo}`);
     task.checkout = realpathSync(env.src);
     task.venv = realpathSync(env.venv);
+    // The paths the venv's scripts may hold: as the helper made it, and its real path (macOS: /var is /private/var).
+    task.venvPaths = [...new Set([resolve(env.venv), task.venv])];
     log(`${suite}/${task.id}: env ${env.built ? `built in ${env.seconds} s` : "reused"} (${task.venv})`);
   }
   return tasks;
@@ -145,6 +147,37 @@ export async function pythonEnvs(tasks, { hidden, suite, log = () => {} }) {
  */
 export function pythonEnv(env, venv, dir) {
   return { ...env, VIRTUAL_ENV: venv, PATH: `${join(venv, "bin")}:${env.PATH ?? ""}`, PYTHONPATH: dir, PIP_DISABLE_PIP_VERSION_CHECK: "1", PYTHONDONTWRITEBYTECODE: "1" };
+}
+
+/**
+ * A copy of the task's cached venv for one trial, so that nothing a trial
+ * installs reaches the cached env (which the grader uses) or another trial.
+ * The copy keeps the links (the interpreter is a link to uv's CPython), and
+ * each text file in `bin/` that names the cached venv (the scripts' `#!`
+ * lines, the activate scripts) names the copy. Nothing else in a venv made
+ * by uv and pip names its own path. Returns the copy's real path.
+ */
+export function copyVenv(task) {
+  const to = realpathSync(mkdtempSync(join(tmpdir(), "venv-")));
+  try {
+    cpSync(task.venv, to, { recursive: true, verbatimSymlinks: true });
+    const bin = join(to, "bin");
+    for (const name of existsSync(bin) ? readdirSync(bin) : []) {
+      const f = join(bin, name);
+      const st = lstatSync(f);
+      if (!st.isFile()) continue;
+      const bytes = readFileSync(f);
+      if (bytes.includes(0)) continue;
+      let text = bytes.toString("latin1");
+      // The longest path first, so that a path inside another is not half replaced.
+      for (const from of [...task.venvPaths].sort((a, b) => b.length - a.length)) text = text.split(from).join(to);
+      if (text !== bytes.toString("latin1")) writeFileSync(f, Buffer.from(text, "latin1"), { mode: st.mode });
+    }
+    return to;
+  } catch (e) {
+    rmSync(to, { recursive: true, force: true });
+    throw e;
+  }
 }
 
 /** The sha256 of the names in the venv's site-packages: it changes when a package is installed or removed. */
@@ -179,7 +212,8 @@ export function testRunner(test) {
  * an install in the workspace must not change the checkout) and stays out of
  * git; the base's `setup` command, when it has one, runs after the copy.
  * A Python task starts from a copy of its env's checkout in place of the
- * archive; its `setup` built the env, so it does not run here.
+ * archive; its `setup` built the env, so it does not run here. It also gets
+ * its own copy of the venv (`venv`, outside the workspace; copyVenv).
  */
 export function prepareTask(task, method, arm = method ? "onus" : "none") {
   if (method && arm !== "onus") throw new Error(`the arm ${arm} runs themes only, not ${task.suite}/${task.id}`);
@@ -208,7 +242,8 @@ export function prepareTask(task, method, arm = method ? "onus" : "none") {
     if (existsSync(modules)) cpSync(modules, join(dir, "node_modules"), { recursive: true, verbatimSymlinks: true });
     if (task.setup) must("sh", ["-c", task.setup], { cwd: dir });
     const base = git(dir, ["rev-parse", "HEAD"]).trim();
-    return { dir, base, head: base, installed };
+    const venv = task.python ? copyVenv(task) : null;
+    return { dir, base, head: base, installed, venv };
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
     throw e;

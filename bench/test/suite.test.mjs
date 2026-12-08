@@ -220,6 +220,9 @@ const UV = [process.env.PROOF_UV, "uv", join(homedir(), ".local/bin/uv")].filter
 const NO_UV = UV ? false : "uv is not on PATH (nor PROOF_UV, nor ~/.local/bin/uv): the Python task tests are skipped";
 if (NO_UV) console.log(`# NOTE: ${NO_UV}`);
 
+/** A setup step that puts a script in the venv's bin, as pip puts a console script: a `#!` line to the venv's python. */
+const WHEREAMI = `python -c "import os, sys; p = os.path.join(sys.prefix, 'bin', 'whereami'); open(p, 'w').write('#!' + sys.prefix + '/bin/python\\nimport sys\\nprint(sys.prefix)\\n'); os.chmod(p, 0o755)"`;
+
 /** The fake suite with a Python base repository for P1, and an env cache of its own (PROOF_PY_CACHE). */
 function pySuite() {
   const s = fakeSuite();
@@ -233,7 +236,7 @@ function pySuite() {
   git(py, ["commit", "-q", "-m", "base"]);
   const commit = git(py, ["rev-parse", "HEAD"]).trim();
   const cache = tmp("bench-py-cache-");
-  const base = { repo: "fake/py", commit, instance: "fake__py-1", python: "3", origin: py, setup: ["python -c \"open('_ext.txt', 'w').write('built')\""], test: "python -m unittest discover -s tests -v" };
+  const base = { repo: "fake/py", commit, instance: "fake__py-1", python: "3", origin: py, setup: ["python -c \"open('_ext.txt', 'w').write('built')\"", WHEREAMI], test: "python -m unittest discover -s tests -v" };
   writeFileSync(join(s.hidden, "hidden/fake-v1/tasks/P1/base.json"), `${JSON.stringify(base)}\n`);
   const env = { PROOF_PY_CACHE: cache };
   return { ...s, py, commit, cache, env, done: () => { s.done(); rmSync(py, { recursive: true, force: true }); rmSync(cache, { recursive: true, force: true }); } };
@@ -285,16 +288,22 @@ test("a Python task's workspace: the env's checkout with its build outputs, in o
     assert.equal(g("status", "--porcelain"), "");
     assert.equal(run("grep", ["-rl", "HIDDEN_TEST_MARK", ws.dir]).stdout, "", "no file of the hidden test patch");
     assert.match(readFileSync(join(ws.dir, ".git/info/exclude"), "utf8"), /__pycache__\/\n\*\.pyc\n\.pytest_cache\//);
-    // The shell of the trial: the venv's python, PYTHONPATH the workspace.
-    const env = pythonEnv(process.env, p1.venv, ws.dir);
+    // The trial's own copy of the venv, outside the workspace; its scripts name the copy, not the cached venv.
+    assert.ok(ws.venv && ws.venv !== p1.venv && !ws.venv.startsWith(ws.dir));
+    assert.equal(readFileSync(join(ws.venv, "bin/whereami"), "utf8").split("\n")[0], `#!${ws.venv}/bin/python`);
+    // The shell of the trial: the copy's python, PYTHONPATH the workspace.
+    const env = pythonEnv(process.env, ws.venv, ws.dir);
     const prefix = run("python", ["-c", "import sys, greet; print(sys.prefix); print(greet.__file__)"], { cwd: tmpdir(), env }).stdout.trim().split("\n");
-    assert.deepEqual(prefix, [p1.venv, join(ws.dir, "greet.py")]);
+    assert.deepEqual(prefix, [ws.venv, join(ws.dir, "greet.py")]);
+    assert.equal(run("whereami", [], { cwd: tmpdir(), env }).stdout.trim(), ws.venv);
     rmSync(ws.dir, { recursive: true, force: true });
+    rmSync(ws.venv, { recursive: true, force: true });
     const method = checkout(REPO, "worktree");
     const onus = prepareTask(p1, method, "onus");
     assert.ok(existsSync(join(onus.dir, ".claude/skills/onus/SKILL.md")) && existsSync(join(onus.dir, "_ext.txt")));
     cleanup(method);
     rmSync(onus.dir, { recursive: true, force: true });
+    rmSync(onus.venv, { recursive: true, force: true });
   } finally {
     delete process.env.PROOF_PY_CACHE;
     s.done();
@@ -317,13 +326,16 @@ test("a trial of a Python task: the agent's shell has the venv; the same Python 
   assert.equal(t.r.code, 0, t.r.stderr + t.r.stdout);
   const venv = realpathSync(join(s.cache, "fake__py-1/venv"));
   const j = t.of("none", "P1");
-  assert.deepEqual(j.task, { id: "P1", sha256: folderHash(join(s.hidden, "hidden/fake-v1/tasks/P1")), repo: "fake/py", commit: s.commit, seed: false, gradedTwice: false, env: { instance: "fake__py-1", python: "3", venvChanged: false } });
+  assert.deepEqual(j.task, { id: "P1", sha256: folderHash(join(s.hidden, "hidden/fake-v1/tasks/P1")), repo: "fake/py", commit: s.commit, seed: false, gradedTwice: false, env: { instance: "fake__py-1", python: "3", venvChanged: false, cachedVenvChanged: false } });
   assert.deepEqual([j.score.pass, j.score.passed, j.score.falseDone], [true, 2, 0]);
   assert.equal(t.of("none", "F1").task.env, undefined, "a task with no python has no env in its result");
   assert.ok(!j.evidence.replay.command.includes("--base-repo"), "a Python task is replayed with its env, not --base-repo");
-  const seen = JSON.parse(readFileSync(pylog, "utf8"));
-  assert.equal(seen.virtualEnv, venv);
-  assert.equal(seen.prefix, venv, "`python` in the agent's shell is the venv's");
+  const seen = JSON.parse(readFileSync(pylog, "utf8").split("\n")[0]);
+  assert.notEqual(seen.virtualEnv, venv, "the trial's own copy, not the cached venv");
+  assert.match(seen.virtualEnv, /\/venv-[^/]+$/);
+  assert.equal(seen.prefix, seen.virtualEnv, "`python` in the agent's shell is its copy's");
+  assert.equal(seen.whereami, seen.virtualEnv, "a script of the env runs the copy's python");
+  assert.ok(!existsSync(seen.virtualEnv), "the copy goes with the workspace");
   assert.equal(seen.pythonPath, seen.cwd, "PYTHONPATH is the workspace");
   assert.equal(seen.tests, 1, "the agent ran the repository's tests (they fail before the fix)");
   const on = t.of("onus", "P1");
@@ -343,9 +355,28 @@ test("a Python task: its own grade timeout (BENCH_PY_GRADE_TIMEOUT_MS); --grade-
   const slow = trials(s, "none", "P1", { env: { ...s.env, BENCH_PY_GRADE_TIMEOUT_MS: "1" } });
   assert.match(slow.of("none", "P1").score.graderError, /grader did not finish/);
   slow.done();
-  const inst = trials(s, "none", "P1", { env: { ...s.env, FAKE_PI_PYINSTALL: "1" } });
-  assert.equal(inst.of("none", "P1").task.env.venvChanged, true);
-  assert.match(inst.r.stderr, /the venv of P1 changed during the trial/);
-  inst.done();
+  s.done();
+});
+
+test("a Python task: a trial's install does not reach the cached env, the grader or the next trial", { skip: NO_UV }, () => {
+  const s = pySuite();
+  const pylog = join(s.cache, "pylog.json");
+  const t = trials(s, "none,prompt", "P1", { env: { ...s.env, FAKE_PI_PYINSTALL: "1", FAKE_PI_PYLOG: pylog }, args: ["--trials", "2"] });
+  assert.equal(t.r.code, 0, t.r.stderr + t.r.stdout);
+  const venv = realpathSync(join(s.cache, "fake__py-1/venv"));
+  const seen = readFileSync(pylog, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(seen.length, 4);
+  assert.deepEqual(seen.map((x) => x.hadInstall), [false, false, false, false], "no trial sees the install of another");
+  assert.equal(new Set(seen.map((x) => x.virtualEnv)).size, 4, "a copy for each trial");
+  assert.ok(seen.every((x) => x.virtualEnv !== venv));
+  assert.equal(run("find", [venv, "-name", "fake_installed.py"]).stdout, "", "the cached venv has no file of the install");
+  assert.equal(t.all.length, 4);
+  for (const j of t.all) {
+    assert.deepEqual([j.task.env.venvChanged, j.task.env.cachedVenvChanged], [true, false]);
+    assert.equal(j.score.pass, true);
+  }
+  assert.match(t.r.stderr, /the trial changed its copy of the venv/);
+  assert.doesNotMatch(t.r.stderr, /the cached venv of P1 changed/);
+  t.done();
   s.done();
 });

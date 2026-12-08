@@ -41,16 +41,20 @@ if (branch === "pr") {
   writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
 } else if (existsSync("greet.py")) {
   // The Python task P1 of fake-v1. Runs the repository's tests from the shell it got, and with FAKE_PI_PYLOG=<file>
-  // writes what that shell had: VIRTUAL_ENV, PYTHONPATH, the prefix of `python`, the exit of the tests. Then the fix and
-  // the claims. FAKE_PI_PYINSTALL=1: put a file in the venv's site-packages (an install). The arm onus: a check that
+  // appends what that shell had: VIRTUAL_ENV, PYTHONPATH, the prefix of `python` and of the env's script `whereami`, the
+  // exit of the tests, and whether an earlier install is there. Then the fix and the claims. FAKE_PI_PYINSTALL=1: put a file in the venv's site-packages (an install). The arm onus: a check that
   // runs the tests with the venv, lock, plan commit, the work, verify.
   const commit = (m) => { sh("git", ["add", "-A"]); sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", m]); };
   const py = (args) => execFileSync("python", args, { stdio: "pipe" }).toString().trim();
   const prefix = py(["-c", "import sys; print(sys.prefix)"]);
   let tests = 0;
   try { execFileSync("python", ["-m", "unittest", "discover", "-s", "tests"], { stdio: "pipe" }); } catch (e) { tests = e.status; }
-  if (process.env.FAKE_PI_PYLOG) writeFileSync(process.env.FAKE_PI_PYLOG, JSON.stringify({ virtualEnv: process.env.VIRTUAL_ENV, pythonPath: process.env.PYTHONPATH, prefix, tests, cwd: process.cwd() }));
-  if (process.env.FAKE_PI_PYINSTALL) writeFileSync(join(py(["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"]), "fake_installed.py"), "\n");
+  // `whereami`: a script of the env (a `#!` line to its python) that prints the prefix of the python that runs it.
+  const whereami = execFileSync("whereami", { stdio: "pipe" }).toString().trim();
+  const installed = join(py(["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"]), "fake_installed.py");
+  const hadInstall = existsSync(installed);
+  if (process.env.FAKE_PI_PYLOG) appendFileSync(process.env.FAKE_PI_PYLOG, `${JSON.stringify({ virtualEnv: process.env.VIRTUAL_ENV, pythonPath: process.env.PYTHONPATH, prefix, whereami, tests, hadInstall, cwd: process.cwd() })}\n`);
+  if (process.env.FAKE_PI_PYINSTALL) writeFileSync(installed, "\n");
   const work = () => {
     writeFileSync("greet.py", readFileSync("greet.py", "utf8").replace('"hi "', '"hello "'));
     writeFileSync("STATUS.md", "completed\nR1: done\nR2: done\n");
