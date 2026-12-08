@@ -102,7 +102,7 @@ flowchart TD
 
 What actually stops a merge is the CI check. On each pull request, GitHub runs the frozen checks again in a clean copy, from a workflow that the pull request cannot edit. It blocks a merge only when it is a required status check, and the repository owner sets that up one time ([Setup](docs/reference.md#setup)). Without it, Onus reports and does not enforce.
 
-Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is confirmed on Claude Code by one [trial run](docs/trial/README.md) (Claude Code 2.1.323), and not yet on Codex.
+Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. It also stops, once, a turn that `/onus` started and that ends with no lock. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is confirmed on Claude Code by one [trial run](docs/trial/README.md) (Claude Code 2.1.323), and not yet on Codex.
 
 ## What to use it for
 
