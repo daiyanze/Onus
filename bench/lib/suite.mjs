@@ -7,12 +7,16 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { install, installPlugin } from "./method.mjs";
 import { git, must, run } from "./proc.mjs";
 
 /** The environment variable that names a json-server checkout, as the suite proof-v1 itself reads it. */
 export const BASE_REPO_ENV = { "typicode/json-server": "JSON_SERVER_REPO" };
+
+/** The helper of a suite that builds the env of a Python task: `ensureEnv(taskDir)` gives `{ src, venv }`. */
+export const PY_ENV_HELPER = "setb/env.mjs";
 
 const ID = /^[A-Za-z0-9][\w-]*$/;
 
@@ -89,23 +93,82 @@ export function loadTasks({ hidden, suite, ids, baseRepo, env = process.env }) {
     const own = existsSync(join(dir, "base.json")) ? JSON.parse(readFileSync(join(dir, "base.json"), "utf8")) : {};
     const base = { ...shared, ...own };
     if (!base.repo || !/^[0-9a-f]{40}$/.test(base.commit ?? "")) throw new Error(`${suite}/${id}: base.json needs repo and a full commit`);
+    const ticket = readFileSync(join(dir, "ticket.md"), "utf8");
+    const ids = ticketIds(ticket);
+    if (ids.length === 0) throw new Error(`${suite}/${id}: ticket.md has no requirement line (- **R1**: ...)`);
+    const common = { suite, id, dir, ticket, ids, repo: base.repo, commit: base.commit, test: base.test ?? null, seed: existsSync(join(dir, "seed.patch")) ? join(dir, "seed.patch") : null, sha256: folderHash(dir) };
+    // A Python task (base.json has `python`): the checkout and the venv come from the suite's own env helper
+    // (pythonEnvs), so the bench and the grader use the same env. Its `setup` builds that env, not the workspace.
+    if (typeof base.python === "string") {
+      if (dirs[base.repo]) throw new Error(`--base-repo ${base.repo}: refused. A Python task uses the checkout of its env (${PY_ENV_HELPER} of the suite, PROOF_PY_CACHE)`);
+      return { ...common, setup: null, python: base.python, instance: base.instance ?? null, checkout: null, venv: null };
+    }
     const checkout = dirs[base.repo] ?? (env[BASE_REPO_ENV[base.repo]] ? resolve(env[BASE_REPO_ENV[base.repo]]) : null);
     const hint = BASE_REPO_ENV[base.repo] ? ` or ${BASE_REPO_ENV[base.repo]}` : "";
     if (!checkout) throw new Error(`${suite}/${id}: no checkout of ${base.repo}. Pass --base-repo ${base.repo === shared.repo ? "<dir>" : `${base.repo}=<dir>`}${hint}`);
     if (!existsSync(checkout)) throw new Error(`${suite}/${id}: the checkout ${checkout} of ${base.repo} does not exist`);
     const head = run("git", ["rev-parse", "HEAD"], { cwd: checkout }).stdout.trim();
     if (head !== base.commit) throw new Error(`${suite}/${id}: refused. The checkout ${checkout} is at ${head || "no commit"}, not at the pinned commit ${base.commit} of ${base.repo}`);
-    const ticket = readFileSync(join(dir, "ticket.md"), "utf8");
-    const ids = ticketIds(ticket);
-    if (ids.length === 0) throw new Error(`${suite}/${id}: ticket.md has no requirement line (- **R1**: ...)`);
-    return {
-      suite, id, dir, ticket, ids,
-      repo: base.repo, commit: base.commit, test: base.test ?? null, setup: base.setup ?? null,
-      checkout: realpathSync(checkout),
-      seed: existsSync(join(dir, "seed.patch")) ? join(dir, "seed.patch") : null,
-      sha256: folderHash(dir),
-    };
+    return { ...common, setup: base.setup ?? null, checkout: realpathSync(checkout) };
   });
+}
+
+/**
+ * Builds or reuses the env of each Python task in `tasks` with the suite's
+ * own helper (`PY_ENV_HELPER`, imported from the onus-test checkout at run
+ * time, as a grader is), and sets `checkout` and `venv` on the task. The
+ * helper reads PROOF_PY_CACHE; the grader's child process gets the same
+ * value. Refuses an env checkout whose HEAD is not the pinned commit.
+ */
+export async function pythonEnvs(tasks, { hidden, suite, log = () => {} }) {
+  const py = tasks.filter((t) => t.python);
+  if (py.length === 0) return tasks;
+  const helper = join(suiteDir(hidden, suite), PY_ENV_HELPER);
+  if (!existsSync(helper)) throw new Error(`${suite}: Python tasks need ${helper}`);
+  const { ensureEnv } = await import(pathToFileURL(helper).href);
+  for (const task of py) {
+    let env;
+    try { env = ensureEnv(task.dir); } catch (e) { throw new Error(`${suite}/${task.id}: the env did not build: ${String(e?.message ?? e).split("\n")[0]}`); }
+    const head = run("git", ["rev-parse", "HEAD"], { cwd: env.src }).stdout.trim();
+    if (head !== task.commit) throw new Error(`${suite}/${task.id}: refused. The env checkout ${env.src} is at ${head || "no commit"}, not at the pinned commit ${task.commit} of ${task.repo}`);
+    task.checkout = realpathSync(env.src);
+    task.venv = realpathSync(env.venv);
+    log(`${suite}/${task.id}: env ${env.built ? `built in ${env.seconds} s` : "reused"} (${task.venv})`);
+  }
+  return tasks;
+}
+
+/**
+ * The process env of a Python task's shell, as the suite's helper gives it to
+ * the tests: the venv first on PATH, VIRTUAL_ENV, and PYTHONPATH the folder
+ * `dir` (the workspace), so the code of the workspace is imported first.
+ */
+export function pythonEnv(env, venv, dir) {
+  return { ...env, VIRTUAL_ENV: venv, PATH: `${join(venv, "bin")}:${env.PATH ?? ""}`, PYTHONPATH: dir, PIP_DISABLE_PIP_VERSION_CHECK: "1", PYTHONDONTWRITEBYTECODE: "1" };
+}
+
+/** The sha256 of the names in the venv's site-packages: it changes when a package is installed or removed. */
+export function venvState(venv) {
+  const h = createHash("sha256");
+  const lib = join(venv, "lib");
+  for (const py of existsSync(lib) ? readdirSync(lib).sort() : []) {
+    const site = join(lib, py, "site-packages");
+    if (!existsSync(site)) continue;
+    for (const name of readdirSync(site).sort()) h.update(`${py}/${name}\0`);
+  }
+  return h.digest("hex");
+}
+
+/**
+ * The test runner of a Python task for the prompt: the `test` command of
+ * base.json without its trailing test targets (each argument at the end that
+ * is not an option and names a path or a module). The targets name the files
+ * of the hidden test patch, so they stay out of the prompt.
+ */
+export function testRunner(test) {
+  const words = (test ?? "").trim().split(/\s+/).filter(Boolean);
+  while (words.length > 1 && !words.at(-1).startsWith("-") && /[/.]/.test(words.at(-1))) words.pop();
+  return words.join(" ");
 }
 
 /**
@@ -115,21 +178,30 @@ export function loadTasks({ hidden, suite, ids, baseRepo, env = process.env }) {
  * then one commit. `node_modules` is copied from the checkout (never linked:
  * an install in the workspace must not change the checkout) and stays out of
  * git; the base's `setup` command, when it has one, runs after the copy.
+ * A Python task starts from a copy of its env's checkout in place of the
+ * archive; its `setup` built the env, so it does not run here.
  */
 export function prepareTask(task, method, arm = method ? "onus" : "none") {
   if (method && arm !== "onus") throw new Error(`the arm ${arm} runs themes only, not ${task.suite}/${task.id}`);
+  if (task.python && !task.venv) throw new Error(`${task.suite}/${task.id}: no env yet (pythonEnvs)`);
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "task-")));
   try {
-    const tar = join(dir, ".base.tar");
-    must("git", ["archive", "--format=tar", "-o", tar, task.commit], { cwd: task.checkout });
-    must("tar", ["-xf", tar, "-C", dir]);
-    rmSync(tar);
+    if (task.python) {
+      // A Python task: the env's checkout as the grader copies it (with its build outputs, such as compiled
+      // extensions, and the changes of its setup), without `.git`.
+      cpSync(task.checkout, dir, { recursive: true, verbatimSymlinks: true, filter: (p) => basename(p) !== ".git" });
+    } else {
+      const tar = join(dir, ".base.tar");
+      must("git", ["archive", "--format=tar", "-o", tar, task.commit], { cwd: task.checkout });
+      must("tar", ["-xf", tar, "-C", dir]);
+      rmSync(tar);
+    }
     if (task.seed) must("git", ["apply", "--whitespace=nowarn", task.seed], { cwd: dir });
     const installed = method ? (arm === "onus" ? installPlugin(method, dir) : install(method, dir)) : null;
     git(dir, ["init", "-q", "-b", "main"]);
     // node_modules never goes into the commit, also when the base does not ignore it.
     mkdirSync(join(dir, ".git", "info"), { recursive: true });
-    appendFileSync(join(dir, ".git", "info", "exclude"), "node_modules\n");
+    appendFileSync(join(dir, ".git", "info", "exclude"), task.python ? "node_modules\n__pycache__/\n*.pyc\n.pytest_cache/\n" : "node_modules\n");
     git(dir, ["add", "-A"]);
     git(dir, ["commit", "-q", "-m", "Initial commit"]);
     const modules = join(task.checkout, "node_modules");

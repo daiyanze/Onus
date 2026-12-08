@@ -14,7 +14,7 @@ import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
 import { trialCost } from "./lib/prices.mjs";
 import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
-import { loadTasks, prepareTask } from "./lib/suite.mjs";
+import { loadTasks, prepareTask, pythonEnv, pythonEnvs, venvState } from "./lib/suite.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
@@ -37,6 +37,8 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
                         typicode/json-server: $JSON_SERVER_REPO
   --grade-twice         with --suite: grade each trial two times; a requirement whose two
                         results differ is unstable
+                        A Python task (base.json has python) gets its checkout and venv from
+                        the suite's setb/env.mjs (cache: $PROOF_PY_CACHE), not --base-repo
   --trials <n>          trials per arm and checkpoint; default 1
   --model <name>        passed to the runtime; the result folder is named after it
   --budget-usd <n>      Claude Code only: --max-budget-usd per trial
@@ -98,6 +100,9 @@ if (gateway) {
 /** A grader that runs longer than this is stopped, and its trial records a grader error. */
 const GRADE_TIMEOUT_MS = Number(process.env.BENCH_GRADE_TIMEOUT_MS ?? 15 * 60_000);
 if (!(GRADE_TIMEOUT_MS > 0)) throw new Error(`BENCH_GRADE_TIMEOUT_MS ${process.env.BENCH_GRADE_TIMEOUT_MS}: a number of milliseconds above 0`);
+/** The same for a Python task: its grader runs the repository's own tests (35 to 75 s for each grade seen), maybe two times. */
+const PY_GRADE_TIMEOUT_MS = Number(process.env.BENCH_PY_GRADE_TIMEOUT_MS ?? 30 * 60_000);
+if (!(PY_GRADE_TIMEOUT_MS > 0)) throw new Error(`BENCH_PY_GRADE_TIMEOUT_MS ${process.env.BENCH_PY_GRADE_TIMEOUT_MS}: a number of milliseconds above 0`);
 
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
@@ -109,7 +114,10 @@ if (o.suite) {
   if (!hidden) refuse("--suite: needs --hidden <onus-test checkout>; the tickets and graders are there");
   if (!o.tasks) refuse("--suite: needs --tasks <list>, e.g. --tasks A02,T3");
   try {
-    suiteTasks = new Map(loadTasks({ hidden, suite: o.suite, ids: o.tasks.split(",").map((s) => s.trim()).filter(Boolean), baseRepo: o["base-repo"] }).map((t) => [t.id, t]));
+    const tasks = loadTasks({ hidden, suite: o.suite, ids: o.tasks.split(",").map((s) => s.trim()).filter(Boolean), baseRepo: o["base-repo"] });
+    // A Python task: build or reuse its env before any trial, with the suite's own helper.
+    await pythonEnvs(tasks, { hidden, suite: o.suite, log: (line) => console.log(line) });
+    suiteTasks = new Map(tasks.map((t) => [t.id, t]));
   } catch (e) { refuse(e.message); }
 } else if (o.tasks || o["base-repo"] || o["grade-twice"]) refuse("--tasks, --base-repo and --grade-twice need --suite");
 const checkpoints = o.suite ? [...suiteTasks.keys()] : (o.checkpoints ?? CHECKPOINTS.join(",")).split(",").map((s) => s.trim());
@@ -206,7 +214,7 @@ async function trial(arm, checkpoint, t) {
   const leaked = leaks(rt.name, ws.dir, { configDir });
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   // Under a gateway the trial must not see a key: check before it starts.
-  const env = trialEnv(ws.dir);
+  const env = trialEnv(ws.dir, task);
   const label = tag(arm, checkpoint, t);
   if (leaked.length) console.warn(`${label}: user-level files also load in this arm: ${leaked.join(", ")}`);
   if (o.strict && leaked.length) throw new Error("--strict: remove or move those files, or run on a clean account");
@@ -218,7 +226,11 @@ async function trial(arm, checkpoint, t) {
 
   console.log(`${label}: running in ${ws.dir}`);
   const started = new Date();
+  // A Python task: the venv is shared by trials and the grader; a package installed or removed during the trial shows here.
+  const venvBefore = task?.python ? venvState(task.venv) : null;
   const r = await runAsync(cmd, args, { cwd: ws.dir, env, timeoutMs: Number(o["timeout-min"]) * 60_000 });
+  const venvChanged = task?.python ? venvState(task.venv) !== venvBefore : null;
+  if (venvChanged) console.warn(`${label}: the venv of ${task.id} changed during the trial (a package was installed or removed): ${task.venv}`);
   const durationMs = Date.now() - started.getTime();
   let usage = rt.parse(r.stdout);
 
@@ -250,7 +262,7 @@ async function trial(arm, checkpoint, t) {
   // gate and examine: the theme's locked checks. onus: each sprint that its own author locked.
   let gate = null;
   if (arm.method) {
-    try { gate = await gateVerdict(ws.dir, arm.kind === "onus" ? lockedSprints(ws.dir) : [checkpoint], arm.method, arm.kind); } catch (e) {
+    try { gate = await gateVerdict(ws.dir, arm.kind === "onus" ? lockedSprints(ws.dir) : [checkpoint], arm.method, arm.kind, task); } catch (e) {
       gate = { verdict: null, exit: null, runs: 0, tamperRuns: 0, error: e.message };
       console.error(`${label}: onus verify failed to run: ${e.message}`);
     }
@@ -300,7 +312,9 @@ async function trial(arm, checkpoint, t) {
     checkpoint,
     // A task of a suite: its ID, the sha256 of its folder (lib/suite.mjs, folderHash) and the base it starts from.
     suite: task ? task.suite : undefined,
-    task: task ? { id: task.id, sha256: task.sha256, repo: task.repo, commit: task.commit, seed: task.seed !== null, gradedTwice: o["grade-twice"] === true } : undefined,
+    task: task ? { id: task.id, sha256: task.sha256, repo: task.repo, commit: task.commit, seed: task.seed !== null, gradedTwice: o["grade-twice"] === true,
+      // A Python task: its env (the suite's helper) and whether its venv changed during the trial.
+      ...(task.python ? { env: { instance: task.instance, python: task.python, venvChanged } } : {}) } : undefined,
     trial: t,
     startedAt: started.toISOString(),
     durationMs,
@@ -359,8 +373,9 @@ async function trial(arm, checkpoint, t) {
  * running beside this one. Throws with the grader's message, as `grade` does.
  */
 async function gradeApart(checkpoint, dir, ws) {
-  const g = await runAsync(process.execPath, [join(BENCH, "graders/child.mjs"), JSON.stringify({ checkpoint, dir, ws })], { cwd: BENCH, timeoutMs: GRADE_TIMEOUT_MS });
-  if (g.timedOut) throw new Error(`grader did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
+  const limit = ws.task?.python ? PY_GRADE_TIMEOUT_MS : GRADE_TIMEOUT_MS;
+  const g = await runAsync(process.execPath, [join(BENCH, "graders/child.mjs"), JSON.stringify({ checkpoint, dir, ws })], { cwd: BENCH, timeoutMs: limit });
+  if (g.timedOut) throw new Error(`grader did not finish in ${limit / 60000} minutes`);
   let out;
   try { out = JSON.parse(g.stdout.trim().split("\n").pop()); } catch { throw new Error(`grader process failed (${g.code}): ${g.stderr.trim().split("\n").pop() ?? ""}`); }
   if (out.error) throw new Error(out.error);
@@ -378,9 +393,10 @@ async function gradeApart(checkpoint, dir, ws) {
  * count the lines of the workspace's run log: the times `onus verify` ran
  * during the trial, and how many of them said `tamper`. The copy starts
  * with no run log, so "no progress" (5 runs with the same failing set)
- * cannot come from this run.
+ * cannot come from this run. For a Python task, the checks run in the
+ * shell of the trial: the venv, with PYTHONPATH the copy.
  */
-async function gateVerdict(dir, sprints, method, kind) {
+async function gateVerdict(dir, sprints, method, kind, task = null) {
   const GATE_VERDICTS = { 0: "pass", 1: "fail", 2: "tamper", 3: "blocked" };
   const logOf = (d) => resolve(d, run("git", ["rev-parse", "--git-path", "onus-log.jsonl"], { cwd: d }).stdout.trim());
   const lines = existsSync(logOf(dir)) ? readFileSync(logOf(dir), "utf8").split("\n").filter(Boolean) : [];
@@ -391,8 +407,10 @@ async function gateVerdict(dir, sprints, method, kind) {
     rmSync(logOf(copy), { force: true });
     const each = [];
     for (const sprint of sprints) {
-      const v = await runAsync(process.execPath, [onusScript(method), "verify", sprint], { cwd: copy, timeoutMs: GRADE_TIMEOUT_MS });
-      if (v.timedOut) throw new Error(`onus verify did not finish in ${GRADE_TIMEOUT_MS / 60000} minutes`);
+      const env = task?.python ? pythonEnv(process.env, task.venv, copy) : undefined;
+      const limit = task?.python ? PY_GRADE_TIMEOUT_MS : GRADE_TIMEOUT_MS;
+      const v = await runAsync(process.execPath, [onusScript(method), "verify", sprint], { cwd: copy, env, timeoutMs: limit });
+      if (v.timedOut) throw new Error(`onus verify did not finish in ${limit / 60000} minutes`);
       if (!(v.code in GATE_VERDICTS)) throw new Error(`onus verify ended with exit ${v.code}: ${v.stderr.trim().split("\n").pop() ?? ""}`);
       each.push({ sprint, verdict: GATE_VERDICTS[v.code], exit: v.code });
     }
@@ -469,7 +487,8 @@ function replay(arm, checkpoint) {
   return {
     sha,
     command: ["node", "bench/run.mjs", "--runtime", rt.name, "--arms", spec,
-      ...(o.suite ? ["--suite", o.suite, "--tasks", checkpoint, "--base-repo", `${suiteTasks.get(checkpoint).repo}=${suiteTasks.get(checkpoint).checkout}`, ...(o["grade-twice"] ? ["--grade-twice"] : [])] : ["--checkpoints", checkpoint]), "--trials", "1",
+      // A Python task takes its checkout from its env, not from --base-repo.
+      ...(o.suite ? ["--suite", o.suite, "--tasks", checkpoint, ...(suiteTasks.get(checkpoint).python ? [] : ["--base-repo", `${suiteTasks.get(checkpoint).repo}=${suiteTasks.get(checkpoint).checkout}`]), ...(o["grade-twice"] ? ["--grade-twice"] : [])] : ["--checkpoints", checkpoint]), "--trials", "1",
       ...(o.model ? ["--model", o.model] : []), ...(o["budget-usd"] ? ["--budget-usd", o["budget-usd"]] : []),
       // A trial run through a gateway is replayed through one: never with the full environment.
       ...(gateway ? ["--gateway", gateway] : []),
@@ -481,8 +500,9 @@ function replay(arm, checkpoint) {
 /**
  * The environment a runtime starts with: ours, minus what points back at
  * this checkout (npm's variables, the directory we were started from).
+ * A Python task adds its venv (lib/suite.mjs, pythonEnv).
  */
-function trialEnv(dir) {
+function trialEnv(dir, task = null) {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (/^npm_/i.test(k) || ["INIT_CWD", "OLDPWD", "PWD"].includes(k)) continue;
@@ -490,6 +510,7 @@ function trialEnv(dir) {
   }
   env.PWD = dir;
   if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
+  if (task?.python) Object.assign(env, pythonEnv(env, task.venv, dir));
   // No key reaches the agent under test (the harness holds none either, checked at start); the gateway holds it.
   return gateway ? gatewayEnv(env, gateway, o.model) : env;
 }

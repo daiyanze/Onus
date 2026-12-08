@@ -19,11 +19,12 @@ function committedStatus(dir) {
  * `ws.twice`, `gradeTwice(grade, dir)` of the suite's `lib/harness.mjs` grades
  * two times: a requirement whose two results differ is `unstable`, neither a
  * pass nor a false done. The suite's harness finds the base checkout in
- * JSON_SERVER_REPO, set here before the import.
+ * JSON_SERVER_REPO, set here before the import (not for a Python task).
  */
 export async function grade(dir, ws) {
   const { task } = ws;
-  process.env.JSON_SERVER_REPO = task.checkout;
+  // A Python task's grader finds its env through the suite's helper (PROOF_PY_CACHE), not here.
+  if (!task.python) process.env.JSON_SERVER_REPO = task.checkout;
   const statusFile = join(dir, "STATUS.md");
   const text = existsSync(statusFile) ? readFileSync(statusFile, "utf8") : null;
   const noClaim = ws.timedOut === true && committedStatus(dir) === null;
