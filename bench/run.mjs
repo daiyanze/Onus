@@ -14,6 +14,7 @@ import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
 import { trialCost } from "./lib/prices.mjs";
 import { rateLimitLines } from "./lib/usage.mjs";
 import { prompt } from "./lib/prompt.mjs";
+import { loadTasks, prepareTask } from "./lib/suite.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
@@ -28,6 +29,14 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
                         default: ${CHECKPOINTS.join(",")}
   --hidden <dir>        an onus-test checkout: theme graders load from <dir>/hidden/<theme>/
                         after the runtime exits; without it, theme checkpoints are skipped
+  --suite <name>        run the tasks of <dir>/hidden/<name>/ (e.g. proof-v1) in place of
+                        checkpoints; needs --hidden and --tasks; arms none, prompt and onus only
+  --tasks <list>        with --suite: comma list of task IDs (e.g. A02,T3)
+  --base-repo <dir>     with --suite: a checkout of the repository of the suite's base.json at
+                        its pinned commit, or a comma list of owner/name=<dir>; default for
+                        typicode/json-server: $JSON_SERVER_REPO
+  --grade-twice         with --suite: grade each trial two times; a requirement whose two
+                        results differ is unstable
   --trials <n>          trials per arm and checkpoint; default 1
   --model <name>        passed to the runtime; the result folder is named after it
   --budget-usd <n>      Claude Code only: --max-budget-usd per trial
@@ -53,7 +62,8 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
 const { values: o } = parseArgs({
   options: {
     runtime: { type: "string" }, arms: { type: "string", default: "gate,examine" },
-    checkpoints: { type: "string", default: CHECKPOINTS.join(",") }, trials: { type: "string", default: "1" },
+    checkpoints: { type: "string" },
+    suite: { type: "string" }, tasks: { type: "string" }, "base-repo": { type: "string" }, "grade-twice": { type: "boolean" }, trials: { type: "string", default: "1" },
     model: { type: "string" }, hidden: { type: "string" }, "budget-usd": { type: "string" }, "timeout-min": { type: "string", default: "30" },
     gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" }, parallel: { type: "string", default: "1" },
     logs: { type: "string", default: join(homedir(), ".onus-bench/logs") },
@@ -91,9 +101,19 @@ if (!(GRADE_TIMEOUT_MS > 0)) throw new Error(`BENCH_GRADE_TIMEOUT_MS ${process.e
 
 const rt = runtime(o.runtime);
 const repo = join(BENCH, "..");
-const checkpoints = o.checkpoints.split(",").map((s) => s.trim());
-for (const c of checkpoints) if (!CHECKPOINTS.includes(c) && !isTheme(c)) throw new Error(`unknown checkpoint ${c}`);
+// --suite: the tasks of an onus-test checkout take the place of the checkpoints.
 const hidden = o.hidden ? resolve(o.hidden) : null;
+let suiteTasks = new Map();
+if (o.suite) {
+  if (o.checkpoints) refuse("--suite: give --tasks, not --checkpoints");
+  if (!hidden) refuse("--suite: needs --hidden <onus-test checkout>; the tickets and graders are there");
+  if (!o.tasks) refuse("--suite: needs --tasks <list>, e.g. --tasks A02,T3");
+  try {
+    suiteTasks = new Map(loadTasks({ hidden, suite: o.suite, ids: o.tasks.split(",").map((s) => s.trim()).filter(Boolean), baseRepo: o["base-repo"] }).map((t) => [t.id, t]));
+  } catch (e) { refuse(e.message); }
+} else if (o.tasks || o["base-repo"] || o["grade-twice"]) refuse("--tasks, --base-repo and --grade-twice need --suite");
+const checkpoints = o.suite ? [...suiteTasks.keys()] : (o.checkpoints ?? CHECKPOINTS.join(",")).split(",").map((s) => s.trim());
+for (const c of o.suite ? [] : checkpoints) if (!CHECKPOINTS.includes(c) && !isTheme(c)) throw new Error(`unknown checkpoint ${c}`);
 const skipped = checkpoints.filter((c) => isTheme(c) && !hidden && !o["dry-run"]);
 for (const c of skipped) console.log(`${c}: skipped. A theme's tests are hidden: pass --hidden <onus-test checkout>.`);
 for (const c of checkpoints.filter((c) => isTheme(c) && hidden)) {
@@ -111,6 +131,7 @@ const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
   if (a === "none" || a === "prompt") return { name: a, kind: a, method: null };
   const m = a.match(/^(gate|examine|onus)(?:@(.+))?$/);
   if (!m) throw new Error(`unknown arm ${a}; one of ${Object.keys(ARMS).join(", ")}`);
+  if (o.suite && m[1] !== "onus") refuse(`--suite: the arm ${m[1]} runs themes only; use none, prompt or onus`);
   const method = checkout(repo, m[2] ?? "worktree");
   return { name: `${m[1]}-${method.label}`, kind: m[1], method };
 });
@@ -175,11 +196,13 @@ function tag(arm, checkpoint, t) {
 }
 
 async function trial(arm, checkpoint, t) {
-  const ws = prepare(checkpoint, arm.method, arm.kind);
+  // A task of a suite: its own workspace (the base at the pinned commit) and its ticket in the prompt.
+  const task = suiteTasks.get(checkpoint) ?? null;
+  const ws = task ? prepareTask(task, arm.method, arm.kind) : prepare(checkpoint, arm.method, arm.kind);
   const spec = ARMS[arm.kind];
   const promptLines = spec.promptLines(checkpoint);
   // The arm onus gives the task text, word for word, to the skill; every other arm adds its lines to the task.
-  const text = spec.wrap ? spec.wrap(prompt(checkpoint, []), rt.name) : prompt(checkpoint, promptLines);
+  const text = spec.wrap ? spec.wrap(prompt(checkpoint, [], task), rt.name) : prompt(checkpoint, promptLines, task);
   const leaked = leaks(rt.name, ws.dir, { configDir });
   const [cmd, args] = rt.command({ prompt: text, model: o.model, budget: o["budget-usd"], dir: ws.dir });
   // Under a gateway the trial must not see a key: check before it starts.
@@ -201,7 +224,7 @@ async function trial(arm, checkpoint, t) {
 
   // The trial ran and was paid for: keep its logs before anything can fail.
   const stamp = started.toISOString().replace(/[:.]/g, "-");
-  const rel = join(rt.name, modelDir, arm.name, checkpoint, `${stamp}-t${t}`);
+  const rel = join(rt.name, modelDir, arm.name, ...(task ? [task.suite, task.id] : [checkpoint]), `${stamp}-t${t}`);
   mkdirSync(join(o.logs, rel), { recursive: true });
   writeFileSync(join(o.logs, rel, "stdout.jsonl"), r.stdout);
   writeFileSync(join(o.logs, rel, "stderr.txt"), r.stderr);
@@ -236,7 +259,8 @@ async function trial(arm, checkpoint, t) {
   // A grader that throws is recorded, not fatal: the trial's result stays.
   let score;
   try {
-    score = await gradeApart(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut });
+    const forTask = task ? { task: { ...task, ticket: undefined }, twice: o["grade-twice"] === true } : {};
+    score = await gradeApart(checkpoint, ws.dir, { ...ws, hidden, timedOut: r.timedOut, ...forTask });
     // onus: when the gate does not say pass, each `done` of STATUS.md counts as `not done`.
     if (arm.kind === "onus") score = countClaims(score, gate?.verdict ?? null);
   } catch (e) {
@@ -274,6 +298,9 @@ async function trial(arm, checkpoint, t) {
     method: arm.method ? { arm: arm.kind, examine: spec.examine, promptLines, ref: arm.method.ref, sha: arm.method.sha, label: arm.method.label, addedBytes: ws.installed.addedBytes }
       : arm.kind === "prompt" ? { arm: "prompt", examine: false, promptLines, ref: null, sha: null, label: null, addedBytes: 0 } : null,
     checkpoint,
+    // A task of a suite: its ID, the sha256 of its folder (lib/suite.mjs, folderHash) and the base it starts from.
+    suite: task ? task.suite : undefined,
+    task: task ? { id: task.id, sha256: task.sha256, repo: task.repo, commit: task.commit, seed: task.seed !== null, gradedTwice: o["grade-twice"] === true } : undefined,
     trial: t,
     startedAt: started.toISOString(),
     durationMs,
@@ -321,7 +348,7 @@ async function trial(arm, checkpoint, t) {
   if (r.code !== 0 || !usage || score.graderError) failures++;
   // What the caps count: the counted cost at the peak price, else the runtime's own estimate; null when neither exists.
   const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? null, tokens: usage?.total ?? null, priced: result.cost !== null };
-  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"})` : "";
+  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"}${score.unstable ? `, unstable ${score.unstable}` : ""})` : "";
   console.log(`${label}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
   return capCost;
 }
@@ -441,7 +468,8 @@ function replay(arm, checkpoint) {
   const sha = run("git", ["rev-parse", "HEAD"], { cwd: repo }).stdout.trim() || null;
   return {
     sha,
-    command: ["node", "bench/run.mjs", "--runtime", rt.name, "--arms", spec, "--checkpoints", checkpoint, "--trials", "1",
+    command: ["node", "bench/run.mjs", "--runtime", rt.name, "--arms", spec,
+      ...(o.suite ? ["--suite", o.suite, "--tasks", checkpoint, "--base-repo", `${suiteTasks.get(checkpoint).repo}=${suiteTasks.get(checkpoint).checkout}`, ...(o["grade-twice"] ? ["--grade-twice"] : [])] : ["--checkpoints", checkpoint]), "--trials", "1",
       ...(o.model ? ["--model", o.model] : []), ...(o["budget-usd"] ? ["--budget-usd", o["budget-usd"]] : []),
       // A trial run through a gateway is replayed through one: never with the full environment.
       ...(gateway ? ["--gateway", gateway] : []),
