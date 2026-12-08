@@ -4,6 +4,7 @@
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus examine <sprint> --base <ref> [--setup "<command>"]  the examiner on the diff from <ref>: $ONUS_EXAMINER (a shell command, the prompt in $ONUS_PROMPT), else a subagent
+//   onus examine <sprint> --drop "<finding>" --why <word>      a finding that is not kept: one line in evidence/<sprint>/examine.md (words: not-true, no-check, out-of-request)
 //   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
@@ -808,7 +809,34 @@ export function examine(root, sprint, { base, command = null, setup = null, time
   return { ...p, report, command, exit, written, ok: !command || exit === 0 };
 }
 
+/** The words of a finding that is not kept: not true; true, and no check can fail for it; out of the request. */
+export const DROP_WORDS = ["not-true", "no-check", "out-of-request"];
+
+/**
+ * `onus examine <sprint> --drop "<finding>" --why <word>`: one line in evidence/<sprint>/examine.md for a finding that
+ * is not kept. A word that is not one of DROP_WORDS, or a finding that is empty or not one line, is refused, and the
+ * file does not change.
+ */
+export function dropFinding(root, sprint, finding, why) {
+  if (!DROP_WORDS.includes(why)) throw new Stop(`--why ${why ?? "(none)"}: the word is one of ${DROP_WORDS.join(", ")}`);
+  const text = (finding ?? "").trim();
+  if (!text || /[\r\n]/.test(text)) throw new Stop("--drop needs the finding in one line");
+  const file = join(root, "evidence", sprint, "examine.md");
+  mkdirSync(dirname(file), { recursive: true });
+  const was = existsSync(file) ? readFileSync(file, "utf8") : `# Examine: ${sprint}\n\n`;
+  const line = `- Dropped (${why}): ${text}`;
+  writeFileSync(file, `${was}${was && !was.endsWith("\n") ? "\n" : ""}${line}\n`);
+  return { file, line };
+}
+
 export function main(command, args, root, timeoutMs) {
+  if (command === "examine" && args.includes("--drop")) {
+    const finding = flag(args, "--drop"), why = flag(args, "--why"), [sprint] = args;
+    if (!sprint || args.length !== 1) throw new Stop("usage: onus examine <sprint> --drop \"<finding>\" --why not-true|no-check|out-of-request");
+    dropFinding(root, sprint, finding, why);
+    console.log(`examine: dropped (${why}). Evidence: evidence/${sprint}/examine.md`);
+    return 0;
+  }
   if (command === "examine") {
     const base = flag(args, "--base"), setup = flag(args, "--setup"), [sprint] = args;
     if (!base || !sprint) throw new Stop("usage: onus examine <sprint> --base <ref> [--setup \"<command>\"]   the examiner is $ONUS_EXAMINER, else a subagent");
