@@ -65,6 +65,11 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
 | `onus workflow <file>` | Check a workflow file: five parts, a proof that can fail, a `Reply` of 6 lines at most |
 
+A cloud session (Claude Code on the web) keeps only the transcript of the main session, not the
+subagent transcripts. Thus `onus tokens` on it gives only the lead: all the tokens are in the row
+`Writer`, and `Author` and `Cross-examination` show 0. These zeros do not mean that the subagents
+cost nothing.
+
 ## Workflows
 
 A workflow is an opinion about one kind of work. The steps are the same; the proof differs. Each is

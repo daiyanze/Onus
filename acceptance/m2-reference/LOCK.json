@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "sprint": "m2-reference",
+  "request": "Sprint M2 of docs/plans/assurance-layer.md, revision 12, part C, item 5 (issue #352). Base branch: sprint/M2.\n\n5. The reference says that a cloud session keeps no subagent transcript, so `onus tokens` gives only the lead there.\n\nAlso:\n- No check runs the whole test command. `npm run check`, `npm test` and `npm run test:bench` pass. No new skill, no new dependency.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 187 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 750.30075\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 188 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 266.258458\n  type: 'test'\n  ...\n1..188\n# tests 188\n# suites 0\n# pass 187\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 35218.47625"
+  },
+  "files": {
+    "1-cloud-lead.mjs": "c05f9e468232518f01e6d8f272e0f1cdf6b4411c006bda9285ef25417b34e1b1",
+    "COVERAGE.md": "cc9df5714df1951335b61e233a2ddfe183d6506dfa9d991fd52f7270f16f8c6e",
+    "REQUEST.md": "c8792a04e8bec845480a3b8c286f57c00443e188c816be6054fff0615d2f1872"
+  },
+  "checks": [
+    {
+      "file": "1-cloud-lead.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no paragraph or table row of docs/reference.md names a cloud session, `onus tokens`, the subagent transcripts and the lead together"
+    }
+  ],
+  "added": []
+}
