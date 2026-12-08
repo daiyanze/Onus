@@ -332,7 +332,8 @@ async function main(argv) {
     if (!sprint || !start || !resume) throw new Stop("usage: onus run <sprint> --start \"<command>\" --continue \"<command>\" [--prompt <file>] [--max <n>]");
     const prompt = promptFile ? readFileSync(promptFile, "utf8") : `Do the work of acceptance/${sprint}/REQUEST.md. \`onus verify ${sprint}\` decides when it is done.`;
     const r = run(root, sprint, { start, resume, prompt, max, verifyOptions: { timeoutMs } });
-    console.log(`onus run: ${r.result}${r.note ? ` (${r.note})` : ""} after ${r.attempts} starts. Evidence: evidence/${sprint}.md`);
+    const same = r.note === SAME_STATE; // the note of a state that passed before goes after "starts.", so the words before it stay
+    console.log(`onus run: ${r.result}${r.note && !same ? ` (${r.note})` : ""} after ${r.attempts} starts.${same ? ` (${r.note})` : ""} Evidence: evidence/${sprint}.md`);
     return r.exit;
   }
   if (MORE.includes(command)) return import("./onus-more.mjs").then((more) => more.main(command, args, root, timeoutMs));
