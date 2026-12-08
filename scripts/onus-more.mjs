@@ -433,32 +433,63 @@ export function noteFaults(root, text) {
 }
 
 /**
+ * The calls of the main session (the lead, or the writer when there is no lead), one per message id in time order,
+ * that follow a call with a `sleep` or a wait for CI (the category `ciWait` of bench/lib/token-audit.mjs).
+ */
+export function mainCallsAfterWait(files, category) {
+  const byId = new Map();
+  for (const file of files) for (const row of lines(readFileSync(file, "utf8"))) {
+    let e; try { e = JSON.parse(row); } catch { continue; }
+    if (e.type !== "assistant" || e.isSidechain || !e.message?.usage) continue;
+    const id = e.message.id ?? `main:${byId.size}`;
+    const c = byId.get(id) ?? { at: Date.parse(e.timestamp), waits: false };
+    for (const b of Array.isArray(e.message.content) ? e.message.content : []) if (b.type === "tool_use" && category(b.name, b.input, "lead") === "ciWait") c.waits = true;
+    byId.set(id, c);
+  }
+  const calls = [...byId.values()].sort((a, b) => a.at - b.at);
+  return calls.filter((c, i) => i > 0 && calls[i - 1].waits).length;
+}
+
+/**
  * The token report of one sprint, from Claude Code transcripts: a row for each part, with its weighted tokens,
- * its share, and what it bought. A part with tokens and nothing bought is marked `waste?`.
+ * raw tokens, model calls, share, and what it bought. A part with tokens and nothing bought is marked `waste?`.
+ * Each subagent with no row of its own is in "Other subagents"; the total is the sum of the rows. Below the
+ * table: the rework, with no share, and the waits.
  */
 export async function tokens(root, sprint, files) {
-  const { auditFiles } = await import("../bench/lib/token-audit.mjs");
+  const { auditFiles, category, WAIT_MS } = await import("../bench/lib/token-audit.mjs");
   const a = auditFiles(files);
   const lockPath = join(root, sprintDir(sprint), "LOCK.json");
   const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, "utf8")) : { checks: [], added: [] };
   const logPath = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   const runs = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
-  const of = (role) => Math.round(a.byRole[role]?.weighted ?? 0);
-  const total = of("lead") + of("writer") + of("checks") + of("reviewer") || 1;
+  const OWN = ["lead", "writer", "checks", "reviewer"];
+  const others = Object.keys(a.byRole).filter((r) => !OWN.includes(r));
+  // [weighted, raw, model calls] of some roles. Raw = input + output + cache read + cache write.
+  const of = (...roles) => roles.map((k) => a.byRole[k]).filter(Boolean).reduce(([w, raw, n], r) => [w + r.weighted, raw + r.input + r.output.tokens + r.cacheRead + r.cacheWrite, n + r.calls], [0, 0, 0]).map(Math.round);
   const checks = lock.checks.length + lock.added.length;
   const stops = runs.filter((r) => r.result === "fail" || r.result === "blocked").length;
   const tamper = runs.filter((r) => r.result === "tamper").length;
   const rows = [
     // A Lead row only when the lead has tokens: with no writer subagent, the main session is the writer.
-    ...(of("lead") > 0 ? [["Lead", of("lead"), "the branch, the lock, the writer's start and verify", true]] : []),
+    ...(of("lead")[0] > 0 ? [["Lead", of("lead"), "the branch, the lock, the writer's start and verify", true]] : []),
     ["Writer", of("writer"), "the delivery", true],
     ["Author", of("checks"), `${checks} checks, each failing before the work`, checks > 0],
     ["Cross-examination", of("reviewer"), `${lock.added.length} findings kept as checks, ${lock.dropped ?? 0} dropped`, lock.added.length > 0],
-    ["Gate", 0, `${stops} stops where verify did not pass, ${tamper} tamper refusals`, true],
-    ["Rework (in the writer's tokens)", Math.round(a.tokensAfterFirstFailedFix), "the fixes after the first failed fix", true],
+    ["Gate", [0, 0, 0], `${stops} stops where verify did not pass, ${tamper} tamper refusals`, true],
+    ...(others.length ? [["Other subagents", of(...others), `${others.length} subagents whose role is not known`, true]] : []),
   ];
-  return ["| Part | Tokens | Share | What it bought |", "| --- | ---: | ---: | --- |",
-    ...rows.map(([part, n, bought, worth]) => `| ${part} | ${n} | ${Math.round((n / total) * 100)}% | ${bought}${n > 0 && !worth ? " `waste?`" : ""} |`)].join("\n");
+  const sum = rows.reduce((t, [, n]) => t.map((x, i) => x + n[i]), [0, 0, 0]);
+  const share = (w) => `${Math.round((w / (sum[0] || 1)) * 100)}%`;
+  const long = a.cacheAfterWait;
+  const main = a.byRole.lead ? "Lead" : "Main-session";
+  return ["| Part | Tokens | Raw tokens | Calls | Share | What it bought |", "| --- | ---: | ---: | ---: | ---: | --- |",
+    ...rows.map(([part, [w, raw, n], bought, worth]) => `| ${part} | ${w} | ${raw} | ${n} | ${share(w)} | ${bought}${w > 0 && !worth ? " \`waste?\`" : ""} |`),
+    `| Total | ${sum[0]} | ${sum[1]} | ${sum[2]} | 100% | |`,
+    "",
+    `Rework (in the writer's tokens): ${Math.round(a.tokensAfterFirstFailedFix)} weighted tokens after the first failed fix`,
+    `${main} calls after a sleep or a wait for CI: ${mainCallsAfterWait(files, category)}`,
+    `Calls after a wait longer than the cache keeps (over ${WAIT_MS / 60_000} minutes): ${long.length} calls, ${long.reduce((t, c) => t + c.cacheWrite, 0)} cache-write tokens`].join("\n");
 }
 
 /** The `.md` files under `dir`, as paths relative to `base`. */
