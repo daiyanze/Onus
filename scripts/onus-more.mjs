@@ -331,6 +331,19 @@ export function planWorkflowFaults(root, plan, name) {
   return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
 }
 
+/**
+ * The work before the plan commit (`onus verify --base`): each file outside acceptance/ that differs from the common
+ * commit with `base` to the commit before the plan commit. A file counts only when its content there is not its
+ * content at `base` (an earlier sprint merged into the base as one commit). Nothing when the plan commit is in the base.
+ */
+export function earlyWork(root, base, plan) {
+  if (isAncestor(root, plan, base)) return [];
+  const from = tryGit(root, "merge-base", base, plan);
+  if (!from) return [`no common commit with ${base}`];
+  const differs = new Set(lines(git(root, "diff", "--name-only", base, `${plan}~1`)));
+  return lines(git(root, "diff", "--name-only", from, `${plan}~1`)).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
+}
+
 /** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
 export function touched(root, base) {
   const from = tryGit(root, "merge-base", base, "HEAD");
@@ -357,7 +370,8 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     // Each lock id that the memory holds for the sprint must be a version of the lock in this history.
     const chain = memory ? lockVersions(root, sprint) : null;
     const foreign = memory ? foreignLock(memory, sprint, chain) : false;
-    const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false, fresh: true }); // onus ci runs all, always: a log in the git folder decides nothing here
+    // The base goes to verify only for a pull request that touches one sprint: with two or more, the work of one is before the plan commit of the next.
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false, fresh: true }); // onus ci runs all, always: a log in the git folder decides nothing here
     const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], refused: [], setup: null };
     const early = proof.faults;
     // A setup that fails, or a check whose run `refusal` names, proves nothing about the plan commit: fail, not tamper.

@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -126,11 +126,7 @@ function tamper(root, sprint, current, { base }) {
   const { plan, first } = chain;
   found.push(...chain.found);
   for (const f of lines(git(root, "show", "--name-only", "--format=", plan))) if (!f.startsWith("acceptance/") && f !== `.onus/workflows/${first.workflow}.md`) found.push(`the plan commit holds work: ${f}`);
-  if (base) {
-    const from = tryGit(root, "merge-base", base, plan);
-    if (!from) found.push(`no common commit with ${base}`);
-    else for (const f of lines(git(root, "diff", "--name-only", from, `${plan}~1`))) if (!f.startsWith("acceptance/")) found.push(`work before the plan commit: ${f}`);
-  }
+  if (base) found.push(...earlyWork(root, base, plan)); // onus-more.mjs
   for (const [f, hash] of Object.entries(current.files)) {
     const path = join(root, dir, f);
     if (!existsSync(path)) found.push(`deleted: ${f}`);

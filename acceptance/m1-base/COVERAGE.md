@@ -1,0 +1,3 @@
+- not covered: Build issue #350 of daiyanze/Onus: plan revision 12, part B, item 8 (`docs/plans/assurance-layer.md`).
+- not covered: The header of `.github/workflows/onus-verify.yml` is made true to this.
+- not covered: No check of this request runs the whole test command of the project (`npm test`): `--tests "npm test"` of the lock runs it.
