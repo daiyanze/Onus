@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sprint": "m2-drop",
+  "request": "Sprint M2 of docs/plans/assurance-layer.md, revision 12, part C, item 4 (issue #354). Base branch: sprint/M2.\n\n4. A finding that is not kept. `onus examine <sprint> --drop \"<the finding in one line>\" --why <word>` adds one line to `evidence/<sprint>/examine.md`. The words:\n   - `not-true`.\n   - `no-check`: true, and no check can fail for it.\n   - `out-of-request`.\n   The workflow `examine` says: each finding that is not kept gets such a line. `examine.md` has 40 lines now, so the words take the place of other lines.\n\nAlso:\n- `onus examine <sprint> --drop` three times, one for each word, gives three lines in `examine.md`. A word that is not one of the three is refused.\n- No check runs the whole test command. Each new rule in a script has a test. `npm run check`, `npm test` and `npm run test:bench` pass. `scripts/onus.mjs` stays at 360 lines or fewer; `skills/onus/workflows/examine.md` stays at 40 lines. No new skill, no new dependency.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 185 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 840.204041\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 186 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 281.701833\n  type: 'test'\n  ...\n1..186\n# tests 186\n# suites 0\n# pass 185\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 38965.214333"
+  },
+  "files": {
+    "1-drop-lines.mjs": "daf8498e62e912ce6b6c4d720962203fd6a6d06a6208217fa6267c08281b6df5",
+    "2-word-refused.mjs": "6fd1161148b81287f754a3563965110cd49d455c3f9bd38b7f6bf31ff7a3662e",
+    "3-workflow.mjs": "08651f5a125c96695d93f5bdd1dd517ce6f01f606dff3af2b1105f3085209efd",
+    "4-tests-limits.mjs": "66dc492a102aa791bba2467e905df8236da4e46b848336d176ef1c057bc8e070",
+    "COVERAGE.md": "1b1eb42e5f7e50225ac659a6d18f37a54999b8525f0d9a8060ce6b5cd64b6ffc",
+    "REQUEST.md": "aa66e1906dd70f4ab1942d3cc4963f9a75aa2b41f340766894f6817c14a094d5",
+    "lib.mjs": "f8fe78e83703ec2e13d7eb646fe3978eee090c6f5f33617f4aa854d2497b38fd"
+  },
+  "checks": [
+    {
+      "file": "1-drop-lines.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus examine s1 --drop \"the lock refuses a check with a space in its name\" --why not-true exits 1: onus: usage: onus examine <sprint> --base <ref> [--setup \"<command>\"]   the examiner is $ONUS_EXAMINER, else a subagent"
+    },
+    {
+      "file": "2-word-refused.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus examine s1 --drop \"...\" --why not-true exits 1: onus: usage: onus examine <sprint> --base <ref> [--setup \"<command>\"]   the examiner is $ONUS_EXAMINER, else a subagent"
+    },
+    {
+      "file": "3-workflow.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/workflows/examine.md does not give `onus examine <sprint> --drop`, `--why`, the word not-true, the word no-check, the word out-of-request"
+    },
+    {
+      "file": "4-tests-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no test file under scripts/ differs from HEAD"
+    }
+  ],
+  "added": []
+}

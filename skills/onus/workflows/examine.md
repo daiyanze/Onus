@@ -2,8 +2,7 @@
 
 ## When
 
-Judge work that exists: one request, or a whole sprint branch. No code
-is fixed in this workflow.
+Judge work that exists: one request, or a whole sprint branch. Fix no code.
 
 ## Proof
 
@@ -14,19 +13,20 @@ is fixed in this workflow.
 
 ## Steps
 
-1. `onus examine <sprint> --base <ref>`: `<ref>` names the diff, the
-   base of one request or the default branch for a sprint branch. The
-   prompt starts with the report of `onus probe`. With `ONUS_EXAMINER`,
-   it starts that shell command, the prompt in `$ONUS_PROMPT`. Else a
-   foreground subagent with no writer context gets the printed prompt.
+1. `onus examine <sprint> --base <ref>`, `<ref>` the base of one request
+   or the default branch for a sprint branch. `ONUS_EXAMINER` starts as a
+   shell command, the prompt in `$ONUS_PROMPT`; else a foreground subagent
+   with no writer context gets the printed prompt.
 2. The examiner reads the report of `onus probe` first, then looks for
    behaviour that no check covers, then at the code.
 3. For each finding the examiner writes one check that fails at `HEAD`.
-4. `onus lock <sprint> --add <file>` for each check. Remove the file of
-   a check that was refused. Commit `acceptance/<sprint>/`.
-5. `onus verify <sprint>`. Commit `evidence/<sprint>.md` and
-   `evidence/<sprint>/examine.md`. At most 2 rounds; a finding still
-   open after round 2 goes in the report as `not settled`.
+   A finding that is not kept gets one line, with the word `not-true`,
+   `no-check` (true, and no check can fail for it) or `out-of-request`:
+   `onus examine <sprint> --drop "<finding>" --why <word>`.
+4. `onus lock <sprint> --add <file>` for each check; remove a refused one.
+5. Commit `acceptance/<sprint>/`, then `onus verify <sprint>`. Commit
+   `evidence/<sprint>.md` and `evidence/<sprint>/examine.md`. At most 2
+   rounds; a finding open after round 2 goes in the report as `not settled`.
 
 ## Note
 
