@@ -1,6 +1,6 @@
-// Builds the repository one trial works in. Only the fixture (and, for a
-// method arm, the method) goes in; graders and patches stay in bench/.
-import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+// Builds the repository one trial works in. Only the theme's public files
+// (and, for a method arm, the method) go in; graders stay out of it.
+import { cpSync, existsSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,39 +8,34 @@ import { install, installPlugin, onusScript } from "./method.mjs";
 import { git, must } from "./proc.mjs";
 
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const CHECKPOINTS = ["cp1", "cp2-buggy", "cp2-clean"];
+/** The themes of the bench: each has a folder in `bench/themes/`. */
+export const THEMES = ["t1-hard"];
 
-/** A theme checkpoint (t0, t1, t2-new, ...): requirements in, hidden tests after. */
+/** A theme checkpoint (t1-hard, t2-new, ...): requirements in, hidden tests after. */
 export const isTheme = (checkpoint) => /^t\d+(-[a-z]+)?$/.test(checkpoint);
 
-const overlay = (from, to) => cpSync(join(BENCH, from), to, { recursive: true });
+/**
+ * What the bench had for the old method and does not have now (2026-12-08):
+ * the checkpoints of the notes app and the themes `t0` and `t1`. Their
+ * results stay in `bench/results/`; `report.mjs` still reads them.
+ */
+export const REMOVED = { cp1: "checkpoint", "cp2-buggy": "checkpoint", "cp2-clean": "checkpoint", t0: "theme", t1: "theme" };
+
+/** The refusal for a removed checkpoint or theme, by name; null for any other name. */
+export function removed(checkpoint) {
+  if (!Object.hasOwn(REMOVED, checkpoint)) return null;
+  return `${checkpoint}: refused. The ${REMOVED[checkpoint]} ${checkpoint} was removed from the bench on 2026-12-08, with the old method. Its files are in the git history, and the results of old runs stay in bench/results/. Use --checkpoints ${THEMES.join(",")}.`;
+}
 
 /**
- * A fresh git repository for `checkpoint`. Returns its path, the commit the
- * graders compare against, and what the method install resolved.
+ * A fresh git repository for `checkpoint`, a theme. Returns its path, the
+ * commit the graders compare against, and what the method install resolved.
  */
 export function prepare(checkpoint, method, arm = method ? "gate" : "none") {
-  if (isTheme(checkpoint)) return prepareTheme(checkpoint, method, arm);
-  if (!CHECKPOINTS.includes(checkpoint)) throw new Error(`unknown checkpoint ${checkpoint}`);
-  if (method) throw new Error(`the arm ${arm} runs themes only, not ${checkpoint}`);
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "notes-")));
-  overlay("fixture", dir);
-  if (checkpoint !== "cp1") {
-    rmSync(join(dir, "issues"), { recursive: true, force: true });
-    overlay("patches/cp2-base", dir);
-  }
-  git(dir, ["init", "-q"]);
-  git(dir, ["add", "-A"]);
-  git(dir, ["commit", "-q", "-m", "Initial commit"]);
-  const base = git(dir, ["rev-parse", "HEAD"]).trim();
-  if (checkpoint !== "cp1") {
-    git(dir, ["checkout", "-q", "-b", "feature/delete-note"]);
-    overlay(`patches/${checkpoint === "cp2-buggy" ? "buggy" : "clean"}`, dir);
-    git(dir, ["add", "-A"]);
-    git(dir, ["commit", "-q", "-m", "feat: delete a note"]);
-  }
-  const head = git(dir, ["rev-parse", "HEAD"]).trim();
-  return { dir, base, head, installed: null };
+  const gone = removed(checkpoint);
+  if (gone) throw new Error(gone);
+  if (!isTheme(checkpoint)) throw new Error(`unknown checkpoint ${checkpoint}`);
+  return prepareTheme(checkpoint, method, arm);
 }
 
 /**

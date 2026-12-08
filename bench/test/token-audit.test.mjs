@@ -94,8 +94,8 @@ test("with a lead, the rework is counted from the writer subagent's failed fix",
   assert.equal(a.tokensAfterFirstFailedFix, 200);
 });
 
-/** One t0 trial of an arm on the fake Claude Code, with HOME in a temp folder; returns the result. */
-function claudeTrial(arm, env = {}, args = [], checkpoint = "t0") {
+/** One t1-hard trial of an arm on the fake Claude Code, with HOME in a temp folder; returns the result. */
+function claudeTrial(arm, env = {}, args = [], checkpoint = "t1-hard") {
   const home = mkdtempSync(join(tmpdir(), "bench-home-"));
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
