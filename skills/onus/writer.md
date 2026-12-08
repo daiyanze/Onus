@@ -16,7 +16,8 @@ a choice open, choose, and write the choice and its reason in the PR.
    that you think is wrong stays as it is: finish the others, then do what
    `onus verify` says about a criterion that cannot be met.
 3. **Verify.** Commit the work, then run `onus verify <sprint>`. Fix what
-   did not pass and run it again, until it passes. Then commit
+   did not pass and run it again, until it passes. Do not run the checks
+   of other sprints: the CI of `main` runs them. Then commit
    `evidence/<sprint>.md`, and the pictures beside it when there are some.
 4. **Deliver.** Push and open a PR to the base branch. The body holds the
    last line of `onus verify` and each choice with its reason. The evidence

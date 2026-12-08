@@ -48,9 +48,9 @@ test("onus-verify.yml: the probe step gives --base, --blocks and --setup to onus
   }
 });
 
-test("onus.yml: probe is on, and the setup links the packages of ONUS_ROOT or installs them", () => {
+test("onus.yml: probe is off, and the setup links the packages of ONUS_ROOT or installs them", () => {
   const job = Object.values(wf("onus.yml").jobs).find((j) => /onus-verify\.yml$/.test(j.uses));
-  assert.equal(job.with.probe, true);
+  assert.ok(!("probe" in job.with), "onus.yml sets probe");
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-wf-")));
   try {
     const bin = join(tmp, "bin"), root = join(tmp, "root"), log = join(tmp, "npm.log");
@@ -70,4 +70,9 @@ test("onus.yml: probe is on, and the setup links the packages of ONUS_ROOT or in
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("check.yml: the history step runs only for a push to main and a pull request to main", () => {
+  const step = wf("check.yml").jobs.node.steps.find((s) => s.name === "Each locked check of each sprint still passes");
+  assert.equal(step.if, "github.ref == 'refs/heads/main' || github.base_ref == 'main'");
 });
