@@ -12,6 +12,11 @@ root when the file is there, else the plugin folder, two folders up.
 
 ## Steps
 
+Do every step, in order, for every request, a small one too. The author
+is a subagent even when the work takes a few lines: a check that the
+writer's own context writes proves nothing. Work without the lock and
+`onus verify` is not done. A step you cannot do: stop and report which.
+
 1. **Branch.** A session that starts on a sprint branch runs `onus status`
    first. Give the work a short name, `<sprint>` (lower case, no spaces).
    Make the branch `onus/<sprint>` from the base branch.
@@ -42,8 +47,8 @@ root when the file is there, else the plugin folder, two folders up.
    workflow file, the approach file (or "no approach") and `writer.md`. One
    writer at a time. Start it in the foreground, or start it and end the
    turn: the runtime gives its report. Do not poll with `sleep`. With no
-   subagent tool, start it in a new session, as step 3 says. Neither way
-   works: follow `writer.md` yourself.
+   subagent tool, start it in a new session, as step 3 says. Only when
+   neither way works: follow `writer.md` yourself.
 6. **Verify.** When the writer reports, run `onus verify <sprint>` yourself.
 7. **Again.** `onus verify` does not pass: continue the same writer where
    the runtime can; give it the result line and the evidence file's path.
