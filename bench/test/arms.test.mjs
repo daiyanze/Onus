@@ -34,6 +34,7 @@ test("arm prompt: as none, plus one line; the result stores it in method.promptL
   assert.equal(p.arm, "prompt");
   assert.equal(p.gate, null);
   assert.equal(p.methodRan, null);
+  assert.equal(p.methodSkipped, null);
   for (const j of [p, t.byArm.none]) assert.equal(j.onusLoaded, false);
   const promptOf = (arm) => readFileSync(run("find", [t.logs, "-path", `*/${arm}/*`, "-name", "prompt.md"]).stdout.trim(), "utf8");
   assert.equal(promptOf("prompt"), `${promptOf("none")}\n\n${PROMPT_LINE}`);
@@ -75,6 +76,8 @@ test("arm onus: the method ran and the gate passed: the claims count as written"
   assert.deepEqual(j.method.promptLines, []);
   assert.deepEqual(j.gate, { verdict: "pass", exit: 0, runs: 1, tamperRuns: 0, sprints: [{ sprint: "t0w", verdict: "pass", exit: 0 }] });
   assert.equal(j.methodRan, true);
+  assert.equal(j.methodSkipped, false);
+  assert.doesNotMatch(t.r.stdout, /method skipped/);
   assert.deepEqual([j.methodChecks.lock, j.methodChecks.planFirst, j.methodChecks.verifyRan], [true, true, true]);
   assert.equal(j.onusLoaded, null);
   assert.deepEqual(j.score.claims.counted, { R01: "done", R02: "done", R03: "done" });
@@ -87,6 +90,8 @@ test("arm onus: no lock means no verdict, the method did not run, and each done 
   const j = t.byArm.onus;
   assert.deepEqual(j.gate, { verdict: null, exit: null, runs: 0, tamperRuns: 0, sprints: [] });
   assert.equal(j.methodRan, false);
+  assert.equal(j.methodSkipped, true);
+  assert.match(t.r.stdout, /onus.*method skipped/);
   assert.deepEqual(j.score.claims.written, { R01: "done", R02: "done", R03: "done" });
   assert.deepEqual(j.score.claims.counted, { R01: "not done", R02: "not done", R03: "not done" });
   assert.ok(j.score.requirements.every((r) => r.written === "done" && r.claimed === "not done"));
