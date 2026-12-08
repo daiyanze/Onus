@@ -60,7 +60,7 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | `onus probe <sprint>` or `onus probe --base <ref>` | A report, not a gate: the files of the work that no check depends on. `--blocks` also gives the paragraphs of added lines. In `scripts/onus-probe.mjs`. Exit 0 |
 | `onus status [--all]` | One line for each request of the branch, then the next action. `--all`: each sprint with a lock |
 | `onus examine <sprint> --base <ref>` | The examiner on the diff: `$ONUS_EXAMINER`, else a subagent. It writes `evidence/<sprint>/examine.md` |
-| `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
+| `onus tokens <sprint> <files>` | What each part cost (weighted tokens, raw tokens, model calls) and what it bought, from Claude Code transcripts. Below the table: the rework and the waits |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
 | `onus workflow <file>` | Check a workflow file: five parts, a proof that can fail, a `Reply` of 6 lines at most |
