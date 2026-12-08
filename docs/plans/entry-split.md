@@ -10,11 +10,16 @@ Source: `main` at `88dfa61`, v0.20.0.
 
 | Entry | What it does | Who does the work |
 | --- | --- | --- |
-| `/onus "<request>"` | Acceptance only: the branch, the author's checks, `onus lock`, the plan commit; after the work, `onus verify`, the evidence and the page of `onus brief` | The session itself, in its own way, or with the skill that the person names (for example pstack) |
+| `/onus "<request>"` | Acceptance only: the branch, the author's checks, `onus lock`, the plan commit. Then the turn ends. It sets a rule for the session: each later task is accepted in the same way, and ends with `onus verify` and a report | Another skill (for example pstack) or `/goal`, in a later turn or beside `/onus` |
 | `/onus omni "<request>"` | All that `/onus` does today: the above, and the lead and writer, the continue of the writer, the merge | The writer subagent of Onus |
 
-`/onus` says what "done" is and proves it. `/onus omni` also says how
-the work is done.
+`/onus` says what "done" is and proves it. It works with other skills
+and does no work itself. `/onus omni` also does the work.
+
+With `/goal`: a person who gives `/goal` and `/onus` together wants the
+work to go on. `/onus` locks the checks, and the goal keeps the session
+on the work until `onus verify` passes. The loop comes from `/goal`, not
+from Onus.
 
 ## Why it can work
 
@@ -30,11 +35,19 @@ the work is done.
 ## What changes
 
 1. `skills/onus/SKILL.md` keeps steps 1 to 4 (branch, workflow, author,
-   lock) and the part "The author's brief". A new step, "Hand over": the
-   checks are locked; do the work on `onus/<sprint>`; do not change
-   `acceptance/<sprint>/`; the work is done when `onus verify <sprint>`
-   prints `pass`. The last step runs `onus verify` and puts the page of
-   `onus brief` first in the PR body.
+   lock) and the part "The author's brief". A new step, "Hand over":
+   - Do not start the work. Say the branch, the checks and the command
+     that proves done, then end the turn. When a goal (`/goal`) is set
+     in the session, go on with the work under the goal.
+   - The rule for the rest of the session: the work is on
+     `onus/<sprint>`; nobody changes `acceptance/<sprint>/`; the work is
+     done only when `onus verify <sprint>` prints `pass`.
+   - Each later task in the session is accepted in the same way: steps
+     1 to 4 for it first (its own `<sprint>`), then the work, then
+     `onus verify`.
+   - Each task ends with a report: the result line of `onus verify`,
+     the path of the evidence, and the page of `onus brief` first in the
+     PR body.
 2. A new file `skills/onus/omni.md`, beside `SKILL.md` as `writer.md` is.
    It holds steps 5 to 8 of today (writer, verify, again, merge), with
    no change of meaning. `SKILL.md` says: when the request starts with
@@ -71,13 +84,11 @@ Each place that measures or builds with the full flow must say
   other reason gets a line marked "not approved", named first in the
   sprint note.
 
-## Open
-
-- **After the lock, does `/onus` do the work?**
-  - A (proposed): yes, in the session's own way or with the skill that
-    the person names. One command does the request, also with no other
-    skill.
-  - B: no. The turn ends, and the person starts another skill.
+- **`/onus` does not do the work** (owner, chat, 2026-12-08). It gives
+  the acceptance to other skills. Only `/onus omni` goes on with the
+  work. With `/goal` and `/onus` together, the goal goes on with it.
+  Each later task in the session is accepted in the same way and ends
+  with a report.
 
 ## Rules, written now
 
@@ -86,6 +97,11 @@ Each place that measures or builds with the full flow must say
 | A fixture run of `/onus` | A writer subagent starts | M4 is not done |
 | `omni.md` against steps 5 to 8 of today, line by line | A line changes its meaning | Put the old words back |
 | A real run: `/onus`, then a session that writes no code | The Stop hook lets it stop | Fix this first; build nothing more |
+| A real run: `/onus`, then a second task in the same session | The second task has no lock or no report | The words of "Hand over" fail; fix them first |
+
+What no script can prove: that a later task on a branch that is not
+`onus/<sprint>` keeps the rule. The Stop hook acts only on such a
+branch. Only the words of the skill hold it there.
 
 ## Not in M4
 
