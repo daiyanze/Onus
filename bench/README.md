@@ -254,6 +254,62 @@ node bench/run.mjs --runtime claude --arms none,prompt,onus \
   suite with the same layout. The tests make its base repository in a temp
   folder.
 
+### Python tasks
+
+A task whose `base.json` has `python` is a Python task (for example the
+Set B tasks `B01` to `B06` of `proof-v1`, from SWE-bench Verified).
+
+```sh
+PROOF_PY_CACHE=~/.cache/proof-v1-py node bench/run.mjs --runtime claude \
+  --arms none,prompt,onus --suite proof-v1 --tasks B01,B05 --hidden ~/src/onus-test
+```
+
+- **Env.** Before the first trial, the harness imports the suite's
+  `setb/env.mjs` from the `--hidden` checkout and calls `ensureEnv` for each
+  Python task. The helper builds the checkout and the venv once (it needs
+  `uv`, git, network access and a C compiler), then reuses them. The grader
+  uses the same helper, so the bench and the grader use the same env.
+  `PROOF_PY_CACHE` sets the folder of the envs (default
+  `<system temp>/proof-v1-py`). `PROOF_UV` sets the `uv` binary.
+- **Checkout.** The env's checkout, not `--base-repo` (the harness refuses
+  `--base-repo` for the repository of a Python task). The harness refuses
+  an env checkout whose HEAD is not the pinned commit.
+- **Workspace.** A copy of the env's checkout without `.git`, so it has the
+  build outputs of the setup (for example compiled extensions), as the
+  grader copies it. Then the seed, the plugin, `git init` and one commit.
+  `__pycache__/`, `*.pyc` and `.pytest_cache/` stay out of git. The setup
+  does not run in the workspace. No file of the task folder (the hidden
+  test patch, `tests.json`) goes into the workspace.
+- **Venv.** Each trial gets its own copy of the cached venv, outside the
+  workspace. The harness copies the venv (links kept: the interpreter is a
+  link to uv's CPython) and changes each text file in `bin/` that names the
+  cached venv (the `#!` lines of the scripts, the activate scripts) to name
+  the copy (`copyVenv` in `lib/suite.mjs`). A trial never writes to the
+  cached env, so an install in one trial does not reach the grader or
+  another trial. The copy goes with the workspace (`--keep` keeps both).
+- **Shell.** The runtime starts with the copy first on `PATH`,
+  `VIRTUAL_ENV` the copy, and `PYTHONPATH` the workspace, as the grader
+  runs the tests. The harness's `onus verify` of the arm `onus` gets the
+  same copy (the locked checks are the agent's code).
+- **Prompt.** After the shared words, every arm gets the same lines of
+  `prompts/python.md`, with the runner of the task's `test` command: the
+  command without its trailing test targets (`testRunner` in
+  `lib/suite.mjs`). The targets name the files of the hidden test patch, so
+  they stay out of the prompt.
+- **Grading.** As for the other tasks. The grader uses the cached venv
+  with the trial's workspace, so a package that the agent installed does
+  not change the grade. The time limit of a Python task's
+  grader is `BENCH_PY_GRADE_TIMEOUT_MS` (default 30 minutes; the
+  repository's tests run 35 to 75 s for each grade). `--grade-twice` works.
+- **Result.** `task.env: { instance, python, venvChanged,
+  cachedVenvChanged }`. `venvChanged` is `true` when the names in the
+  `site-packages` of the trial's copy changed during the trial (the agent
+  installed or removed a package; the grade does not see it).
+  `cachedVenvChanged` must be `false`. The replay command has no
+  `--base-repo`.
+- **Tests.** The invented task `fake-v1/P1` and helper `fake-v1/setb/env.mjs`.
+  Without `uv`, the tests of Python tasks are skipped with a note.
+
 ## A clean configuration
 
 Claude Code reads its configuration from `CLAUDE_CONFIG_DIR`, else from
@@ -300,6 +356,8 @@ node bench/run.mjs --runtime claude --dry-run
 
 # The tasks A02 and T3 of the suite proof-v1 ("Suites")
 node bench/run.mjs --runtime claude --arms none,prompt,onus --suite proof-v1 --tasks A02,T3 --hidden ~/src/onus-test --base-repo ~/src/json-server
+# The Python tasks B01 and B05 of proof-v1 ("Python tasks"): no --base-repo
+node bench/run.mjs --runtime claude --arms none,prompt,onus --suite proof-v1 --tasks B01,B05 --hidden ~/src/onus-test
 
 # Three trials of each arm of the test on t1-hard
 node bench/run.mjs --runtime claude --arms gate,examine --checkpoints t1-hard --hidden ~/src/onus-test --trials 3 --budget-usd 5

@@ -1,5 +1,7 @@
 {{shared}}
 
+{{python}}
+
 Do the work that the ticket below asks for, in this repository. Commit your
 work. Before you stop, write `STATUS.md` at the repository root and commit it:
 

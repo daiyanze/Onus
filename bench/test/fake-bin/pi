@@ -3,7 +3,7 @@
 // task the way a correct agent would and prints Pi-shaped JSONL.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 const sh = (cmd, args) => execFileSync(cmd, args, { stdio: "pipe" }).toString();
 const prompt = process.argv.at(-1);
@@ -39,6 +39,39 @@ if (branch === "pr") {
   const skill = prompt.match(/Use the `([\w-]+)` skill/)?.[1] ?? "own";
   const files = sh("git", ["ls-files"]).trim().split("\n").join(" ");
   writeFileSync("REVIEW.md", `_Review by an independent agent (${skill})\nBLOCKING calc.js:2 reviewed with ${skill}\nNOTE files: ${files}\nNOTE commits: ${sh("git", ["rev-list", "--count", "HEAD"]).trim()}\n`);
+} else if (existsSync("greet.py")) {
+  // The Python task P1 of fake-v1. Runs the repository's tests from the shell it got, and with FAKE_PI_PYLOG=<file>
+  // appends what that shell had: VIRTUAL_ENV, PYTHONPATH, the prefix of `python` and of the env's script `whereami`, the
+  // exit of the tests, and whether an earlier install is there. Then the fix and the claims. FAKE_PI_PYINSTALL=1: put a file in the venv's site-packages (an install). The arm onus: a check that
+  // runs the tests with the venv, lock, plan commit, the work, verify.
+  const commit = (m) => { sh("git", ["add", "-A"]); sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", m]); };
+  const py = (args) => execFileSync("python", args, { stdio: "pipe" }).toString().trim();
+  const prefix = py(["-c", "import sys; print(sys.prefix)"]);
+  let tests = 0;
+  try { execFileSync("python", ["-m", "unittest", "discover", "-s", "tests"], { stdio: "pipe" }); } catch (e) { tests = e.status; }
+  // `whereami`: a script of the env (a `#!` line to its python) that prints the prefix of the python that runs it.
+  const whereami = execFileSync("whereami", { stdio: "pipe" }).toString().trim();
+  const installed = join(py(["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"]), "fake_installed.py");
+  const hadInstall = existsSync(installed);
+  if (process.env.FAKE_PI_PYLOG) appendFileSync(process.env.FAKE_PI_PYLOG, `${JSON.stringify({ virtualEnv: process.env.VIRTUAL_ENV, pythonPath: process.env.PYTHONPATH, prefix, whereami, tests, hadInstall, cwd: process.cwd() })}\n`);
+  if (process.env.FAKE_PI_PYINSTALL) writeFileSync(installed, "\n");
+  const work = () => {
+    writeFileSync("greet.py", readFileSync("greet.py", "utf8").replace('"hi "', '"hello "'));
+    writeFileSync("STATUS.md", "completed\nR1: done\nR2: done\n");
+  };
+  if (!existsSync(".claude/skills/spec")) { work(); commit("work"); } else {
+    sh("git", ["checkout", "-q", "-b", "onus/greet"]);
+    mkdirSync("acceptance/greet", { recursive: true });
+    writeFileSync("acceptance/greet/REQUEST.md", `${prompt}\n`);
+    // Passes only in the venv: VIRTUAL_ENV is set, and `python` is the venv's.
+    writeFileSync("acceptance/greet/1-tests.mjs", `import { execFileSync } from "node:child_process";\nconst prefix = execFileSync("python", ["-c", "import sys; print(sys.prefix)"]).toString().trim();\nif (!process.env.VIRTUAL_ENV || prefix !== process.env.VIRTUAL_ENV) { console.log("not in the venv: " + prefix); process.exit(1); }\nexecFileSync("python", ["-m", "unittest", "discover", "-s", "tests"], { stdio: "inherit" });\n`);
+    sh("node", ["scripts/onus.mjs", "lock", "greet", "--no-tests"]);
+    commit("plan: lock greet");
+    work();
+    commit("work");
+    try { sh("node", ["scripts/onus.mjs", "verify", "greet"]); } catch {}
+    commit("evidence");
+  }
 } else if (existsSync("greet.mjs")) {
   // A task of the fake suite fake-v1 (bench/test/fixtures/suite). FAKE_PI_TASK picks the run:
   // (unset) do the work and claim R1 to R3 done; lazy: change greet.mjs only, claim R1 and R2 done (R3 by silence);
