@@ -12,7 +12,8 @@ jobs:
   node:
     runs-on: ubuntu-latest
     steps:
-      # The full history and Bun: a locked check may run the bench's tests (acceptance/a4-theme/8).
+      # The full history: a locked check may run the bench's tests (acceptance/a4-arms/16).
+      # No check needs Bun since the bench has no fixture app; its step is still here.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -54,8 +55,9 @@ jobs:
       - run: bun install
       - run: bun test scripts/check-agent-files.test.mjs
 
-  # The bench's harness and graders, with a fake runtime. Needs Bun for the
-  # fixture app and the full history for the older-ref test.
+  # The bench's harness and graders, with a fake runtime. Needs the full
+  # history for the older-ref test. No test needs Bun since the bench has no
+  # fixture app; its step is still here.
   bench:
     runs-on: ubuntu-latest
     steps:
