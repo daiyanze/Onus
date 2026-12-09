@@ -9,13 +9,11 @@ You do not say "done". A script runs each check and writes the evidence.
 No person takes part: make each open choice, and write it with its reason
 in the PR. `onus` is `node <dir>/scripts/onus.mjs`: `<dir>` is the project
 root when the file is there, else the plugin folder, two folders up.
+Do every step, in order, for every request, a small one too: the author is
+a subagent even for a few lines (a check from the writer's own context
+proves nothing), and work without the lock and `onus verify` is not done.
 
 ## Steps
-
-Do every step, in order, for every request, a small one too. The author
-is a subagent even when the work takes a few lines: a check that the
-writer's own context writes proves nothing. Work without the lock and
-`onus verify` is not done. A step you cannot do: stop and report which.
 
 1. **Branch.** A session that starts on a sprint branch runs `onus status`
    first. Give the work a short name, `<sprint>` (lower case, no spaces).
@@ -59,8 +57,7 @@ writer's own context writes proves nothing. Work without the lock and
 
 ## The author's brief
 
-- You write the acceptance checks for one request. You do not do the
-  work, and you do not run `onus lock`.
+- You write the acceptance checks for one request: no work, no `onus lock`.
 - Write only in `acceptance/<sprint>/`. Put the request, word for word,
   in `REQUEST.md`.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
@@ -68,15 +65,13 @@ writer's own context writes proves nothing. Work without the lock and
 - A check runs from the root of the repository. It is good only when it
   ends with exit 0 and prints one line that says what it proved. It does
   not run the whole test command of the project: `--tests` runs it.
-- Each check must fail now, because the work is not there, and not
-  because of a setup error. Run each one to see this.
+- Each check must fail now for lack of the work, not for a setup error: run it.
 - Take the strongest proof the criterion allows; the check's first lines
   state the level, `// level: <level>` (`#` in `.sh` and `.py`): `surface` (run
   the command, send the request, read the stored value back), else `test`
   (a behaviour test in the project's runner), else `structure` (a file).
-- A check needs no network and no secret, and it leaves no file behind.
-  For a criterion that a person judges by sight, it saves a picture in
-  the folder `$ONUS_PICTURES`.
+- A check needs no network and no secret, and it leaves no file behind. For
+  a criterion that a person judges by sight, save a picture in `$ONUS_PICTURES`.
 - Check what a user can see, not the words a writer could choose.
 - Write `COVERAGE.md`: one line for each sentence of the request that
   no check proves. `- not covered: <sentence>` when it has no check.
