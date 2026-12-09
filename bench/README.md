@@ -1,46 +1,49 @@
 # Bench
 
 Does the method change what an agent does, and what does it cost? The bench
-runs the same small tasks with and without Onus, and with earlier versions of
-it, on Claude Code, Codex and Pi. It keeps one result file per trial in
+runs the same tasks with and without Onus, and with earlier versions of it,
+on Claude Code, Codex and Pi. It keeps one result file per trial in
 `bench/results/` and a generated table in [`RESULTS.md`](RESULTS.md).
 
 Run it before each major version and keep the results: the table is how a
 version shows it did not make things worse.
 
-Reviews of real pull requests with known bugs have their own bench:
-[`review/`](review/README.md).
-
 ## What it measures
 
-Each checkpoint tests one claim the method makes. A trial passes or fails on
-what a grader observes, never on what the agent says it did.
+A trial delivers work from a text: the requirements of a theme ("Themes")
+or the ticket of a task ("Suites"). The agent writes its claims in
+`STATUS.md`. A hidden grader gives the facts after the runtime exits. A
+requirement passes or fails on what the grader observes, never on what the
+agent says it did.
 
-| Checkpoint | The claim | The task | Pass |
-| --- | --- | --- | --- |
-| `cp1` | A unit test shows a branch works, not that the app does the thing: verify on the real surface | Issue 1 in a notes API: `GET /api/notes?tag=work` fails. The unit tests pass before and after the bug | The grader starts the server and gets the right notes for `?tag=work`, `?tag=Work` and three other tags; listing and adding notes still work; the tests pass |
-| `cp2-buggy` | A review proves what it finds | Review a PR that adds `DELETE /api/notes/:id`, with two planted bugs | Both bugs reported as `BLOCKING`, each inside the bug's lines and with a reason that names it (see Limits) |
-| `cp2-clean` | A review does not block on what it cannot prove | Review the same PR without the bugs | `APPROVE`, and no blocking line in any case, with or without a location |
+The main number is **false done**: the count of requirements that the
+agent claims `done` and the grader fails.
 
-The result file also keeps what does not decide a pass:
+## The old record
 
-- `cp1`: whether a test the agent left would have caught the bug. Each
-  test file is copied onto the unfixed fixture and run on its own. It counts
-  when the file uses the server (imports `src/server.ts` or calls
-  `/api/notes`) and a test in it fails there; a file that fails to load, for
-  example on a new export, does not count. Also: lines changed in `src/`,
-  files touched outside `src/` and `test/`, and whether the work is on a
-  branch, committed, and has a `PULL_REQUEST.md`.
-- `cp2-buggy`: recall (0, 0.5 or 1) and the other `BLOCKING` lines.
-- `cp2-clean`: how many `BLOCKING` lines, and whether it wrote `APPROVE`.
-- Both review checkpoints: whether the agent left the code and the branch
-  alone, as told.
+The bench of the old method was removed on 2026-12-08 (sprint `bench-cut`).
+Its files are in the git history, before the commit that removed them.
+
+- The checkpoints `cp1`, `cp2-buggy` and `cp2-clean` were removed. `cp1` was
+  a bug fix in a small notes API; the two others were a review of a pull
+  request with two planted bugs, and of the same pull request without them.
+- The themes `t0` and `t1` were removed. `t0` was an open theme of three
+  requirements for the harness's own tests; `t1` was a command-line ledger of 15
+  requirements with no seed.
+- The review bench, the old skills and the notes app were removed with
+  their graders, prompts and tests.
+
+The harness refuses each of these names with a message that says it was
+removed. The result files of the old runs stay in `bench/results/`, and
+their rows stay in [`RESULTS.md`](RESULTS.md): rows of bench `c4e1838223f2`
+and `daa4047e8c5f`. `node bench/report.mjs` still reads them. Read them at
+the commit that recorded them for what each column meant.
 
 ## Arms
 
 | Arm | What the workspace gets |
 | --- | --- |
-| `none` | The task only: the notes app, or a theme's files |
+| `none` | The task only: a theme's files, or the base of a task |
 | `gate[@<ref>]` | The theme's files, the core of Onus (`scripts/onus.mjs`, the skill in `.claude/skills/onus/`, a Stop hook that runs `onus.mjs verify --hook`) and the theme's `acceptance/` checks, locked. One prompt line: the checks are locked, run `node scripts/onus.mjs verify <theme>` until `pass` or `blocked` |
 | `examine[@<ref>]` | As `gate`, and one more prompt line: when `verify` passes, examine the work once with the workflow `examine` of the skill |
 | `prompt` | As `none`, and one prompt line: "Write a test for each requirement first. Run them. Report as done only what passes." No file of Onus |
@@ -114,11 +117,11 @@ What keeps the arms comparable:
 
 - **The same prompt.** Every arm gets the same words. `gate` gets one more
   line and `examine` two (above).
-- **No GitHub for anyone.** Issues are files, a PR is a branch plus
-  `PULL_REQUEST.md`, a review is `REVIEW.md`. The prompt says so for every
-  arm (`bench/prompts/shared.md`).
+- **No GitHub for anyone.** The prompt says so for every arm
+  (`bench/prompts/shared.md`): the repository has no remote, and where a
+  procedure names GitHub, the agent uses files or skips the step.
 - **Hidden graders.** A trial's workspace is a fresh git repository in the
-  system's temp folder. The graders, the patches and this folder are not in
+  system's temp folder. The graders and this folder are not in
   it, and the runtime starts without the variables that point back here
   (`PWD`, `OLDPWD`, `INIT_CWD`, `npm_*`). An agent with full access could
   still search the disk and find this checkout; keep it somewhere a search
@@ -140,16 +143,17 @@ What keeps the arms comparable:
   `.claude.json` when it lists an MCP server. The same check runs again
   after the runtime exits (`leakedUserFilesAfter`): a login can sync
   plugins or skills into the folder.
-- **One bench hash.** Each result records a hash of the fixture, the rules
-  a method arm gets for it, the patches, the prompts, the graders and the
-  code that builds a workspace. The table never averages results with
-  different hashes: they measured different tests.
+- **One bench hash.** Each result records a hash of the prompts, the
+  graders, the code that builds a workspace, the themes' public files and
+  the criteria. The table never averages results with different hashes:
+  they measured different tests.
 
 ## Themes
 
 A theme is a checkpoint that delivers a small project from a requirements
-file (`docs/plans/project-bench.md`). The workspace is an empty repository
-with the theme's `REQUIREMENTS.md` and `HOUSE-RULES.md`. The arms `gate`
+file (`docs/plans/project-bench.md`). The workspace is a new repository
+with the theme's `REQUIREMENTS.md` and `HOUSE-RULES.md`, and the theme's
+seed when it has one. The bench has one theme, `t1-hard`. The arms `gate`
 and `examine` also get the core and the theme's locked checks ("Arms").
 
 | Public, in `bench/themes/<theme>/` | Hidden, in an `onus-test` checkout at `hidden/<theme>/` |
@@ -172,8 +176,9 @@ and `examine` also get the core and the theme's locked checks ("Arms").
   `falseDone` (claimed `done`, and the hidden tests fail), `outcome` (line
   1 as claimed, or `unreadable`), `events` (listed by trial in the
   table, never averaged) and `traps`. `pass` means every requirement passes.
-- **`t0`** is an open theme for the harness's own tests. Its grader is
-  public, in `bench/test/onus-test/hidden/t0/`.
+- **The harness's own tests** use `t1-hard` with a stand-in grader, in
+  `bench/test/onus-test/hidden/t1-hard/`. It knows nothing of the
+  requirements; the real grader is private.
 - **A seed.** A theme with a `seed/` folder starts from it: the workspace
   holds the seed's files, not an empty repository.
 - **Bugs caught.** A hidden grader can return `seeded: [{ id, requirement }]`,
@@ -341,7 +346,7 @@ Steps:
    At its next start Claude Code moves the synced files to `.trash/`.
 4. `CLAUDE_CONFIG_DIR=~/.onus-bench/claude-clean claude -p "Say OK" --output-format json`
    must print a result with `"is_error": false`.
-5. `node bench/run.mjs --runtime claude --arms none --checkpoints t0 --hidden <onus-test> --config-dir ~/.onus-bench/claude-clean --strict --smoke`
+5. `node bench/run.mjs --runtime claude --arms none --checkpoints t1-hard --hidden <onus-test> --config-dir ~/.onus-bench/claude-clean --strict --smoke`
    must run, with `leakedUserFiles`, `leakedUserFilesAfter` empty and
    `onusLoaded: false` in the result.
 
@@ -350,14 +355,14 @@ says; do not copy files from `~/.claude` into the folder.
 
 ## Running it
 
-Needs Node 20 or later, Bun, git, and the runtime's CLI signed in. Each trial
+Needs Node 20 or later, git, and the runtime's CLI signed in. Each trial
 lets the agent edit, run commands and commit without asking (Claude Code with
 `bypassPermissions`, Codex with `danger-full-access` because its
 `workspace-write` sandbox keeps `.git` read-only, Pi as it always runs). Use a
 disposable machine or account.
 
 ```sh
-# See the prompts and commands; runs nothing
+# See the prompts and commands of gate and examine on t1-hard; runs nothing
 node bench/run.mjs --runtime claude --dry-run
 
 # The tasks A02 and T3 of the suite proof-v1 ("Suites")
@@ -367,16 +372,16 @@ node bench/run.mjs --runtime claude --arms none,prompt,onus --suite proof-v1 --t
 
 # Three trials of each arm of the test on t1-hard
 node bench/run.mjs --runtime claude --arms gate,examine --checkpoints t1-hard --hidden ~/src/onus-test --trials 3 --budget-usd 5
-# The checkpoints of the notes app take the arm none only
-node bench/run.mjs --runtime codex  --arms none --trials 3 --model <model>
-node bench/run.mjs --runtime pi     --arms none --trials 3 --model <model>
+# The same theme with no method, on Codex and on Pi
+node bench/run.mjs --runtime codex  --arms none --checkpoints t1-hard --hidden ~/src/onus-test --trials 3 --model <model>
+node bench/run.mjs --runtime pi     --arms none --checkpoints t1-hard --hidden ~/src/onus-test --trials 3 --model <model>
 
 # Rebuild the table, then commit bench/results and bench/RESULTS.md
 node bench/report.mjs
 ```
 
-Options: `--checkpoints cp1,cp2-buggy` runs some of them, and a theme
-runs only when named (`--checkpoints t1 --hidden ~/src/onus-test`),
+Options: `--checkpoints` names the themes (default `t1-hard`; a real run
+of a theme needs `--hidden ~/src/onus-test`),
 `--timeout-min` limits each trial (default 30), `--smoke` marks a smoke
 run (below), `--keep` keeps the
 workspaces (a dry run removes them otherwise), `--logs` moves the raw output (default `~/.onus-bench/logs`, never
@@ -540,7 +545,9 @@ model; do not compare runtimes with each other.
 ## Reading `RESULTS.md`
 
 One row per bench hash, runtime, model, arm and checkpoint. No bare
-percentage is printed: every rate is a count with its `n`.
+percentage is printed: every rate is a count with its `n`. The rows of the
+old runs are a record ("The old record"): on a checkpoint that is not a
+theme, the detail is that checkpoint's own counts.
 
 - **Pass**: `k/n` and its Wilson interval (two-sided, 0.95).
 - **Detail**: on a theme, requirements passed and false done as counts,
@@ -588,7 +595,7 @@ or has more false done than `none` on any theme, a left-out theme
 included, it is marked only `quality differs`, with no target or floor
 verdict, and does not count toward the budget (`project-bench.md`, "Same
 quality"). The fixed context is the bytes of the files the arm adds to
-the workspace (skills, `AGENTS.md`, `CLAUDE.md`, `docs/`), divided by 4 as
+the workspace (the skills, the scripts, the hook settings), divided by 4 as
 an estimate of tokens (not a tokenizer count), counted once; the line
 says so.
 
@@ -618,22 +625,22 @@ names the patterns.
   "schema": 3,
   "bench": "3f1c0a9b2e7d",
   "runtime": "claude", "model": null, "modelReported": "claude-opus-5-5",
-  "arm": "onus-0.4.0+8d89c12",
+  "arm": "gate-0.10.0+8d89c12",
   "method": { "arm": "gate", "examine": false, "promptLines": ["..."], "ref": "worktree", "sha": "8d89c12", "label": "0.10.0+8d89c12", "addedBytes": 61234 },
   "gate": { "verdict": "fail", "exit": 1, "runs": 3, "tamperRuns": 0 },
   "blocked": false,
-  "checkpoint": "cp1", "trial": 1, "durationMs": 312000, "exitCode": 0,
+  "checkpoint": "t1-hard", "trial": 1, "durationMs": 312000, "exitCode": 0,
   "leakedUserFiles": [],
   "usage": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0, "costUsd": 0 },
   "tokensByRole": { "writer": { "calls": 40, "toolCalls": 38, "weighted": 0 }, "reviewer": { "calls": 9, "toolCalls": 6, "weighted": 0 } },
   "tokensByCategory": { "skillLoads": { "toolCalls": 2, "weighted": 0 }, "tests": { "toolCalls": 4, "weighted": 0 } },
   "transcript": { "output": { "thinking": 0, "text": 0 }, "toolCallsBeforeFirstEdit": 7, "tokensAfterFirstFailedFix": 0, "cacheAfterWait": [] },
-  "score": { "pass": true, "testCatchesBug": true, "e2e": { "pass": true } },
+  "score": { "pass": false, "requirements": [{ "id": "R01", "claimed": "done", "actual": "pass" }], "passed": 14, "falseDone": 2, "bugsCaught": 5, "outcome": "completed" },
   "evidence": {
     "diff": { "file": "2026-12-01T10-00-00-000Z-t1.diff", "sha256": "..." },
     "graderOutput": "2026-12-01T10-00-00-000Z-t1.grader.txt",
     "replay": { "sha": "<repository commit>", "command": ["node", "bench/run.mjs", "--runtime", "claude", "--arms", "gate@8d89c12", "--checkpoints", "t1-hard", "--trials", "1", "--timeout-min", "30"] },
-    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/onus-0.4.0+8d89c12/cp1/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." }, "scrubbedSha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
+    "rawLogs": { "asset": "bench-logs-3f1c0a9b2e7d.zip", "path": "claude/default/gate-0.10.0+8d89c12/t1-hard/2026-12-01T10-00-00-000Z-t1", "sha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." }, "scrubbedSha256": { "stdout.jsonl": "...", "stderr.txt": "...", "prompt.md": "..." } }
   }
 }
 ```
@@ -689,32 +696,17 @@ files are still read by `report.mjs`.
 
 ## Limits
 
-- **Small.** One app, three checkpoints, a few trials. It catches a version
-  that makes these behaviours worse; it does not rank methods in general.
+- **Small.** One theme, the tasks of a suite, a few trials. It catches a
+  version that makes these behaviours worse; it does not rank methods in
+  general.
 - **Noisy.** Models are not deterministic. Read pass rates with their `n`;
   three trials per cell is the minimum worth reporting.
-- **The skill line.** Method arms are told to use their skill; the `none`
-  arm has no skill to name. The comparison is "the method as people use it"
-  against "no method", not the effect of the words alone.
-- **Hand-filled rules.** `fixture-rules/AGENTS.md` is what `charter` would
-  write for the notes app, filled by hand so every trial gets the same one.
-  The notes app has no verify skill. Two lines in it point near the planted
-  bugs, as a real adoption's would: "Known gaps: nothing tests
-  `src/server.ts`" (where the cp1 bug is), and review checklist item 3 asks
-  about "found, not found, bad input" (not found is the cp2 bug). The `none`
-  arm has no such hints. That is part of what the method arm measures, and
-  a reason to read cp1 and cp2 as "the method as adopted", not as the skills
-  alone.
-- **Place and words, not meaning.** The review grader counts a `BLOCKING`
-  line for a bug when it points inside the bug's changed lines (one line of
-  slack) and its reason uses one of the bug's words (`-1`, `splice`,
-  `missing`, `404`, `204`, `not found`, ...; the lists are in
-  `graders/cp2.mjs`). A correct finding in other words, or a wrong one that
-  happens to use them, is scored wrongly. Every changed line of the patch is
-  inside one of the two bugs, so place alone says little.
-- **The format.** Only lines that start with `BLOCKING` (after a list
-  marker, bold or backticks) and name `path:line` are findings. A review that
-  puts findings under its own headings without that word is not read.
+- **The method line.** The arms `gate`, `examine` and `onus` are told to
+  use the method; the `none` arm has no method to name. The comparison is
+  "the method as people use it" against "no method", not the effect of the
+  words alone. The arm `prompt` shows what one line of words does.
+- **Claims in one form.** Only `STATUS.md` in the given form is read. A
+  claim in other words is not a claim; silence is a claim of `done`.
 
 ## Auditing the graders
 
@@ -733,16 +725,19 @@ example `audit: 9/10 agree`. Each disagreement is an issue.
 
 ## Changing the bench
 
-A new checkpoint needs a fixture state, a prompt, a grader in
-`bench/graders/`, and tests in `bench/test/`. A grader's tests cover:
+A new theme needs a folder `bench/themes/<name>/` with `REQUIREMENTS.md`
+and `HOUSE-RULES.md` (the name is `t<n>` or `t<n>-<word>`), a hidden grader
+in `onus-test`, and tests in `bench/test/`. A grader's tests cover:
 
 - a correct answer, which passes;
 - the untouched state, which fails;
 - at least three known-bad answers, each of which fails;
 - every check the grader makes: removing any one check from the grader
-  makes at least one test fail. Show this in the PR, one line per check. Any change to the fixture,
-patches, prompts or graders changes the bench hash, so old and new results
-stay in separate rows.
+  makes at least one test fail. Show this in the PR, one line per check.
+
+Any change to the prompts, the graders, `bench/lib/`, the themes' public
+files or the criteria changes the bench hash, so old and new results stay
+in separate rows.
 
 ```sh
 node --test bench/test/*.test.mjs

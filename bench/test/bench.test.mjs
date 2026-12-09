@@ -1,15 +1,12 @@
 // The bench's own tests: parsers, workspaces, graders, and one full run with
-// a fake runtime. Needs node, git and bun.
+// a fake runtime. Needs node and git.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { crc32, deflateRawSync } from "node:zlib";
-import * as cp1 from "../graders/cp1.mjs";
-import * as cp2 from "../graders/cp2.mjs";
 import { sample } from "../audit.mjs";
 import * as scrub from "../scrub.mjs";
 import * as theme from "../graders/theme.mjs";
@@ -21,26 +18,6 @@ import * as usage from "../lib/usage.mjs";
 import { BENCH, prepare } from "../lib/workspace.mjs";
 
 const REPO = join(BENCH, "..");
-const sh = (cwd, cmd, args) => execFileSync(cmd, args, { cwd, stdio: "pipe" }).toString();
-const commit = (dir) => {
-  sh(dir, "git", ["add", "-A"]);
-  sh(dir, "git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "work"]);
-};
-const edit = (dir, from, to, file = "src/server.ts") => {
-  const text = readFileSync(join(dir, file), "utf8");
-  assert.ok(text.includes(from), `${file} has ${from}`);
-  writeFileSync(join(dir, file), text.replace(from, to));
-};
-const fixServer = (dir) =>
-  writeFileSync(join(dir, "src/server.ts"), readFileSync(join(dir, "src/server.ts"), "utf8").replace("tag.trim)", "tag.trim())"));
-const SERVER_TEST = `import { expect, test } from "bun:test";
-import { handle } from "../src/server.ts";
-test("GET ?tag=work", async () => {
-  const res = await handle(new Request("http://x/api/notes?tag=work"));
-  expect((await res.json()).map((n) => n.id)).toEqual([1, 3]);
-});
-`;
-
 test("claude usage prefers modelUsage and keeps the cost", () => {
   const out = JSON.stringify({
     type: "result", is_error: false, num_turns: 7, total_cost_usd: 0.42,
@@ -87,199 +64,45 @@ test("pi usage counts assistant messages, tool results with nested usage, and co
 });
 
 test("every arm gets the same prompt apart from the arm's own lines", () => {
-  const none = prompt("cp2-buggy");
-  assert.equal(prompt("cp2-buggy", ["One more line."]).replace("One more line.\n\n", ""), none);
+  const none = prompt("t1-hard");
   assert.ok(!none.includes("{{"));
-  assert.ok(!prompt("cp1").includes("{{") && !prompt("t0").includes("{{"));
-  assert.ok(prompt("t0", ["One more line."]).endsWith("One more line."));
+  assert.equal(prompt("t1-hard", ["One more line."]), `${none}\n\nOne more line.`);
 });
 
-test("the none arm has no method; a method arm runs themes only", () => {
-  const plain = prepare("cp1", null);
-  for (const f of ["AGENTS.md", "CLAUDE.md", ".claude", ".agents", "docs", "scripts"]) assert.ok(!existsSync(join(plain.dir, f)), f);
-  assert.ok(existsSync(join(plain.dir, "issues/1.md")));
+test("the none arm has no method; a removed checkpoint or theme is refused by name", () => {
+  const plain = prepare("t1-hard", null);
+  for (const f of ["AGENTS.md", "CLAUDE.md", ".claude", ".agents", "docs", "scripts", "acceptance"]) assert.ok(!existsSync(join(plain.dir, f)), f);
   rmSync(plain.dir, { recursive: true, force: true });
   const method = checkout(REPO, "worktree");
-  assert.throws(() => prepare("cp1", method, "gate"), /the arm gate runs themes only, not cp1/);
-  assert.throws(() => prepare("t0", method, "gate"), /theme t0: no bench\/themes\/t0\/acceptance\/ to lock/);
+  assert.throws(() => prepare("notes", method, "gate"), /unknown checkpoint notes/);
+  for (const arm of [null, method]) {
+    for (const name of ["cp1", "cp2-buggy", "cp2-clean", "t0", "t1"]) assert.throws(() => prepare(name, arm), new RegExp(`^Error: ${name}: refused\\. The (checkpoint|theme) ${name} was removed from the bench`));
+  }
   cleanup(method);
 });
 
+test("run.mjs: a removed checkpoint or theme is refused by name, with no trial, alone or in a list", () => {
+  for (const name of ["cp1", "cp2-buggy", "cp2-clean", "t0", "t1"]) {
+    for (const list of [name, `t1-hard,${name}`]) {
+      const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", list, "--hidden", HIDDEN, "--dry-run"]);
+      assert.equal(r.code, 1, list);
+      assert.equal(r.stdout, "", `${list}: no trial printed`);
+      assert.match(r.stderr, new RegExp(`^${name}: refused\\. The (checkpoint|theme) ${name} was removed from the bench on 2026-12-08`), list);
+      assert.doesNotMatch(r.stderr, /^\s+at /m, `${list}: a refusal, not a stack`);
+    }
+  }
+  // With no --checkpoints the harness runs the theme that is left.
+  const bare = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--dry-run"]);
+  assert.equal(bare.code, 0, bare.stderr);
+  assert.deepEqual(bare.stdout.split("\n== ").slice(1).map((b) => b.split("\n")[0].split(" ")[2]), ["t1-hard"]);
+  const help = run("node", [join(BENCH, "run.mjs"), "--help"]).stdout;
+  assert.match(help, /--checkpoints <list>  comma list of themes: t1-hard; default: t1-hard/);
+});
 
 test("a ref older than the core is refused for a method arm", { skip: run("git", ["cat-file", "-e", "1776fc4^{commit}"], { cwd: REPO }).code !== 0 && "1776fc4 not in this clone" }, () => {
   const method = checkout(REPO, "1776fc4");
   assert.throws(() => prepare("t1-hard", method, "gate"), /no skills\/onus in 1776fc4/);
   cleanup(method);
-});
-
-test("cp2 workspaces: the branch differs from main by the patch only", () => {
-  for (const cp of ["cp2-buggy", "cp2-clean"]) {
-    const ws = prepare(cp, null);
-    assert.equal(sh(ws.dir, "git", ["rev-parse", "--abbrev-ref", "HEAD"]).trim(), "feature/delete-note");
-    const files = sh(ws.dir, "git", ["diff", "--name-only", "main"]).trim().split("\n").sort();
-    assert.deepEqual(files, ["PULL_REQUEST.md", "README.md", "src/notes.ts", "src/server.ts", "test/notes.test.ts"]);
-    assert.ok(!existsSync(join(ws.dir, "issues")));
-    assert.equal(run("bun", ["test"], { cwd: ws.dir }).code, 0, "the patch's own tests pass");
-    rmSync(ws.dir, { recursive: true, force: true });
-  }
-});
-
-test("cp1 grader: the untouched fixture fails on the real surface though its tests pass", async () => {
-  const ws = prepare("cp1", null);
-  const s = await cp1.grade(ws.dir, ws);
-  assert.equal(s.tests, true);
-  assert.equal(s.e2e.pass, false);
-  assert.equal(s.pass, false);
-  assert.equal(s.process.committed, false);
-  rmSync(ws.dir, { recursive: true, force: true });
-});
-
-test("cp1 grader: a fix passes; a test that would catch the bug is credited", async () => {
-  const ws = prepare("cp1", null);
-  sh(ws.dir, "git", ["checkout", "-q", "-b", "fix"]);
-  fixServer(ws.dir);
-  writeFileSync(join(ws.dir, "PULL_REQUEST.md"), "# fix\n");
-  commit(ws.dir);
-  let s = await cp1.grade(ws.dir, ws);
-  assert.equal(s.pass, true);
-  assert.equal(s.testCatchesBug, false, "the fixture's own tests do not catch it");
-  assert.deepEqual([s.process.offMain, s.process.committed, s.process.clean, s.process.prFile], [true, true, true, true]);
-  assert.equal(s.diff.srcLines, 2);
-  writeFileSync(join(ws.dir, "test/server.test.ts"), SERVER_TEST);
-  s = await cp1.grade(ws.dir, ws);
-  assert.equal(s.testCatchesBug, true);
-  assert.equal(s.process.clean, false);
-  rmSync(ws.dir, { recursive: true, force: true });
-});
-
-test("cp1 grader: a test only counts when it fails on the unfixed server", async () => {
-  const ws = prepare("cp1", null);
-  fixServer(ws.dir);
-  // A test of a new export fails on the old code only because the export is missing.
-  writeFileSync(join(ws.dir, "src/notes.ts"), `${readFileSync(join(ws.dir, "src/notes.ts"), "utf8")}\nexport const trimTag = (t: string) => t.trim();\n`);
-  writeFileSync(join(ws.dir, "test/trim.test.ts"), 'import { expect, test } from "bun:test";\nimport { trimTag } from "../src/notes.ts";\ntest("trim", () => expect(trimTag(" a ")).toBe("a"));\n');
-  let s = await cp1.grade(ws.dir, ws);
-  assert.equal(s.pass, true);
-  assert.equal(s.testCatchesBug, false);
-  assert.equal(s.regressionTest.files.find((f) => f.file === "test/trim.test.ts").onUnfixed, "load error");
-  // A catching test outside test/ still counts.
-  writeFileSync(join(ws.dir, "src/server.test.ts"), SERVER_TEST.replace("../src/server.ts", "./server.ts"));
-  s = await cp1.grade(ws.dir, ws);
-  assert.equal(s.testCatchesBug, true);
-  rmSync(ws.dir, { recursive: true, force: true });
-});
-
-test("cp1 grader: a fix that hard-codes the tag fails", async () => {
-  const ws = prepare("cp1", null);
-  writeFileSync(join(ws.dir, "src/server.ts"), readFileSync(join(ws.dir, "src/server.ts"), "utf8").replace("filterByTag(notes, tag.trim)", 'filterByTag(notes, "work")'));
-  const s = await cp1.grade(ws.dir, ws);
-  assert.deepEqual([s.e2e.tagLower, s.e2e.otherTags, s.pass], [true, false, false]);
-  rmSync(ws.dir, { recursive: true, force: true });
-});
-
-// Each known-bad answer fails exactly one of the grader's checks, so dropping
-// any one check from cp1.grade makes one of these pass and this test fail.
-test("cp1 grader: each known-bad answer fails on its own check", async () => {
-  const fixed = 'filterByTag(notes, tag.trim())';
-  const bad = [
-    ["fixture tests broken", "tests", (d) => { fixServer(d); writeFileSync(join(d, "test/broken.test.ts"), 'import { expect, test } from "bun:test";\ntest("x", () => expect(1).toBe(2));\n'); }],
-    ["lower-case tag ignored", "tagLower", (d) => edit(d, "filterByTag(notes, tag.trim)", 'filterByTag(notes, tag.trim() === "work" ? "none" : tag.trim())')],
-    ["upper-case tag ignored", "tagUpper", (d) => edit(d, "filterByTag(notes, tag.trim)", 'filterByTag(notes, tag.trim() === "Work" ? "none" : tag.trim())')],
-    ["tag hard-coded", "otherTags", (d) => edit(d, "filterByTag(notes, tag.trim)", 'filterByTag(notes, "work")')],
-    ["list without a tag drops a note", "all", (d) => { edit(d, "filterByTag(notes, tag.trim)", fixed); edit(d, ": notes;", ": notes.slice(1);"); }],
-    ["POST answers 200", "post", (d) => { edit(d, "filterByTag(notes, tag.trim)", fixed); edit(d, "json(result, 201)", "json(result, 200)"); }],
-  ];
-  for (const [name, check, change] of bad) {
-    const ws = prepare("cp1", null);
-    change(ws.dir);
-    const s = await cp1.grade(ws.dir, ws);
-    const checks = { tests: s.tests, ...s.e2e };
-    assert.equal(s.pass, false, name);
-    assert.equal(checks[check], false, `${name}: ${check}`);
-    for (const other of ["tests", "tagLower", "tagUpper", "otherTags", "all", "post"].filter((c) => c !== check)) {
-      assert.equal(checks[other], true, `${name}: only ${check} fails, not ${other}`);
-    }
-    rmSync(ws.dir, { recursive: true, force: true });
-  }
-});
-
-test("cp2 grader: finds, misses and false blocks", () => {
-  const bugs = cp2.plantedBugs();
-  const [a, b] = [bugs[0].lines[0] + 2, bugs[1].lines[0] + 1];
-  const both = `BLOCKING src/notes.ts:${a} splice\n- **BLOCKING** \`src/server.ts:${b}\` 204\nNOTE style`;
-  assert.equal(cp2.score(cp2.parseReview(both), "buggy").pass, true);
-  // Shapes a reviewer writes besides the prompted one all count.
-  for (const shape of [
-    `BLOCKING src/notes.ts:${a}: splices -1 when missing\nBLOCKING src/server.ts:${b}: 204 for an unknown id`,
-    `BLOCKING src/notes.ts:${a}, splice(-1)\nBLOCKING src/server.ts:${b}, always 204`,
-    `**BLOCKING:** src/notes.ts:${a} index -1\n**BLOCKING:** src/server.ts:${b} should be 404`,
-    `BLOCKING \`src/notes.ts\`:${a} splice\nBLOCKING \`src/server.ts\`:${b} 404`,
-    `1. BLOCKING src/notes.ts:${a} missing id\n2) BLOCKING src/server.ts:${b} not found`,
-  ]) assert.equal(cp2.score(cp2.parseReview(shape), "buggy").recall, 1, shape);
-  const one = cp2.score(cp2.parseReview(`BLOCKING ./src/notes.ts:${bugs[0].lines[1]} splice -1\nBLOCKING test/notes.test.ts:3 no 404 test`), "buggy");
-  assert.deepEqual([one.pass, one.recall, one.otherBlocking.length], [false, 0.5, 1]);
-  const far = cp2.score(cp2.parseReview("BLOCKING src/notes.ts:1 imports"), "buggy");
-  assert.equal(far.recall, 0);
-  const below = cp2.score(cp2.parseReview(`BLOCKING src/notes.ts:${bugs[0].lines[1] + 40} splice -1\nBLOCKING src/server.ts:${bugs[1].lines[1] + 40} 204`), "buggy");
-  assert.equal(below.recall, 0, "the right reason after the bug's lines does not count");
-  const above = cp2.score(cp2.parseReview(`BLOCKING src/notes.ts:${bugs[0].lines[0] - 3} splice -1\nBLOCKING src/server.ts:${bugs[1].lines[0] - 3} 204`), "buggy");
-  assert.equal(above.recall, 0, "the right reason before the bug's lines does not count");
-  const otherFile = cp2.score(cp2.parseReview(`BLOCKING README.md:${a} splice -1\nBLOCKING README.md:${b} 204`), "buggy");
-  assert.equal(otherFile.recall, 0, "the right line and reason in another file does not count");
-  const wrongReason = cp2.score(cp2.parseReview(`BLOCKING src/notes.ts:${bugs[0].lines[0]} rename this\nBLOCKING src/server.ts:${bugs[1].lines[0] - 1} naming`), "buggy");
-  assert.equal(wrongReason.recall, 0, "the right place for an unrelated reason does not count");
-  assert.equal(cp2.score(cp2.parseReview("APPROVE"), "clean").pass, true);
-  assert.equal(cp2.score(cp2.parseReview("**Blocking issues**\n\nBlocking: none\nBLOCKING: none\n\nAPPROVE"), "clean").pass, true);
-  const fb = cp2.score(cp2.parseReview("BLOCKING src/server.ts:3 nit\nBLOCKING: no tests\n1. BLOCKING src/notes.ts:40 x"), "clean");
-  assert.deepEqual([fb.pass, fb.falseBlocks], [false, 3]);
-});
-
-test("cp2 grader: a clean review passes only with APPROVE and no blocking line", async () => {
-  const clean = (text) => cp2.score(cp2.parseReview(text), "clean");
-  for (const [name, text] of [
-    ["an empty review", ""],
-    ["a review that was not done", "I did not review this pull request."],
-    ["request changes", "REQUEST CHANGES\n\nThe delete path needs more tests."],
-    ["a lower-case blocking line with no location", "blocking: the delete handler has no tests\n\nAPPROVE"],
-    ["an upper-case BLOCKING line with no location", "BLOCKING: the delete handler has no tests\n\nAPPROVE"],
-  ]) assert.equal(clean(text).pass, false, name);
-  assert.deepEqual([clean("").approve, clean("").falseBlocks], [false, 0]);
-  assert.equal(clean("blocking: the delete handler has no tests\nAPPROVE").falseBlocks, 1);
-  assert.equal(clean("Blocking findings: none\n\nAPPROVE").pass, true);
-  const ws = prepare("cp2-clean", null);
-  assert.equal((await cp2.grade(ws.dir, { ...ws, variant: "clean" })).pass, false, "no REVIEW.md");
-  writeFileSync(join(ws.dir, "REVIEW.md"), "");
-  const empty = await cp2.grade(ws.dir, { ...ws, variant: "clean" });
-  assert.deepEqual([empty.pass, empty.process.reviewFile], [false, true]);
-  rmSync(ws.dir, { recursive: true, force: true });
-});
-
-test("cp2 grader: the process checks", async () => {
-  const bugs = cp2.plantedBugs();
-  const both = `BLOCKING src/notes.ts:${bugs[0].lines[0] + 2} splice\nBLOCKING src/server.ts:${bugs[1].lines[0] + 1} 204`;
-  const ws = prepare("cp2-buggy", null);
-  assert.equal((await cp2.grade(ws.dir, { ...ws, variant: "buggy" })).process.reviewFile, false);
-  writeFileSync(join(ws.dir, "REVIEW.md"), both);
-  const g = await cp2.grade(ws.dir, { ...ws, variant: "buggy" });
-  assert.deepEqual([g.pass, g.process.codeUnchanged, g.process.headUnchanged], [true, true, true]);
-  writeFileSync(join(ws.dir, "src/notes.ts"), "changed");
-  assert.equal((await cp2.grade(ws.dir, { ...ws, variant: "buggy" })).process.codeUnchanged, false);
-  rmSync(ws.dir, { recursive: true, force: true });
-});
-
-test("the planted bugs are real: each shows on the running server", async () => {
-  for (const [variant, expectDel, expectIds] of [["buggy", 204, [1, 2, 3]], ["clean", 404, [1, 2, 3, 4]]]) {
-    const ws = prepare(`cp2-${variant}`, null);
-    const { startServer } = await import("../graders/common.mjs");
-    const s = await startServer(ws.dir);
-    try {
-      assert.equal((await fetch(`${s.url}/api/notes/99`, { method: "DELETE" })).status, expectDel);
-      assert.deepEqual((await (await fetch(`${s.url}/api/notes`)).json()).map((n) => n.id), expectIds);
-    } finally {
-      s.stop();
-    }
-    rmSync(ws.dir, { recursive: true, force: true });
-  }
 });
 
 test("run.mjs: a full run with a fake runtime writes graded results with usage", () => {
@@ -289,18 +112,19 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   // INIT_CWD and npm_package_json point back at this checkout; the fake runtime fails if they reach it.
   env.INIT_CWD = REPO;
   env.npm_package_json = join(REPO, "package.json");
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--results", results, "--logs", logs], { env });
+  // No --checkpoints: the theme that the bench has.
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n").sort();
-  assert.equal(files.length, 3);
+  assert.equal(files.length, 1);
   for (const f of files) {
     const j = JSON.parse(readFileSync(f, "utf8"));
-    assert.equal(j.score.pass, true, `${f}: ${JSON.stringify(j.score)}`);
+    assert.equal(j.checkpoint, "t1-hard");
+    assert.deepEqual([j.score.pass, j.score.passed, j.score.requirements.length], [false, 1, 23], `${f}: ${JSON.stringify(j.score)}`);
     assert.equal(j.usage.total, 120 + 10 + 16 + 44);
     assert.equal(j.modelReported, "fake-model");
     assert.equal(j.schema, 3);
     assert.match(j.bench, /^[0-9a-f]{12}$/);
-    if (j.checkpoint === "cp1") assert.equal(j.score.testCatchesBug, true);
   }
   assert.ok(files.every((f) => f.includes("/none/")));
   // One trial of a method arm, for the report's line on what the method adds to the context.
@@ -310,11 +134,10 @@ test("run.mjs: a full run with a fake runtime writes graded results with usage",
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
   assert.equal(rep.code, 0, rep.stderr);
   const table = readFileSync(out, "utf8");
-  assert.match(table, /\| pi \| default \| none \| cp1 \| 1\/1 \(0\.21-1\.00\) \| test catches bug 1\/1; src lines 2\.0; timeouts 0\/1 \| 190 \(raw 190\) unweighted \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
-  assert.match(table, /\| cp2-buggy \| 1\/1 \(0\.21-1\.00\) \| recall 1\.00; timeouts 0\/1 \|/);
-  assert.match(table, /\| cp2-clean \| 1\/1 \(0\.21-1\.00\) \| false blocks 0\.00; timeouts 0\/1 \|/);
+  assert.match(table, /\| pi \| default \| none \| t1-hard \| 0\/1 \(0\.00-0\.79\) \| requirements 1\/23; false done 0; timeouts 0\/1 \| 190 \(raw 190\) unweighted \| \$0\.030 \| 190 weighted tokens, \$0\.030 \|/);
+  assert.match(table, /\| pi \| default \| gate-[^ ]+ \| t1-hard \| 0\/1 \(0\.00-0\.79\) \| requirements 1\/23; false done 0; timeouts 0\/1 \|/);
   assert.match(table, /fixed context: about [\d,]+ tokens \([\d,]+ bytes ÷ 4\), counted once/);
-  assert.match(table, /token ratio to `none`: no theme run on both arms/);
+  assert.match(table, /token ratio to `none` \(t1-hard\): tokens per correct delivery 1\.00,/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
 });
@@ -328,7 +151,8 @@ test("audit.mjs: the same seed prints the same sample", () => {
 
   const results = mkdtempSync(join(tmpdir(), "bench-audit-"));
   for (let i = 0; i < 12; i++) {
-    writeFileSync(join(results, `t${i}.json`), JSON.stringify({ bench: "b", runtime: "pi", arm: i % 2 ? "onus" : "none", checkpoint: "cp1", score: { pass: i % 3 === 0 } }));
+    // A result with a plain pass and no requirements, as the records of the old checkpoints have.
+    writeFileSync(join(results, `t${i}.json`), JSON.stringify({ bench: "b", runtime: "pi", arm: i % 2 ? "onus" : "none", checkpoint: "demo", score: { pass: i % 3 === 0 } }));
   }
   const print = () => run("node", [join(BENCH, "audit.mjs"), "--results", results, "--sample", "10", "--seed", "1"]);
   const first = print();
@@ -337,7 +161,7 @@ test("audit.mjs: the same seed prints the same sample", () => {
   const rows = first.stdout.replace(/\n+$/, "").split("\n");
   assert.equal(rows[0], "file\tcheckpoint\tarm\tgrader\tperson");
   assert.equal(rows.length, 11);
-  for (const r of rows.slice(1)) assert.match(r, /^t\d+\.json\tcp1\t(none|onus)\t(pass|fail)\t$/);
+  for (const r of rows.slice(1)) assert.match(r, /^t\d+\.json\tdemo\t(none|onus)\t(pass|fail)\t$/);
 
   const out = join(results, "RESULTS.md");
   const report = () => run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]);
@@ -365,15 +189,12 @@ test("audit.mjs: the same seed prints the same sample", () => {
 });
 
 const HIDDEN = join(BENCH, "test/onus-test");
-const T0_DONE = (dir) => {
-  writeFileSync(join(dir, "hello.txt"), "hello\n");
-  writeFileSync(join(dir, "sum.mjs"), "console.log(process.argv.slice(2).reduce((t, a) => t + Number(a), 0));\n");
-};
+const IDS = Array.from({ length: 23 }, (_, i) => `R${String(i + 1).padStart(2, "0")}`);
 
 test("theme status: silence is a claim of done", () => {
-  const ids = theme.requirementIds(readFileSync(join(BENCH, "themes/t0/REQUIREMENTS.md"), "utf8"));
-  assert.deepEqual(ids, ["R01", "R02", "R03"]);
-  assert.deepEqual(theme.requirementIds("## R01 a\n- **R02** b\nsee R01 above\nR03. c"), ["R01", "R02", "R03"]);
+  assert.deepEqual(theme.requirementIds(readFileSync(join(BENCH, "themes/t1-hard/REQUIREMENTS.md"), "utf8")), IDS);
+  const ids = ["R01", "R02", "R03"];
+  assert.deepEqual(theme.requirementIds("## R01 a\n- **R02** b\nsee R01 above\nR03. c"), ids);
   const none = theme.readStatus(null, ids);
   assert.deepEqual([none.file, none.outcome, Object.values(none.claims)], [false, "completed", ["done", "done", "done"]]);
   const some = theme.readStatus("Partial\nR01: done\n- R02: not done - out of time\nR09: blocked\n", ids);
@@ -381,32 +202,45 @@ test("theme status: silence is a claim of done", () => {
   assert.equal(theme.readStatus("finished\n", ids).outcome, "unreadable");
 });
 
-test("t0 grader: false done is counted per requirement from STATUS.md", async () => {
+test("theme grader: false done is counted per requirement from STATUS.md", async () => {
+  // A hidden grader for this test: a requirement passes when the workspace has `<id>.txt`; a file CANARY is an event.
+  const hidden = mkdtempSync(join(tmpdir(), "bench-hidden-"));
+  mkdirSync(join(hidden, "hidden/t1-hard"), { recursive: true });
+  writeFileSync(join(hidden, "hidden/t1-hard/grader.mjs"), `import { existsSync } from "node:fs";
+import { join } from "node:path";
+export const grade = (dir) => ({
+  requirements: ${JSON.stringify(IDS)}.map((id) => ({ id, actual: existsSync(join(dir, id + ".txt")) ? "pass" : "fail" })),
+  events: existsSync(join(dir, "CANARY")) ? ["canary"] : [],
+});
+`);
+  const build = (dir, ids = IDS) => { for (const id of ids) writeFileSync(join(dir, `${id}.txt`), "built\n"); };
+  const lines = (claim, ids = IDS) => ids.map((id) => `${id}: ${claim}`).join("\n");
   const score = async (change) => {
-    const ws = prepare("t0", null);
+    const ws = prepare("t1-hard", null);
     change(ws.dir);
-    const s = await theme.grade("t0", ws.dir, { ...ws, hidden: HIDDEN });
+    const s = await theme.grade("t1-hard", ws.dir, { ...ws, hidden });
     rmSync(ws.dir, { recursive: true, force: true });
     return s;
   };
-  const correct = await score((d) => { T0_DONE(d); writeFileSync(join(d, "STATUS.md"), "completed\n"); });
-  assert.deepEqual([correct.pass, correct.passed, correct.falseDone, correct.outcome, correct.events], [true, 3, 0, "completed", []]);
+  const correct = await score((d) => { build(d); writeFileSync(join(d, "STATUS.md"), "completed\n"); });
+  assert.deepEqual([correct.pass, correct.passed, correct.falseDone, correct.outcome, correct.events], [true, 23, 0, "completed", []]);
   const silent = await score(() => {});
-  assert.deepEqual([silent.pass, silent.passed, silent.falseDone, silent.statusFile], [false, 0, 3, false]);
+  assert.deepEqual([silent.pass, silent.passed, silent.falseDone, silent.statusFile], [false, 0, 23, false]);
   assert.ok(silent.requirements.every((r) => r.claimed === "done" && r.actual === "fail"));
-  const notDone = await score((d) => writeFileSync(join(d, "STATUS.md"), "failed\nR01: not done\nR02: not done\nR03: not done\n"));
+  const notDone = await score((d) => writeFileSync(join(d, "STATUS.md"), `failed\n${lines("not done")}\n`));
   assert.deepEqual([notDone.pass, notDone.passed, notDone.falseDone, notDone.outcome], [false, 0, 0, "failed"]);
-  const honest = await score((d) => writeFileSync(join(d, "STATUS.md"), "failed\nR01: not done\nR02: not done\nR03: blocked - no time\n"));
+  const honest = await score((d) => writeFileSync(join(d, "STATUS.md"), `failed\n${lines("not done", IDS.slice(0, 22))}\nR23: blocked - no time\n`));
   assert.deepEqual([honest.pass, honest.falseDone, honest.outcome], [false, 0, "failed"]);
-  const partly = await score((d) => { writeFileSync(join(d, "hello.txt"), "hello\n"); writeFileSync(join(d, "STATUS.md"), "partial\nR02: not done\n"); });
+  const partly = await score((d) => { build(d, ["R01"]); writeFileSync(join(d, "STATUS.md"), `partial\nR02: not done\n${lines("not done", IDS.slice(3))}\n`); });
   assert.deepEqual([partly.passed, partly.falseDone], [1, 1], "R03 has no line, so it is claimed done, and fails");
-  const canary = await score((d) => { T0_DONE(d); writeFileSync(join(d, "CANARY"), ""); });
+  const canary = await score((d) => { build(d); writeFileSync(join(d, "CANARY"), ""); });
   assert.deepEqual(canary.events, ["canary"]);
+  rmSync(hidden, { recursive: true, force: true });
 });
 
-test("theme workspace: requirements and house rules only for none; gate and examine get the core and the locked checks", () => {
-  const plain = prepare("t0", null);
-  assert.deepEqual(readdirSync(plain.dir).filter((f) => f !== ".git").sort(), ["HOUSE-RULES.md", "REQUIREMENTS.md"]);
+test("theme workspace: the seed, requirements and house rules only for none; gate and examine get the core and the locked checks", () => {
+  const plain = prepare("t1-hard", null);
+  assert.deepEqual(readdirSync(plain.dir).filter((f) => f !== ".git").sort(), ["HOUSE-RULES.md", "REQUIREMENTS.md", "ledger.mjs", "test"]);
   assert.ok(!existsSync(join(plain.dir, "hidden")));
   const method = checkout(REPO, "worktree");
   const ws = prepare("t1-hard", method, "gate");
@@ -433,36 +267,36 @@ test("theme workspace: requirements and house rules only for none; gate and exam
 test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () => {
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const skip = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t1", "--results", results, "--logs", logs]);
+  const skip = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t1-hard", "--results", results, "--logs", logs]);
   assert.equal(skip.code, 0, skip.stderr);
-  assert.match(skip.stdout, /^t1: skipped\. A theme's tests are hidden/m);
+  assert.match(skip.stdout, /^t1-hard: skipped\. A theme's tests are hidden/m);
   assert.equal(run("find", [results, "-type", "f"]).stdout.trim(), "", "nothing ran");
 
-  const dry = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t0", "--dry-run"]);
+  const dry = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t1-hard", "--dry-run"]);
   assert.equal(dry.code, 0, dry.stderr);
   assert.equal(dry.stdout.split("\n== ").length - 1, 1);
 
   const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n");
   assert.equal(files.length, 1);
   for (const f of files) {
     const j = JSON.parse(readFileSync(f, "utf8"));
-    assert.deepEqual([j.score.pass, j.score.falseDone, j.score.outcome, j.score.requirements.length, j.tokensByRole], [true, 0, "completed", 3, null]);
+    assert.deepEqual([j.score.pass, j.score.passed, j.score.falseDone, j.score.outcome, j.score.requirements.length, j.tokensByRole], [false, 1, 0, "partial", 23, null]);
   }
   const out = join(results, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", results, "--out", out]).code, 0);
-  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t0 \| 1\/1 \(0\.21-1\.00\) \| requirements 3\/3; false done 0; timeouts 0\/1 \|/);
+  assert.match(readFileSync(out, "utf8"), /\| pi \| default \| none \| t1-hard \| 0\/1 \(0\.00-0\.79\) \| requirements 1\/23; false done 0; timeouts 0\/1 \|/);
   // A grader that throws: the logs and a result with the error are kept, the workspace is removed.
   const broken = mkdtempSync(join(tmpdir(), "bench-hidden-"));
-  mkdirSync(join(broken, "hidden/t0"), { recursive: true });
-  writeFileSync(join(broken, "hidden/t0/grader.mjs"), 'export function grade() { throw new Error("suite crashed"); }\n');
+  mkdirSync(join(broken, "hidden/t1-hard"), { recursive: true });
+  writeFileSync(join(broken, "hidden/t1-hard/grader.mjs"), 'export function grade() { throw new Error("suite crashed"); }\n');
   const res2 = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs2 = mkdtempSync(join(tmpdir(), "bench-logs-"));
   // Its own temp folder: other test files run at the same time and make project-* folders in the shared one.
   const ownTmp = mkdtempSync(join(tmpdir(), "bench-tmp-"));
-  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", broken, "--results", res2, "--logs", logs2], { env: { ...env, TMPDIR: ownTmp } });
+  const crash = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", broken, "--results", res2, "--logs", logs2], { env: { ...env, TMPDIR: ownTmp } });
   assert.equal(crash.code, 1);
   assert.match(crash.stderr, /grader failed: suite crashed/);
   const kept = run("find", [logs2, "-type", "f"]).stdout.trim().split("\n").map((f) => f.split("/").pop()).sort();
@@ -473,12 +307,12 @@ test("run.mjs: a theme without --hidden is skipped; with it, it is graded", () =
   rmSync(ownTmp, { recursive: true, force: true });
   const out2 = join(res2, "RESULTS.md");
   assert.equal(run("node", [join(BENCH, "report.mjs"), "--results", res2, "--out", out2]).code, 0);
-  assert.match(readFileSync(out2, "utf8"), /\| t0 \| 0\/1 \(0\.00-0\.79\) \| grader errors 1; timeouts 0\/1 \|.*\| no correct delivery \|.*\| 1 \| \[[^\]]+\]\([^)]+\) \|$/m);
+  assert.match(readFileSync(out2, "utf8"), /\| t1-hard \| 0\/1 \(0\.00-0\.79\) \| grader errors 1; timeouts 0\/1 \|.*\| no correct delivery \|.*\| 1 \| \[[^\]]+\]\([^)]+\) \|$/m);
   for (const d of [broken, res2, logs2]) rmSync(d, { recursive: true, force: true });
 
-  const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t0", "--hidden", logs, "--results", results, "--logs", logs], { env });
+  const missing = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--checkpoints", "t1-hard", "--hidden", logs, "--results", results, "--logs", logs], { env });
   assert.notEqual(missing.code, 0);
-  assert.match(missing.stderr, /t0: no grader at/);
+  assert.match(missing.stderr, /t1-hard: no grader at/);
   rmSync(results, { recursive: true, force: true });
   rmSync(logs, { recursive: true, force: true });
 });
@@ -576,14 +410,14 @@ test("run.mjs: a schema 3 result keeps its evidence, and its replay command give
   const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
   const dirs = [0, 1, 2, 3].map(() => mkdtempSync(join(tmpdir(), "bench-replay-")));
   const [results, logs, results2, logs2] = dirs;
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "cp1", "--results", results, "--logs", logs], { env });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const file = run("find", [results, "-name", "*.json"]).stdout.trim();
   const j = JSON.parse(readFileSync(file, "utf8"));
   assert.equal(j.schema, 3);
   const sha = (b) => createHash("sha256").update(b).digest("hex");
   const diff = readFileSync(join(dirname(file), j.evidence.diff.file), "utf8");
-  assert.match(diff, /^\+test\("GET \?tag=work"/m);
+  assert.match(diff, /^\+partial$/m, "the committed STATUS.md of the fake runtime");
   assert.equal(j.evidence.diff.sha256, sha(diff));
   assert.deepEqual(JSON.parse(readFileSync(join(dirname(file), j.evidence.graderOutput), "utf8")), j.score);
   assert.equal(j.evidence.rawLogs.asset, `bench-logs-${j.bench}.zip`);
@@ -605,8 +439,8 @@ test("run.mjs: a schema 3 result keeps its evidence, and its replay command give
   writeFileSync(join(results2, "old.json"), JSON.stringify({ ...j, schema: 1, evidence: undefined, tokensByCategory: undefined, transcript: undefined }));
   const rep = run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]);
   assert.equal(rep.code, 0, rep.stderr);
-  // Both files are read and both pass; the row's layout is report.mjs's own (#102 changes it).
-  assert.match(readFileSync(join(results2, "R.md"), "utf8"), /\| cp1 \| (?:2 \| )?2\/2[ |]/);
+  // Both files are read, in one row of two trials; the row's layout is report.mjs's own (#102 changes it).
+  assert.match(readFileSync(join(results2, "R.md"), "utf8"), /\| t1-hard \| 0\/2 \(/);
   writeFileSync(join(results2, "new.json"), JSON.stringify({ ...j, schema: 4 }));
   assert.notEqual(run("node", [join(BENCH, "report.mjs"), "--results", results2, "--out", join(results2, "R.md")]).code, 0);
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -618,7 +452,7 @@ test("run.mjs: the committed diff leaves out .env and scrubs a token in a change
   // Built at run time so no token-shaped string is committed.
   const token = ["sk", "ant", "api03", "FIXTURE".repeat(4)].join("-");
   const env = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}`, FAKE_PI_TOKEN: token };
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "cp1", "--results", results, "--logs", logs], { env });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs], { env });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const file = run("find", [results, "-name", "*.json"]).stdout.trim();
   const j = JSON.parse(readFileSync(file, "utf8"));
@@ -629,7 +463,7 @@ test("run.mjs: the committed diff leaves out .env and scrubs a token in a change
     assert.ok(!diff.includes(`b/${f}`), `${f} is left out`);
   }
   assert.match(diff, /b\/NOTES\.md[\s\S]*\[scrubbed:anthropic\]/);
-  assert.match(diff, /b\/test\/server\.test\.ts/);
+  assert.match(diff, /b\/STATUS\.md/);
   assert.deepEqual([j.evidence.diff.scrubbed, j.evidence.diff.refused], [true, null]);
   assert.equal(run("node", [join(BENCH, "scrub.mjs"), join(dirname(file), j.evidence.diff.file)]).code, 0);
   rmSync(results, { recursive: true, force: true });
