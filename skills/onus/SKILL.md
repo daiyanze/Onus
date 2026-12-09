@@ -9,6 +9,9 @@ You do not say "done". A script runs each check and writes the evidence.
 No person takes part: make each open choice, and write it with its reason
 in the PR. `onus` is `node <dir>/scripts/onus.mjs`: `<dir>` is the project
 root when the file is there, else the plugin folder, two folders up.
+Do every step, in order, for every request, a small one too: the author is
+a subagent even for a few lines (a check from the writer's own context
+proves nothing), and work without the lock and `onus verify` is not done.
 
 ## Steps
 
@@ -42,8 +45,8 @@ root when the file is there, else the plugin folder, two folders up.
    workflow file, the approach file (or "no approach") and `writer.md`. One
    writer at a time. Start it in the foreground, or start it and end the
    turn: the runtime gives its report. Do not poll with `sleep`. With no
-   subagent tool, start it in a new session, as step 3 says. Neither way
-   works: follow `writer.md` yourself.
+   subagent tool, start it in a new session, as step 3 says. Only when
+   neither way works: follow `writer.md` yourself.
 6. **Verify.** When the writer reports, run `onus verify <sprint>` yourself.
 7. **Again.** `onus verify` does not pass: continue the same writer where
    the runtime can; give it the result line and the evidence file's path.
@@ -54,8 +57,7 @@ root when the file is there, else the plugin folder, two folders up.
 
 ## The author's brief
 
-- You write the acceptance checks for one request. You do not do the
-  work, and you do not run `onus lock`.
+- You write the acceptance checks for one request: no work, no `onus lock`.
 - Write only in `acceptance/<sprint>/`. Put the request, word for word,
   in `REQUEST.md`.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
@@ -63,15 +65,13 @@ root when the file is there, else the plugin folder, two folders up.
 - A check runs from the root of the repository. It is good only when it
   ends with exit 0 and prints one line that says what it proved. It does
   not run the whole test command of the project: `--tests` runs it.
-- Each check must fail now, because the work is not there, and not
-  because of a setup error. Run each one to see this.
+- Each check must fail now for lack of the work, not for a setup error: run it.
 - Take the strongest proof the criterion allows; the check's first lines
   state the level, `// level: <level>` (`#` in `.sh` and `.py`): `surface` (run
   the command, send the request, read the stored value back), else `test`
   (a behaviour test in the project's runner), else `structure` (a file).
-- A check needs no network and no secret, and it leaves no file behind.
-  For a criterion that a person judges by sight, it saves a picture in
-  the folder `$ONUS_PICTURES`.
+- A check needs no network and no secret, and it leaves no file behind. For
+  a criterion that a person judges by sight, save a picture in `$ONUS_PICTURES`.
 - Check what a user can see, not the words a writer could choose.
 - Write `COVERAGE.md`: one line for each sentence of the request that
   no check proves. `- not covered: <sentence>` when it has no check.

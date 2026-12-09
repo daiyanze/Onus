@@ -87,6 +87,7 @@ function extraOf(cp, rs, timeoutText) {
     const skipText = skipped ? [`method skipped ${skipped}/${rs.length}`] : [];
     return [`requirements ${total((s) => s.passed)}/${total((s) => s.requirements.length)}`, falseDone, ...skipText, ...trapText, timeoutText, ...(events.length ? [`events: ${events.join("; ")}`] : [])].join("; ");
   }
+  // The removed checkpoints cp1, cp2-buggy and cp2-clean: only the old results in bench/results/ have these rows.
   if (cp === "cp1") {
     const caught = rs.filter((r) => r.score.testCatchesBug).length;
     return `test catches bug ${caught}/${rs.length}; src lines ${fmt(mean(nums(rs, (r) => r.score.diff?.srcLines)), 1)}; ${timeoutText}`;

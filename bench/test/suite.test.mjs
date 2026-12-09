@@ -108,7 +108,7 @@ test("--suite refuses: a checkout not at the pinned commit, no checkout, no --hi
   const none = run("node", [join(BENCH, "run.mjs"), "--suite", "fake-v1", "--hidden", s.hidden, "--tasks", "F1", ...dry], { env: FAKE });
   assert.match(none.stderr, /no checkout of fake\/base\. Pass --base-repo <dir>/);
   assert.match(run("node", [join(BENCH, "run.mjs"), "--suite", "fake-v1", "--tasks", "F1", ...dry], { env: FAKE }).stderr, /needs --hidden/);
-  assert.match(bench(s, [...dry, "--tasks", "F1", "--checkpoints", "t0"]).stderr, /give --tasks, not --checkpoints/);
+  assert.match(bench(s, [...dry, "--tasks", "F1", "--checkpoints", "t1-hard"]).stderr, /give --tasks, not --checkpoints/);
   assert.match(bench(s, ["--runtime", "pi", "--arms", "gate", "--tasks", "F1", "--dry-run"]).stderr, /the arm gate runs themes only/);
   assert.match(bench(s, [...dry, "--tasks", "F9"]).stderr, /fake-v1\/F9: no .*ticket\.md/);
   assert.match(run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--tasks", "F1", "--dry-run"], { env: FAKE }).stderr, /need --suite/);
