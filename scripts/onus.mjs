@@ -179,7 +179,7 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
 }
 
 /** Verify a sprint and write evidence/<sprint>.md. Returns { result, exit, failing, found, state }. */
-export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false } = {}) {
+export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false, skip = [] } = {}) {
   const current = readLock(root, sprint);
   const state = workState(root); // before the checks run: a check may write files
   if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is ${STATUS.open}`], state };
@@ -195,7 +195,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       tests = runTests(root, current.tests, timeoutMs);
       tests.atLock = atLockLine(current.testsAtLock, tests);
     }
-    for (const c of [...current.checks, ...current.added]) {
+    for (const c of [...current.checks, ...current.added].filter((x) => !skip.includes(x.file))) { // skip: retired checks (`onus ci`, acceptance/RETIRED.md)
       // A check may save pictures in $ONUS_PICTURES. They are listed in the evidence; they are never a result.
       const dir = write ? join(root, "evidence", sprint, c.file) : mkdtempSync(join(tmpdir(), "onus-pictures-"));
       mkdirSync(dir, { recursive: true });
