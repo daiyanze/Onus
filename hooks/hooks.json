@@ -1,5 +1,5 @@
 {
-  "description": "Onus, optional: keep the agent in one session until `onus verify` passes. Outside a branch `onus/<sprint>` it does nothing, except once in a turn that `/onus` started and that stops with no lock.",
+  "description": "Onus, optional: keep the agent in one session until `onus verify` passes. It does nothing outside a branch `onus/<sprint>`.",
   "hooks": {
     "Stop": [
       { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/onus.mjs\" verify --hook" }] }
