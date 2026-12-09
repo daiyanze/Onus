@@ -1,13 +1,13 @@
 # Evidence: bench-proof
 
-**pass** · 13 of 13 checks pass · head 17dacd7 · plan 5d3c4e2 · lock 782c2f2d0407
-2026-12-09T13:43:53.344Z · onus 0.22.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 13 of 13 checks pass · head 250b66d · plan 5d3c4e2 · lock 782c2f2d0407
+2026-12-09T14:05:12.878Z · onus 0.22.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `024d96f0c8a646259fa6fc8a9c9f4ba9acfdcadb`
+Work state (git tree): `d21f7cb95463e50b064350d8f025467df5e9104c`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 12 surface, 1 test, 0 structure.
 
-Size: 395 lines added, 2 removed, 7 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 397 lines added, 2 removed, 7 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
@@ -52,7 +52,7 @@ not met: bench/proof.mjs does not exist: there is no `node bench/proof.mjs --sta
 ```
 Now (0):
 ```
-ok: a checkout off main stops the command before the self-test and any trial (the Onus checkout: exit 1, "the Onus checkout (/tmp/bench-proof-7KHY1y/onus-off/Onus) is on the branch feature-x, not "; the onus-test checkout: exit 1, "the onus-test checkout (/tmp/bench-proof-7KHY1y/test-off/onus-test) is on the branch featu"); with both on main it reaches the self-test
+ok: a checkout off main stops the command before the self-test and any trial (the Onus checkout: exit 1, "the Onus checkout (/tmp/bench-proof-n4ZeND/onus-off/Onus) is on the branch feature-x, not "; the onus-test checkout: exit 1, "the onus-test checkout (/tmp/bench-proof-n4ZeND/test-off/onus-test) is on the branch featu"); with both on main it reaches the self-test
 ```
 
 ### 10-resume.mjs: pass
@@ -118,7 +118,7 @@ not met: bench/proof.mjs does not exist: there is no `node bench/proof.mjs --sta
 ```
 Now (0):
 ```
-ok: the probe is claude -p "Say OK" --output-format json in the clean folder; with "is_error": false it goes on; with the login missing it exits 1, runs no self-test or trial, touches no login, and prints "CLAUDE_CONFIG_DIR=/tmp/bench-proof-Gtltrq/w/home/.onus-bench/claude-clean claude"
+ok: the probe is claude -p "Say OK" --output-format json in the clean folder; with "is_error": false it goes on; with the login missing it exits 1, runs no self-test or trial, touches no login, and prints "CLAUDE_CONFIG_DIR=/tmp/bench-proof-G5CGAO/w/home/.onus-bench/claude-clean claude"
 ```
 
 ### 4-self-test.mjs: pass
