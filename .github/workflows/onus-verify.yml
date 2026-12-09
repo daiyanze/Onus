@@ -5,7 +5,9 @@ name: onus-verify
 # that the pull request touches. For each one it runs
 # `onus verify <sprint> --require-evidence` and the plan proof (each check
 # of the first lock fails in a clean copy of the plan commit; the `setup`
-# input runs there too, as `onus ci --setup`). The result
+# input runs there too, as `onus ci --setup`). A locked check on a line
+# `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no
+# step and is not a failure; one line names it as retired. The result
 # of the job is the one status.
 #
 # Base: when the pull request touches one sprint and no more, `onus ci`

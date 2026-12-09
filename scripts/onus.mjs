@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, session, unstarted, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -52,15 +52,15 @@ function walk(root, dir, prefix = "") {
   return out.sort();
 }
 
-/** Run one check. It passes only with exit 0 and some output: silence proves nothing. */
+/** Run one check. It passes only with exit 0 and some output: silence proves nothing. `ms`: the time it took. */
 export function runCheck(root, file, timeoutMs, pictures = "") {
   const runner = RUNNERS[extname(file)] ?? [];
   const [cmd, ...args] = [...runner, runner.length ? file : `./${file}`];
-  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } });
+  const start = Date.now(), r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } }), ms = Date.now() - start;
   const output = tail(`${r.stdout ?? ""}${r.stderr ?? ""}`);
   const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
   const silent = exit === 0 && output.trim() === "";
-  return { exit: silent ? "no result" : exit, output, pass: exit === 0 && !silent };
+  return { exit: silent ? "no result" : exit, output, pass: exit === 0 && !silent, ms };
 }
 
 function readLock(root, sprint) {
@@ -180,7 +180,7 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
 }
 
 /** Verify a sprint and write evidence/<sprint>.md. Returns { result, exit, failing, found, state }. */
-export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false } = {}) {
+export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false, skip = [] } = {}) {
   const current = readLock(root, sprint);
   const state = workState(root); // before the checks run: a check may write files
   if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is ${STATUS.open}`], state };
@@ -196,7 +196,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       tests = runTests(root, current.tests, timeoutMs);
       tests.atLock = atLockLine(current.testsAtLock, tests);
     }
-    for (const c of [...current.checks, ...current.added]) {
+    for (const c of [...current.checks, ...current.added].filter((x) => !skip.includes(x.file))) { // skip: retired checks (`onus ci`, acceptance/RETIRED.md)
       // A check may save pictures in $ONUS_PICTURES. They are listed in the evidence; they are never a result.
       const dir = write ? join(root, "evidence", sprint, c.file) : mkdtempSync(join(tmpdir(), "onus-pictures-"));
       mkdirSync(dir, { recursive: true });
@@ -229,7 +229,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       mkdirSync(join(root, "evidence"), { recursive: true });
       writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), size: sizeLine(diffSize(root, plan)), levels: levelLines(root, sprint, [...current.checks, ...current.added].map((c) => c.file)), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "", state }));
     }
-    if (!log.repeat) appendFileSync(log.path, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck, state, note })}\n`);
+    if (!log.repeat) appendFileSync(log.path, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck, state, note, ...runTimes(rows, tests) })}\n`);
   }
   return { result, note, exit: EXIT[result], failing, found, rows, tests, open: open.text, state };
 }

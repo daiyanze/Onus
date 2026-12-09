@@ -56,14 +56,19 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code. A timeout, a signal, a check that cannot start, or exit 0 with no output is refused. `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`; the plan commit must hold it |
 | `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
-| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. `onus ci --setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository |
+| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. A locked check on a line `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no step, is not a failure, and one line names it as retired. `onus ci --setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository |
 | `onus probe <sprint>` or `onus probe --base <ref>` | A report, not a gate: the files of the work that no check depends on. `--blocks` also gives the paragraphs of added lines. In `scripts/onus-probe.mjs`. Exit 0 |
 | `onus status [--all]` | One line for each request of the branch, then the next action. `--all`: each sprint with a lock |
 | `onus examine <sprint> --base <ref>` | The examiner on the diff: `$ONUS_EXAMINER`, else a subagent. It writes `evidence/<sprint>/examine.md` |
-| `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
+| `onus tokens <sprint> <files>` | What each part cost (weighted tokens, raw tokens, model calls) and what it bought, from Claude Code transcripts. Below the table: the rework and the waits |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
 | `onus workflow <file>` | Check a workflow file: five parts, a proof that can fail, a `Reply` of 6 lines at most |
+
+A cloud session (Claude Code on the web) keeps only the transcript of the main session, not the
+subagent transcripts. Thus `onus tokens` on it gives only the lead: all the tokens are in the row
+`Writer`, and `Author` and `Cross-examination` show 0. These zeros do not mean that the subagents
+cost nothing.
 
 ## Workflows
 
