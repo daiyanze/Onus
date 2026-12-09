@@ -73,6 +73,8 @@ if (st.status !== 0) stop(`the self-test of ${DATA.suite} failed (exit ${st.stat
 
 // 3. The summary and the question.
 const tasks = stage.tasks === "all" ? readdirSync(join(test, "hidden", DATA.suite, "tasks")).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : stage.tasks;
+const lost = tasks.filter((t) => !existsSync(join(test, "hidden", DATA.suite, "tasks", t)));
+if (lost.length) stop(`the suite ${DATA.suite} in ${test} has no task ${lost.join(", ")} (bench/stages.json names it)`);
 const results = join(BENCH, stage.results);
 const hash = benchHash();
 const done = doneTrials(results, hash);
