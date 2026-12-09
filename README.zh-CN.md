@@ -102,7 +102,7 @@ flowchart TD
 
 真正能拦住合并的是 CI 检查。每个 pull request 上，GitHub 都会在一份干净的副本里把冻结的检查再跑一遍，而运行它的 workflow 是这个 pull request 改不到的。只有把它设为必需的状态检查（required status check），它才会阻止合并，这需要仓库所有者配置一次（见 [Setup](docs/reference.md#setup)）。没有这一步，Onus 只报告结果，不做强制。
 
-另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 上已由一次[试运行](docs/trial/README.md)确认（Claude Code 2.1.323），在 Codex 上还没有得到确认。
+另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。由 `/onus` 开始、结束时却没有 lock 的一轮，它也会拦下一次。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 上已由一次[试运行](docs/trial/README.md)确认（Claude Code 2.1.323），在 Codex 上还没有得到确认。
 
 ## 适用场景
 

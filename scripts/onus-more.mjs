@@ -916,3 +916,40 @@ export function main(command, args, root, timeoutMs) {
   }
   throw new Stop(`no command ${command}`);
 }
+
+// The Stop hook (`onus verify --hook`) with no lock.
+/** The Stop hook's message when a turn that /onus started stops with no lock. */
+export const UNSTARTED = "You started /onus, and there is no lock on a branch onus/<sprint>. Do the steps of the skill onus in order: the branch, the author subagent, onus lock, the plan commit, the writer, onus verify. A small request is no reason to skip them: without the lock and onus verify, the work is not done. If a step cannot be done, report which and why.";
+
+/**
+ * Whether the Stop hook's input (JSON on stdin) shows a turn that /onus
+ * started (its last prompt is the command onus, or onus:onus), for the first
+ * stop of that turn. `stop_hook_active` is true when the turn goes on
+ * because of this hook: then the agent may stop, so that it can report a
+ * step it cannot do.
+ */
+export function onusTurnUnlocked(input = readHookInput()) {
+  if (!input || input.stop_hook_active || !input.transcript_path || !existsSync(input.transcript_path)) return false;
+  let last = null;
+  for (const line of readFileSync(input.transcript_path, "utf8").split("\n")) {
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e?.type !== "user" || e.isMeta || e.isSidechain) continue;
+    const c = e.message?.content;
+    const text = typeof c === "string" ? c : Array.isArray(c) && !c.some((x) => x?.type === "tool_result") ? c.map((x) => x?.text ?? "").join("\n") : null;
+    if (text !== null) last = text;
+  }
+  return last !== null && /<command-name>\/(?:onus:)?onus<\/command-name>/.test(last);
+}
+
+function readHookInput() {
+  if (process.stdin.isTTY) return null;
+  try { return JSON.parse(readFileSync(0, "utf8")); } catch { return null; }
+}
+
+/** For the Stop hook with no lock: exit 2 once, with UNSTARTED, for a turn that /onus started; else 0. */
+export function unstarted() {
+  if (!onusTurnUnlocked()) return 0;
+  console.error(UNSTARTED);
+  return 2;
+}
