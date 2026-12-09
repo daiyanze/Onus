@@ -165,8 +165,8 @@ For a run with no screen, Claude Code needs `--permission-mode acceptEdits` and 
 
 Before version 0.6, Onus was a larger method: a charter, a long-run skill, an independent reviewer,
 a planning skill. The bench showed its cost and no gain ([VALIDATION.md](../VALIDATION.md)), so the
-product kept one thing, the proof. The old skills are in `bench/legacy/skills/`, for the bench only;
-the plugin does not ship them.
+product kept one thing, the proof. The old skills were removed on 2026-12-08; they are in the git
+history, and the plugin does not ship them.
 
 ## Versions
 
