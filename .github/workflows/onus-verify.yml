@@ -17,6 +17,12 @@ name: onus-verify
 # its content before the plan commit is not its content at the base (an
 # earlier sprint merged as one commit).
 #
+# Test files: for each sprint, also with two sprints or more, a test file
+# deleted or given a test mark since the plan commit is not tamper when
+# the base has the head's content for it (a deleted file: the base does not
+# have it either) and the plan commit does not. A merge of the base brought
+# that change. A change that the base does not hold stays tamper.
+#
 # Call it from a workflow that runs on pull_request_target, on the default
 # branch. GitHub takes the caller from the default branch for each pull
 # request, so the pull request cannot change its own gate. The gate script comes from
