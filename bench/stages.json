@@ -1,0 +1,14 @@
+{
+  "about": "The stages of the proof report, for node bench/proof.mjs --stage <name>. tasks \"all\" is every task folder of the suite. smoke: true marks results that are not evidence. table: where report.mjs writes the table. verdict: the arguments of bench/verdict.mjs, or null when the stage gives no verdict.",
+  "runtime": "claude",
+  "suite": "proof-v1",
+  "arms": ["none", "prompt", "onus"],
+  "model": "claude-sonnet-5-5",
+  "options": ["--strict", "--timeout-min", "90", "--grade-twice"],
+  "minutesPerTrial": 10,
+  "stages": {
+    "smoke": { "tasks": ["A02", "A08", "T3"], "trials": 1, "results": "results-smoke", "smoke": true, "table": "results-smoke/RESULTS.md", "verdict": null },
+    "pilot": { "tasks": ["A02", "A04", "A08", "A10", "T2", "T3"], "trials": 2, "results": "results-pilot", "smoke": true, "table": "results-pilot/RESULTS.md", "verdict": null },
+    "full": { "tasks": "all", "trials": 4, "results": "results", "smoke": false, "table": "RESULTS.md", "verdict": null }
+  }
+}
