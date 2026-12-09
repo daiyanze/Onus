@@ -12,8 +12,8 @@ script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
 additions beside it in `scripts/onus-more.mjs`, the setup of each clean
 copy and `onus probe` in `scripts/onus-probe.mjs`, a Stop hook in `hooks/`,
 and the reusable workflow `.github/workflows/onus-verify.yml`. The plan is
-`docs/plans/assurance-layer.md`. The skills of the old method are in
-`bench/legacy/skills/`, for the bench's old arms only.
+`docs/plans/assurance-layer.md`. The skills of the old method were removed
+on 2026-12-08; they are in the git history.
 
 ## Commands
 

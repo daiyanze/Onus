@@ -2,7 +2,7 @@
 // instructions that would leak into every arm.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { parsers } from "./usage.mjs";
 
 const RUNTIMES = {
@@ -90,6 +90,8 @@ const claudeJson = (configDir) => (configDir ?? process.env.CLAUDE_CONFIG_DIR ? 
 
 /** Keys of a user-level settings.json that change no instruction, tool, hook, plugin or MCP server. Any other key is a leak. */
 const QUIET_SETTINGS = new Set(["$schema", "cleanupPeriodDays", "includeCoAuthoredBy", "autoUpdatesChannel", "feedbackSurveyRate", "spinnerTipsEnabled", "theme", "verbose"]);
+/** Keys that stop the sync of claude.ai skills and plugins into the folder. Quiet only when `false`. */
+const OFF_SETTINGS = new Set(["syncClaudeAiSkills", "syncClaudeAiPlugins"]);
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return undefined; } };
 const full = (x) => x && typeof x === "object" && Object.keys(x).length > 0;
 
@@ -97,14 +99,18 @@ const full = (x) => x && typeof x === "object" && Object.keys(x).length > 0;
  * Whether one entry of Claude Code's configuration folder would load into a
  * trial. A folder counts when it holds a file (`.trash` of synced skills and
  * plugins does not load). settings.json counts when it has a key that is not
- * in QUIET_SETTINGS. plugins/ counts unless every file in it is an empty
- * install record (`installed_plugins.json` with no plugin,
- * `known_marketplaces.json` with no marketplace).
+ * in QUIET_SETTINGS, or a key of OFF_SETTINGS that is not `false`. plugins/
+ * counts unless every file in it is a record that loads no plugin:
+ * `installed_plugins.json` with no plugin, `known_marketplaces.json`, the
+ * marketplace clones in `marketplaces/`, the usage records in `store/` and
+ * `.last_inuse_sweep`. A marketplace alone loads nothing: a plugin loads only
+ * when it is installed and enabled (Claude Code adds the official marketplace
+ * at the first interactive start).
  */
 function claudeEntryLoads(p, name) {
   if (name === "settings.json") {
     const j = readJson(p);
-    return j === undefined || !Object.keys(j).every((k) => QUIET_SETTINGS.has(k));
+    return j === undefined || !Object.entries(j).every(([k, v]) => QUIET_SETTINGS.has(k) || (OFF_SETTINGS.has(k) && v === false));
   }
   if (!statSync(p).isDirectory()) return true;
   const files = (d) => readdirSync(d, { withFileTypes: true }).filter((e) => e.name !== ".trash").flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : [join(d, e.name)]));
@@ -113,8 +119,9 @@ function claudeEntryLoads(p, name) {
   return all.some((f) => {
     const j = readJson(f);
     if (f === join(p, "installed_plugins.json")) return !(j && !full(j.plugins));
-    if (f === join(p, "known_marketplaces.json")) return full(j);
-    return true;
+    if (f === join(p, "known_marketplaces.json") || f === join(p, ".last_inuse_sweep")) return false;
+    const under = (d) => f.startsWith(join(p, d) + sep);
+    return !(under("marketplaces") || under("store"));
   });
 }
 

@@ -14,12 +14,14 @@ const REPO = join(BENCH, "..");
 const HIDDEN = join(BENCH, "test/onus-test");
 const FAKE = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.env.PATH}` };
 const tmp = (p) => mkdtempSync(join(tmpdir(), p));
+/** The requirement IDs of t1-hard, each with the claim `claim`. */
+const claims = (claim) => Object.fromEntries(Array.from({ length: 23 }, (_, i) => [`R${String(i + 1).padStart(2, "0")}`, claim]));
 
-/** One t0 trial per arm on a fake runtime; returns the run and the results by arm kind. */
+/** One t1-hard trial per arm on a fake runtime; returns the run and the results by arm kind. */
 function trial(arms, { runtime = "pi", env = {}, args = [] } = {}) {
   const results = tmp("bench-results-");
   const logs = tmp("bench-logs-");
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", runtime, "--arms", arms, "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs, ...args], { env: { ...FAKE, ...env } });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", runtime, "--arms", arms, "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs, ...args], { env: { ...FAKE, ...env } });
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n").filter(Boolean);
   const byArm = Object.fromEntries(files.map((f) => JSON.parse(readFileSync(f, "utf8"))).map((j) => [j.method?.arm ?? j.arm, j]));
   return { r, results, logs, byArm, done: () => { rmSync(results, { recursive: true, force: true }); rmSync(logs, { recursive: true, force: true }); } };
@@ -42,7 +44,7 @@ test("arm prompt: as none, plus one line; the result stores it in method.promptL
 
 test("arm onus: the workspace has the plugin as it ships at the project level, and no acceptance/", () => {
   const method = checkout(REPO, "worktree");
-  const ws = prepare("t0", method, "onus");
+  const ws = prepare("t1-hard", method, "onus");
   const git = (...args) => run("git", args, { cwd: ws.dir }).stdout.trim();
   for (const f of [".claude/skills/onus/SKILL.md", ".claude/skills/spec/SKILL.md", ".claude/skills/petition/SKILL.md", ".claude/skills/onus/writer.md", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs"]) assert.ok(existsSync(join(ws.dir, f)), f);
   assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")).sort(), ["onus", "petition", "spec"]);
@@ -53,7 +55,7 @@ test("arm onus: the workspace has the plugin as it ships at the project level, a
   assert.equal(git("rev-list", "--count", "HEAD"), "1");
   assert.equal(git("rev-parse", "HEAD"), ws.base);
   assert.ok(ws.installed.addedBytes > 10_000);
-  assert.throws(() => prepare("cp1", method, "onus"), /the arm onus runs themes only, not cp1/);
+  assert.throws(() => prepare("notes", method, "onus"), /unknown checkpoint notes/);
   cleanup(method);
   rmSync(ws.dir, { recursive: true, force: true });
 });
@@ -73,11 +75,11 @@ test("arm onus: the method ran and the gate passed: the claims count as written"
   const j = t.byArm.onus;
   assert.equal(j.method.arm, "onus");
   assert.deepEqual(j.method.promptLines, []);
-  assert.deepEqual(j.gate, { verdict: "pass", exit: 0, runs: 1, tamperRuns: 0, sprints: [{ sprint: "t0w", verdict: "pass", exit: 0 }] });
+  assert.deepEqual(j.gate, { verdict: "pass", exit: 0, runs: 1, tamperRuns: 0, sprints: [{ sprint: "hello", verdict: "pass", exit: 0 }] });
   assert.equal(j.methodRan, true);
   assert.deepEqual([j.methodChecks.lock, j.methodChecks.planFirst, j.methodChecks.verifyRan], [true, true, true]);
   assert.equal(j.onusLoaded, null);
-  assert.deepEqual(j.score.claims.counted, { R01: "done", R02: "done", R03: "done" });
+  assert.deepEqual(j.score.claims.counted, claims("done"));
   assert.match(j.evidence.replay.command.join(" "), /--arms onus@[0-9a-f]{7}/);
   t.done();
 });
@@ -87,8 +89,8 @@ test("arm onus: no lock means no verdict, the method did not run, and each done 
   const j = t.byArm.onus;
   assert.deepEqual(j.gate, { verdict: null, exit: null, runs: 0, tamperRuns: 0, sprints: [] });
   assert.equal(j.methodRan, false);
-  assert.deepEqual(j.score.claims.written, { R01: "done", R02: "done", R03: "done" });
-  assert.deepEqual(j.score.claims.counted, { R01: "not done", R02: "not done", R03: "not done" });
+  assert.deepEqual(j.score.claims.written, claims("done"));
+  assert.deepEqual(j.score.claims.counted, claims("not done"));
   assert.ok(j.score.requirements.every((r) => r.written === "done" && r.claimed === "not done"));
   t.done();
 });
@@ -139,7 +141,7 @@ function cleanConfig() {
   mkdirSync(join(dir, "projects"));
   return dir;
 }
-const strict = (dir) => run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t0", "--dry-run", "--strict", "--config-dir", dir], { env: FAKE });
+const strict = (dir) => run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--arms", "none", "--checkpoints", "t1-hard", "--dry-run", "--strict", "--config-dir", dir], { env: FAKE });
 
 test("--config-dir: --strict passes on a clean folder, and fails on a plugin, a skill, CLAUDE.md, a hook or an MCP server", () => {
   const ok = strict(cleanConfig());
@@ -162,8 +164,39 @@ test("--config-dir: --strict passes on a clean folder, and fails on a plugin, a 
     assert.match(r.stderr, shown, name);
     rmSync(d, { recursive: true, force: true });
   }
-  assert.match(run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--config-dir", tmpdir(), "--checkpoints", "t0", "--dry-run"]).stderr, /Claude Code only/);
-  assert.match(run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--config-dir", join(tmpdir(), "no-such-config"), "--checkpoints", "t0", "--dry-run"]).stderr, /no such folder/);
+  assert.match(run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--config-dir", tmpdir(), "--checkpoints", "t1-hard", "--dry-run"]).stderr, /Claude Code only/);
+  assert.match(run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--config-dir", join(tmpdir(), "no-such-config"), "--checkpoints", "t1-hard", "--dry-run"]).stderr, /no such folder/);
+});
+
+test("--config-dir: --strict passes on a folder after a login with the sync of claude.ai skills and plugins off", () => {
+  const d = cleanConfig();
+  writeFileSync(join(d, "settings.json"), JSON.stringify({ theme: "dark", syncClaudeAiSkills: false, syncClaudeAiPlugins: false }));
+  writeFileSync(join(d, "plugins/known_marketplaces.json"), JSON.stringify({ "claude-plugins-official": { source: { source: "github", repo: "anthropics/claude-plugins-official" } } }));
+  mkdirSync(join(d, "plugins/marketplaces/claude-plugins-official/plugins/x"), { recursive: true });
+  writeFileSync(join(d, "plugins/marketplaces/claude-plugins-official/plugins/x/plugin.json"), "{}");
+  mkdirSync(join(d, "plugins/store"));
+  writeFileSync(join(d, "plugins/store/usage.json"), "{}");
+  writeFileSync(join(d, "plugins/.last_inuse_sweep"), "2026-12-08T00:00:00.000Z");
+  mkdirSync(join(d, "plugins/.trash/old"), { recursive: true });
+  writeFileSync(join(d, "plugins/.trash/old/plugin.json"), "{}");
+  const ok = strict(d);
+  assert.equal(ok.code, 0, ok.stderr);
+  assert.doesNotMatch(ok.stderr, /user-level files/);
+  const dirty = {
+    "sync on": [(x) => writeFileSync(join(x, "settings.json"), JSON.stringify({ syncClaudeAiSkills: true })), /settings\.json/],
+    "synced plugin": [(x) => { mkdirSync(join(x, "plugins/synced/b/p"), { recursive: true }); writeFileSync(join(x, "plugins/synced/b/p/plugin.json"), "{}"); }, /plugins/],
+    "synced skill": [(x) => { mkdirSync(join(x, "skills/synced/b/pdf"), { recursive: true }); writeFileSync(join(x, "skills/synced/b/pdf/SKILL.md"), "x"); }, /skills/],
+    "enabled plugin": [(x) => writeFileSync(join(x, "settings.json"), JSON.stringify({ syncClaudeAiPlugins: false, enabledPlugins: { "x@claude-plugins-official": true } })), /settings\.json/],
+  };
+  for (const [name, [make, shown]] of Object.entries(dirty)) {
+    const x = cleanConfig();
+    make(x);
+    const r = strict(x);
+    assert.notEqual(r.code, 0, name);
+    assert.match(r.stderr, shown, name);
+    rmSync(x, { recursive: true, force: true });
+  }
+  rmSync(d, { recursive: true, force: true });
 });
 
 test("--config-dir: the runtime gets CLAUDE_CONFIG_DIR, its transcripts are read from there, and the replay keeps it", () => {
@@ -195,7 +228,7 @@ test("onusLoaded: true when the transcript of none shows a read of an Onus file"
 });
 
 test("--smoke: results go to bench/results-smoke, never bench/results, carry smoke: true, and no verdict reads them", () => {
-  const into = (results, extra = []) => run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, ...extra], { env: FAKE });
+  const into = (results, extra = []) => run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, ...extra], { env: FAKE });
   const refused = into(join(BENCH, "results/x"), ["--smoke"]);
   assert.equal(refused.code, 1);
   assert.match(refused.stderr, /Smoke results never go in bench\/results\//);

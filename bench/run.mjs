@@ -18,15 +18,15 @@ import { loadTasks, prepareTask, pythonEnv, pythonEnvs, venvState } from "./lib/
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
-import { BENCH, CHECKPOINTS, isTheme, prepare } from "./lib/workspace.mjs";
+import { BENCH, REMOVED, THEMES, isTheme, prepare, removed } from "./lib/workspace.mjs";
 
 const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> [options]
 
   --arms <list>         comma list of: none, prompt, gate, examine, onus; gate, examine
                         and onus take @<git ref> (default: the working tree) and run
                         themes only; default: gate,examine
-  --checkpoints <list>  comma list of ${CHECKPOINTS.join(", ")}, or themes (t0, t1, ...);
-                        default: ${CHECKPOINTS.join(",")}
+  --checkpoints <list>  comma list of themes: ${THEMES.join(", ")}; default: ${THEMES.join(",")}
+                        (${Object.keys(REMOVED).join(", ")} were removed on 2026-12-08: refused by name)
   --hidden <dir>        an onus-test checkout: theme graders load from <dir>/hidden/<theme>/
                         after the runtime exits; without it, theme checkpoints are skipped
   --suite <name>        run the tasks of <dir>/hidden/<name>/ (e.g. proof-v1) in place of
@@ -120,8 +120,10 @@ if (o.suite) {
     suiteTasks = new Map(tasks.map((t) => [t.id, t]));
   } catch (e) { refuse(e.message); }
 } else if (o.tasks || o["base-repo"] || o["grade-twice"]) refuse("--tasks, --base-repo and --grade-twice need --suite");
-const checkpoints = o.suite ? [...suiteTasks.keys()] : (o.checkpoints ?? CHECKPOINTS.join(",")).split(",").map((s) => s.trim());
-for (const c of o.suite ? [] : checkpoints) if (!CHECKPOINTS.includes(c) && !isTheme(c)) throw new Error(`unknown checkpoint ${c}`);
+const checkpoints = o.suite ? [...suiteTasks.keys()] : (o.checkpoints ?? THEMES.join(",")).split(",").map((s) => s.trim());
+// A checkpoint or theme of the old method is refused by name, before any trial of the list.
+for (const c of o.suite ? [] : checkpoints) if (removed(c)) refuse(removed(c));
+for (const c of o.suite ? [] : checkpoints) if (!isTheme(c)) throw new Error(`unknown checkpoint ${c}`);
 const skipped = checkpoints.filter((c) => isTheme(c) && !hidden && !o["dry-run"]);
 for (const c of skipped) console.log(`${c}: skipped. A theme's tests are hidden: pass --hidden <onus-test checkout>.`);
 for (const c of checkpoints.filter((c) => isTheme(c) && hidden)) {
