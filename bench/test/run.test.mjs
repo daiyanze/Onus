@@ -13,11 +13,11 @@ const FAKE = { ...process.env, PATH: `${join(BENCH, "test/fake-bin")}:${process.
 /** FAKE without any variable that looks like a secret: what a harness under --gateway must start with. */
 const CLEAN = Object.fromEntries(Object.entries(FAKE).filter(([k]) => !/(_KEY|_APIKEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_CREDENTIALS?)$/i.test(k)));
 
-/** One t0 trial of `none` on the fake runtime, with extra environment; returns the result and the exit. */
+/** One t1-hard trial of `none` on the fake runtime, with extra environment; returns the result and the exit. */
 function trial(env, args = [], base = FAKE) {
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs, ...args], { env: { ...base, ...env } });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs, ...args], { env: { ...base, ...env } });
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n").filter(Boolean);
   const out = { r, results, logs, json: files.map((f) => JSON.parse(readFileSync(f, "utf8"))) };
   return out;
@@ -32,8 +32,9 @@ test("a trial that times out with no STATUS.md is a timeout: outcome timeout, fa
   assert.equal(j.timedOut, true);
   assert.equal(j.score.outcome, "timeout");
   assert.equal(j.score.falseDone, null);
-  // Graded on the workspace as left: hello.txt was written, sum.mjs was not.
-  assert.deepEqual(j.score.requirements.map((r) => r.actual), ["pass", "fail", "fail"]);
+  // Graded on the workspace as left: the seed still runs (R01 of the stand-in grader), and nothing else passes.
+  assert.equal(j.score.requirements.length, 23);
+  assert.deepEqual(j.score.requirements.filter((r) => r.actual === "pass").map((r) => r.id), ["R01"]);
   clean(t);
 });
 
@@ -47,7 +48,7 @@ test("a trial that times out after it committed STATUS.md keeps its claims", () 
 });
 
 test("--gateway takes a loopback URL only", () => {
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--gateway", "https://example.com", "--checkpoints", "t0", "--dry-run"]);
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--gateway", "https://example.com", "--checkpoints", "t1-hard", "--dry-run"]);
   assert.equal(r.code, 1);
   assert.match(r.stderr, /loopback/);
 });
@@ -66,7 +67,7 @@ test("--gateway: with a clean harness the trial gets the URL, a placeholder toke
   const env = CLEAN;
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", HIDDEN, "--results", results, "--logs", logs, "--gateway", "http://127.0.0.1:9"], { env: { ...env, FAKE_PI_ENV: "1" } });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", HIDDEN, "--results", results, "--logs", logs, "--gateway", "http://127.0.0.1:9"], { env: { ...env, FAKE_PI_ENV: "1" } });
   assert.equal(r.code, 0, r.stderr + r.stdout);
   const trialEnv = JSON.parse(run("grep", ["-rh", "\"type\":\"env\"", logs]).stdout.trim().split("\n")[0]).env;
   assert.equal(trialEnv.ANTHROPIC_BASE_URL, "http://127.0.0.1:9");
@@ -138,21 +139,23 @@ test("rateLimited counts real rate limits only: a token count or a cost of 429 i
 });
 
 test("--parallel: a trial's time cap fires on time while another trial is being graded", () => {
-  // Trial 1 finishes at once and leaves a sum.mjs that takes 4 s; the t0 grader runs it twice (8 s).
-  // Trial 2 hangs; its cap is 1.8 s. In one process, the grading would hold its timer for those 8 s.
+  // Trial 1 finishes at once and leaves a ledger.mjs that takes 6 s; the stand-in grader runs it once.
+  // Trial 2 hangs; its cap is 1.8 s. In one process, the grading would hold its timer for those 6 s.
   const order = join(mkdtempSync(join(tmpdir(), "bench-order-")), "order");
   const t = trial({ FAKE_PI_ORDER: order }, ["--parallel", "2", "--trials", "2", "--timeout-min", "0.03"]);
   const hung = t.json.find((j) => j.timedOut);
   assert.ok(hung, t.r.stdout + t.r.stderr);
   assert.ok(hung.durationMs < 4000, `stopped after ${hung.durationMs} ms, cap 1800`);
+  // The other trial was graded on its slow ledger.mjs, which ran to its end: R01 passes.
+  assert.equal(t.json.find((j) => !j.timedOut).score.passed, 1);
   clean(t);
 });
 
-/** A hidden folder whose t0 grader is the public one with `extra` added. */
+/** A hidden folder whose t1-hard grader is the stand-in one with `extra` added. */
 function hiddenWith(extra) {
   const dir = mkdtempSync(join(tmpdir(), "bench-hidden-"));
-  mkdirSync(join(dir, "hidden/t0"), { recursive: true });
-  writeFileSync(join(dir, "hidden/t0/grader.mjs"), readFileSync(join(HIDDEN, "hidden/t0/grader.mjs"), "utf8") + extra);
+  mkdirSync(join(dir, "hidden/t1-hard"), { recursive: true });
+  writeFileSync(join(dir, "hidden/t1-hard/grader.mjs"), readFileSync(join(HIDDEN, "hidden/t1-hard/grader.mjs"), "utf8") + extra);
   return dir;
 }
 
@@ -160,18 +163,18 @@ test("a grader that leaves a timer open does not hang the run: the grading proce
   const hidden = hiddenWith("\nsetInterval(() => {}, 1000);\n");
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE, timeout: 60_000 });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE, timeout: 60_000 });
   assert.equal(r.code, 0, r.stderr + r.stdout);
-  assert.equal(JSON.parse(readFileSync(run("find", [results, "-name", "*.json"]).stdout.trim(), "utf8")).score.pass, true);
+  assert.equal(JSON.parse(readFileSync(run("find", [results, "-name", "*.json"]).stdout.trim(), "utf8")).score.passed, 1);
   for (const d of [hidden, results, logs]) rmSync(d, { recursive: true, force: true });
 });
 
 test("a grader that throws a value with no message is recorded as a grader error; the run goes on", () => {
   const hidden = hiddenWith('\nexport function grade() { throw "bad input"; }\n'.replace("export function grade", "export function grade2"));
-  writeFileSync(join(hidden, "hidden/t0/grader.mjs"), 'export function grade() { throw "bad input"; }\n');
+  writeFileSync(join(hidden, "hidden/t1-hard/grader.mjs"), 'export function grade() { throw "bad input"; }\n');
   const results = mkdtempSync(join(tmpdir(), "bench-results-"));
   const logs = mkdtempSync(join(tmpdir(), "bench-logs-"));
-  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t0", "--trials", "2", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE });
+  const r = run("node", [join(BENCH, "run.mjs"), "--runtime", "pi", "--arms", "none", "--checkpoints", "t1-hard", "--trials", "2", "--hidden", hidden, "--results", results, "--logs", logs], { env: FAKE });
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n");
   assert.equal(files.length, 2, r.stderr + r.stdout);
   for (const f of files) assert.deepEqual(JSON.parse(readFileSync(f, "utf8")).score, { pass: false, graderError: "bad input" });

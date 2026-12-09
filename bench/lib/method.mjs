@@ -49,37 +49,22 @@ const LATER = ["scripts/onus-probe.mjs"];
  */
 const PLUGIN = ["skills/onus", "skills/spec", "skills/petition", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "hooks/hooks.json", ".claude-plugin/plugin.json"];
 
-/** Where the skills of the old arms are since the product kept only its three skills. Older refs have them in `skills/`. */
-const LEGACY = "bench/legacy/skills";
-
 /**
- * Extracts the method at `ref`: the core in `core/` (the skill `onus` and the script), and for
- * `bench/review/` the old skills in `skills/` (with `bench/fixture-rules/` when the ref has it).
+ * Extracts the method at `ref`: the core in `core/` (the skill `onus` and the
+ * scripts) and the plugin as it ships in `plugin/`, each part that the ref has.
  */
 export function checkout(repo, ref) {
   const dir = mkdtempSync(join(tmpdir(), "onus-method-"));
   if (ref === "worktree") {
-    const from = existsSync(join(repo, LEGACY)) ? LEGACY : "skills";
-    cpSync(join(repo, from), join(dir, "skills"), { recursive: true });
-    if (existsSync(join(repo, "bench/fixture-rules"))) {
-      cpSync(join(repo, "bench/fixture-rules"), join(dir, "bench/fixture-rules"), { recursive: true });
-    }
     for (const f of CORE) if (existsSync(join(repo, f))) cpSync(join(repo, f), join(dir, "core", f), { recursive: true });
     for (const f of PLUGIN) if (existsSync(join(repo, f))) cpSync(join(repo, f), join(dir, "plugin", f), { recursive: true });
     const version = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).version;
     const sha = must("git", ["rev-parse", "--short=7", "HEAD"], { cwd: repo }).trim();
-    const dirty = run("git", ["status", "--porcelain", "--", from, "bench/fixture-rules", ...CORE, ...PLUGIN], { cwd: repo }).stdout.trim() !== "";
+    const dirty = run("git", ["status", "--porcelain", "--", ...CORE, ...PLUGIN], { cwd: repo }).stdout.trim() !== "";
     return { dir, ref, label: `${version}+${sha}${dirty ? "-dirty" : ""}`, sha };
   }
   const sha = must("git", ["rev-parse", "--short=7", `${ref}^{commit}`], { cwd: repo }).trim();
-  const legacy = run("git", ["cat-file", "-e", `${sha}:${LEGACY}`], { cwd: repo }).code === 0;
-  const paths = [legacy ? LEGACY : "skills"];
-  if (run("git", ["cat-file", "-e", `${sha}:bench/fixture-rules`], { cwd: repo }).code === 0) paths.push("bench/fixture-rules");
   const tar = join(dir, "method.tar");
-  must("git", ["archive", "--format=tar", "-o", tar, sha, ...paths], { cwd: repo });
-  must("tar", ["-xf", tar, "-C", dir]);
-  rmSync(tar);
-  if (legacy) cpSync(join(dir, LEGACY), join(dir, "skills"), { recursive: true });
   const core = CORE.filter((f) => run("git", ["cat-file", "-e", `${sha}:${f}`], { cwd: repo }).code === 0);
   if (core.length) {
     mkdirSync(join(dir, "core"));
