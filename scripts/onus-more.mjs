@@ -1,7 +1,7 @@
 // Onus, beside the core: the gate of a pull request and the additions.
 // scripts/onus.mjs hands the command line to `main` here.
 //
-//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
+//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches, with no check on a line of acceptance/RETIRED.md; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus examine <sprint> --base <ref> [--setup "<command>"]  the examiner on the diff from <ref>: $ONUS_EXAMINER (a shell command, the prompt in $ONUS_PROMPT), else a subagent
 //   onus examine <sprint> --drop "<finding>" --why <word>      a finding that is not kept: one line in evidence/<sprint>/examine.md (words: not-true, no-check, out-of-request)
@@ -221,7 +221,7 @@ function foreignLock(memory, sprint, chain) {
  * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there.
  * The setup (`onus ci --setup`, onus-probe.mjs) runs in the copy first; when it fails, no check runs and `setup` names the copy.
  */
-function provePlan(root, sprint, first, timeoutMs, setup = null) {
+function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
   const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
   try {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
@@ -230,7 +230,7 @@ function provePlan(root, sprint, first, timeoutMs, setup = null) {
     const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
     // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there. A run that
     // `refusal` names proves nothing, kept or not: it is not tamper and not a proof, and the sprint is fail.
-    const runs = checks.map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
+    const runs = checks.filter((c) => !skip.includes(c.file)).map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
     const refused = runs.filter((c) => refusal(c.run)).map((c) => `${REFUSED_AT_PLAN}: ${c.file} (${refusal(c.run)})`);
     const wrong = runs.filter((c) => !refusal(c.run) && c.run.pass !== Boolean(c.keep));
     return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], refused, setup: null };
@@ -372,6 +372,21 @@ export function earlyWork(root, base, plan) {
   return lines(git(root, "diff", "--name-only", from, `${plan}~1`)).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
 }
 
+/** The file of the retired checks. A check is retired only when its path is on a line `- acceptance/<sprint>/<file>:`. */
+export const RETIRED = "acceptance/RETIRED.md";
+
+/** The locked checks of a sprint that RETIRED.md in the work tree names: none when the file or the lock is not there. */
+export function retiredChecks(root, sprint) {
+  const file = join(root, RETIRED);
+  const lockFile = join(root, sprintDir(sprint), "LOCK.json");
+  if (!existsSync(file) || !existsSync(lockFile)) return [];
+  const { checks = [], added = [] } = JSON.parse(readFileSync(lockFile, "utf8"));
+  const locked = [...checks, ...added].map((c) => c.file);
+  const prefix = `- ${sprintDir(sprint)}/`;
+  return readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length))
+    .filter((rest) => /^[^\s/:]+:/.test(rest)).map((rest) => rest.slice(0, rest.indexOf(":"))).filter((f) => locked.includes(f));
+}
+
 /** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
 export function touched(root, base) {
   const from = tryGit(root, "merge-base", base, "HEAD");
@@ -399,8 +414,10 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     const chain = memory ? lockVersions(root, sprint) : null;
     const foreign = memory ? foreignLock(memory, sprint, chain) : false;
     // The base goes to verify only for a pull request that touches one sprint: with two or more, the work of one is before the plan commit of the next.
-    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false, fresh: true }); // onus ci runs all, always: a log in the git folder decides nothing here
-    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], refused: [], setup: null };
+    // A retired check (acceptance/RETIRED.md) runs at no step: not at the head, not in the plan proof. It is not a failure.
+    const skip = retiredChecks(root, sprint);
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false, fresh: true, skip }); // onus ci runs all, always: a log in the git folder decides nothing here
+    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup, skip) : { faults: [], refused: [], setup: null };
     const early = proof.faults;
     // A setup that fails, or a check whose run `refusal` names, proves nothing about the plan commit: fail, not tamper.
     let result = forged || foreign || early.length ? "tamper" : proof.setup || proof.refused.length ? "fail" : r.result;
@@ -414,6 +431,7 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     const head = chain && result !== "tamper" ? tryGit(root, "rev-parse", "--verify", "-q", `HEAD:${chain.rel}`) : null;
     if (head) { mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, `${sprint}.${head}`), ""); }
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
+    if (skip.length) say(`  retired, not run (${RETIRED}): ${skip.map((f) => `${sprintDir(sprint)}/${f}`).join(", ")}`);
     for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, ...proof.refused, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
     return result;
   });
