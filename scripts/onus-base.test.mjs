@@ -84,11 +84,14 @@ test("onus ci gives the base to verify for one sprint, and not for two", () => {
   } finally { f.done(); }
 });
 
+// A test mark in a fixture's test file; built from parts, so this file holds no mark of its own.
+const marked = (mark) => `import test from "node:test";\ntest.${mark}("t", () => {});\n`;
+
 /** On main: delete tests/old.test.mjs and add a test mark to tests/y.test.mjs; then `work` merges `main`. */
 function mergeBaseChange(f) {
   f.git("checkout", "-q", "main");
   f.git("rm", "-q", "tests/old.test.mjs");
-  f.put("tests/y.test.mjs", 'import test from "node:test";\ntest.skip("off", () => {});\n');
+  f.put("tests/y.test.mjs", marked("sk" + "ip"));
   f.commit("bench-cut");
   f.git("checkout", "-q", "work");
   f.git("merge", "-q", "--no-edit", "main");
@@ -126,7 +129,7 @@ test("a test file that the sprint deleted or marked, while the base does not hol
     withTests(f);
     f.sprint("s1", "a.txt", "hello");
     f.git("rm", "-q", "tests/x.test.mjs");
-    f.put("tests/z.test.mjs", 'import test from "node:test";\ntest.only("t", () => {});\n');
+    f.put("tests/z.test.mjs", marked("on" + "ly"));
     f.commit("own change");
     mergeBaseChange(f);
     const found = verify(f.root, "s1", { base: "main", write: false, fresh: true }).found;
