@@ -1,13 +1,13 @@
 # Evidence: m2-retired
 
-**pass** · 3 of 3 checks pass · head 866c5af · plan 3ead06c · lock 8b71b46350e5
-2026-12-09T11:35:24.524Z · onus 0.22.0 · node v26.7.0 · runtime unknown · model unknown
+**pass** · 3 of 3 checks pass · head 131bb9b · plan 3ead06c · lock 8b71b46350e5
+2026-12-09T11:37:06.523Z · onus 0.22.0 · node v26.7.0 · runtime unknown · model unknown
 
-Work state (git tree): `15df221612e19c43f7aca4f01b77a39df6c3d987`
+Work state (git tree): `544e6fb777f588eb8653aeb946f590471b4f4fbd`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 2 surface, 1 test, 0 structure.
 
-Size: 127 lines added, 9 removed, 5 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 128 lines added, 10 removed, 6 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
