@@ -3,7 +3,8 @@
 //   onus lock <sprint> --tests "<command>" | --no-tests [--symptom "<text>"] [--removes <path>] [--approach <name>] [--keep <file>] [--workflow <name>]   each check must fail now; a kept one (refactor) must pass
 //   onus lock <sprint> --add <file>            add one check; it must fail now
 //   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence] [--fresh]   a state that passed before runs nothing again; --fresh runs all
-//   onus verify --hook                         for a Stop hook: the sprint is $ONUS_SPRINT or the branch onus/<sprint>
+//   onus verify --hook                         for a Stop hook: the sprint is $ONUS_SPRINT or the branch onus/<sprint>;
+//                                              with no lock, it stops once a turn that /onus started
 //   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
 // The gate of a pull request (`onus ci`) and the additions are in onus-more.mjs.
 // A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words), checks named <n>-<name>.<ext>, helper files,
@@ -13,7 +14,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, session, unstarted, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -306,7 +307,7 @@ async function main(argv) {
     if (flag(args, "--hook", false)) {
       // For a Stop hook: silent and exit 0 outside an Onus run; exit 2 with the reason while the work is not done.
       const hooked = process.env.ONUS_SPRINT || /^onus\/(.+)$/.exec(tryGit(root, "rev-parse", "--abbrev-ref", "HEAD") ?? "")?.[1];
-      if (!hooked || !readLock(root, hooked)) return 0;
+      if (!hooked || !readLock(root, hooked)) return unstarted(); // no lock: stop once a turn that /onus started (onus-more.mjs)
       const r = verify(root, hooked, { timeoutMs });
       if (r.result === "pass" || r.result === "blocked") return 0;
       console.error(nextPrompt(hooked, r));
