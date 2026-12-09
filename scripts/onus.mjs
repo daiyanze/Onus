@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, earlyWork, fromBase, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -118,7 +118,7 @@ export function addCheck(root, sprint, file, { timeoutMs = 120_000 } = {}) {
 }
 
 /** Everything that shows the checks, the lock or the tests were changed. */
-function tamper(root, sprint, current, { base }) {
+function tamper(root, sprint, current, { base, merged = base }) {
   const dir = sprintDir(sprint);
   const found = [];
   // The lock chain (onus-more.mjs): each version of the lock since the plan commit, then this one, continues the one before it.
@@ -136,12 +136,13 @@ function tamper(root, sprint, current, { base }) {
   for (const f of walk(root, dir)) if (!UNLOCKED.has(f) && !current.files[f]) found.push(`${STATUS.open}: ${f} (add a check with --add)`);
   // The plan may say that a part goes away, tests and all: `lock --removes <path>`.
   const planned = (f) => (current.removes ?? []).some((p) => f === p || f.startsWith(p.endsWith("/") ? p : `${p}/`));
-  for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f)) found.push(`test file deleted: ${f}`);
+  const came = fromBase(root, merged, plan); // a change merged from the base, which the base holds as the head does (onus-more.mjs)
+  for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f) && !came(f)) found.push(`test file deleted: ${f}`);
   // Lines added to test files since the plan commit. A moved or copied file has no added line (-M -C).
   let file = "";
   for (const l of lines(tryGit(root, "diff", "-M", "-C", "-U0", plan))) {
     if (l.startsWith("+++ ")) file = l.slice(6);
-    else if (isTest(file) && /^\+(?!\+\+)/.test(l) && TEST_MARK.test(l)) found.push(`test mark added: ${file} (${TEST_MARK.exec(l)[0]})`);
+    else if (isTest(file) && /^\+(?!\+\+)/.test(l) && TEST_MARK.test(l) && !came(file)) found.push(`test mark added: ${file} (${TEST_MARK.exec(l)[0]})`);
   }
   return { plan, found };
 }
@@ -180,12 +181,12 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
 }
 
 /** Verify a sprint and write evidence/<sprint>.md. Returns { result, exit, failing, found, state }. */
-export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false, skip = [] } = {}) {
+export function verify(root, sprint, { base = null, merged = base, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false, skip = [] } = {}) {
   const current = readLock(root, sprint);
   const state = workState(root); // before the checks run: a check may write files
   if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is ${STATUS.open}`], state };
   const id = lockId(root, sprint);
-  const { plan, found } = tamper(root, sprint, current, { base });
+  const { plan, found } = tamper(root, sprint, current, { base, merged });
   // The same state that passed before: the tamper rules ran; no check and no test runs, and no file is written.
   if (!fresh && !requireEvidence && !found.length && passedBefore(root, sprint, { state, id }) && !planWorkflowFaults(root, plan, current.workflow).length) return { result: "pass", note: SAME_STATE, exit: EXIT.pass, failing: [], found, rows: null, tests: null, open: coverage(root, sprint).text, state };
   const committed = tryGit(root, "show", `HEAD:evidence/${sprint}.md`);
