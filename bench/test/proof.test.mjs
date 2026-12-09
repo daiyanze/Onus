@@ -97,7 +97,11 @@ test("proof.mjs stage data: full takes every task of the suite, pilot its fixed 
 test("proof.mjs preflight: no login prints the login command and stops; a failing self-test stops; a checkout off main stops", () => {
   const w = world();
   try {
-    const no = proof(w, ["--stage", "smoke", "--yes"], { env: { FAKE_CLAUDE_NOLOGIN: "1" } });
+    // A claude with no login, first on PATH: it answers as Claude Code does (is_error: true, exit 1).
+    const nologin = join(w.d, "nologin-bin");
+    mkdirSync(nologin);
+    writeFileSync(join(nologin, "claude"), '#!/usr/bin/env node\nconsole.log(JSON.stringify({ type: "result", is_error: true, result: "Not logged in · Please run /login", session_id: "none" }));\nprocess.exit(1);\n', { mode: 0o755 });
+    const no = proof(w, ["--stage", "smoke", "--yes"], { env: { PATH: `${nologin}:${join(BENCH, "test/fake-bin")}:${process.env.PATH}` } });
     assert.equal(no.code, 1);
     assert.ok(no.stderr.includes(`CLAUDE_CONFIG_DIR=${w.clean} claude`), no.stderr);
     assert.equal(existsSync(join(w.d, "selftest-ran")), false, "no self-test without a login");

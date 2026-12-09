@@ -438,8 +438,9 @@ node bench/proof.mjs --stage smoke --dry-run   # steps 1 to 3 only: no trial
 The stages are data in `bench/stages.json`: the tasks, the trials, the
 results folder, the model (`--model` changes it) and the options of every
 trial (`--strict --timeout-min 90 --grade-twice`). smoke writes to
-`bench/results-smoke/`, pilot to `bench/results-pilot/` (both `smoke: true`:
-not evidence), full to `bench/results/`. The tasks of full come from the
+`bench/results-smoke/`, pilot to the folder `results-pilot` in `bench/`,
+which the first pilot run makes (both `smoke: true`: not evidence), full to
+`bench/results/`. The tasks of full come from the
 `tasks/` folder of the suite in the onus-test checkout.
 
 The steps:

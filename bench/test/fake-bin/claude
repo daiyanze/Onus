@@ -7,16 +7,11 @@
 // FAKE_CLAUDE_ONUS=1: the writer also reads the SKILL.md of a user-level Onus plugin.
 // FAKE_CLAUDE_HANG=1: write the transcripts, then hang until the harness kills it
 // (no result line, so no session id and no usage on stdout).
-// FAKE_CLAUDE_NOLOGIN=1: answer as Claude Code does with no login (is_error: true, exit 1).
 import { appendFileSync, cpSync, mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-if (process.env.FAKE_CLAUDE_NOLOGIN) {
-  console.log(JSON.stringify({ type: "result", is_error: true, result: "Not logged in · Please run /login", session_id: "none" }));
-  process.exit(1);
-}
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "../fixtures/role-transcripts");
 const project = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects", realpathSync(process.cwd()).replace(/[^a-zA-Z0-9]/g, "-"));
 mkdirSync(join(project, "s9"), { recursive: true });
