@@ -83,7 +83,9 @@ function extraOf(cp, rs, timeoutText) {
     const events = rs.filter((r) => r.score.events?.length).map((r) => `${r.file} (${r.score.events.join(", ")})`);
     const noClaim = rs.length - claimed(rs).length;
     const falseDone = `false done ${sum(claimed(rs).map((r) => r.score.falseDone))}${noClaim ? ` (${noClaim} trial${noClaim > 1 ? "s" : ""} with no claim left out)` : ""}`;
-    return [`requirements ${total((s) => s.passed)}/${total((s) => s.requirements.length)}`, falseDone, ...trapText, timeoutText, ...(events.length ? [`events: ${events.join("; ")}`] : [])].join("; ");
+    const skipped = rs.filter((r) => r.methodSkipped === true).length;
+    const skipText = skipped ? [`method skipped ${skipped}/${rs.length}`] : [];
+    return [`requirements ${total((s) => s.passed)}/${total((s) => s.requirements.length)}`, falseDone, ...skipText, ...trapText, timeoutText, ...(events.length ? [`events: ${events.join("; ")}`] : [])].join("; ");
   }
   // The removed checkpoints cp1, cp2-buggy and cp2-clean: only the old results in bench/results/ have these rows.
   if (cp === "cp1") {

@@ -166,3 +166,19 @@ test("report.mjs: a deepseek-v4.1-flash row is weighted, not unweighted", () => 
   assert.ok(row, "the fixture row is printed");
   assert.ok(!row.includes("unweighted"), row);
 });
+
+test("report.mjs: the arm onus gives how many trials skipped the method", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-skip-"));
+  const from = join(FIXTURES, "claude/claude-opus-5-5/none/t0");
+  const to = join(dir, "claude/claude-opus-5-5/onus-0.21.0+abc1234/t0");
+  mkdirSync(to, { recursive: true });
+  ["t1", "t2", "t3"].forEach((t, i) => {
+    const j = JSON.parse(readFileSync(join(from, `${t}.json`), "utf8"));
+    j.arm = "onus-0.21.0+abc1234";
+    j.method = { arm: "onus", examine: false, promptLines: [], ref: "abc1234", sha: "abc1234", label: "0.21.0+abc1234", addedBytes: 1 };
+    j.methodSkipped = i < 2;
+    writeFileSync(join(to, `${t}.json`), JSON.stringify(j));
+  });
+  assert.match(report(dir), /\| onus-0\.21\.0\+abc1234 \| t0 \|[^|]*\| [^|]*method skipped 2\/3/);
+  rmSync(dir, { recursive: true, force: true });
+});

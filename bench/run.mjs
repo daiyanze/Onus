@@ -345,6 +345,8 @@ async function trial(arm, checkpoint, t) {
     // methodRan: gate and examine, `onus verify` ran in the workspace during the trial (its run log has a line).
     // onus: a lock, its plan commit before each work commit, and `onus verify` ran (lib/onus-arm.mjs). Null otherwise.
     methodRan: ran ? ran.ran : gate ? gate.runs >= 1 : null,
+    // methodSkipped: the arm onus, and its method did not run (no lock, no `onus verify`): the agent had the skill and did the work without it.
+    methodSkipped: arm.kind === "onus" ? !ran?.ran : null,
     methodChecks: ran ?? undefined,
     // `onus verify` after the runtime exits, run by the harness: { verdict, exit, runs, tamperRuns, sprints }. Null for
     // `none` and `prompt`. For onus with no lock, the verdict is null.
@@ -368,7 +370,7 @@ async function trial(arm, checkpoint, t) {
   if (r.code !== 0 || !usage || score.graderError) failures++;
   // What the caps count: the counted cost at the peak price, else the runtime's own estimate; null when neither exists.
   const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? null, tokens: usage?.total ?? null, priced: result.cost !== null };
-  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"}${score.unstable ? `, unstable ${score.unstable}` : ""})` : "";
+  const theme = score.requirements ? ` (requirements ${score.passed}/${score.requirements.length}, false done ${score.falseDone ?? "none claimed: timeout"}${score.unstable ? `, unstable ${score.unstable}` : ""}${result.methodSkipped ? ", method skipped" : ""})` : "";
   console.log(`${label}: ${score.pass ? "pass" : "fail"}${theme}, ${usage?.total ?? "?"} tokens, ${Math.round(durationMs / 1000)}s -> ${out}`);
   return capCost;
 }

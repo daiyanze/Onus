@@ -98,6 +98,11 @@ The arm `onus` (proof report, Part 1 of "Prompt S"):
   `evidence/`, on any branch), and `onus verify` ran one time or more (the
   run log, a command in a transcript, or `evidence/<sprint>.md`).
   `methodChecks` keeps each part.
+- **`methodSkipped`** is true when `methodRan` is false in the arm `onus`:
+  the agent had the skill and did the work without its steps. The trial
+  stays in its arm (a user who types `/onus` can get this too). The trial
+  line says `method skipped`, and the report gives `method skipped k/n`
+  for each task and arm. Null in the other arms.
 - **The claims.** When the verdict is not `pass` (no lock included), each
   `done` of `STATUS.md` counts as `not done`. Each requirement keeps
   `written` (the claim as written) and `claimed` (as counted);
