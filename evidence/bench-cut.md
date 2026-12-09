@@ -1,13 +1,13 @@
 # Evidence: bench-cut
 
-**pass** · 9 of 9 checks pass · head 73051ee · plan 8875609 · lock e56842527941
-2026-12-08T10:54:40.918Z · onus 0.21.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 9 of 9 checks pass · head 98f7138 · plan 8875609 · lock e56842527941
+2026-12-09T11:26:56.548Z · onus 0.21.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `9ac0a91e4fa738cf17b2ced65608605a01683d37`
+Work state (git tree): `816bb08e13a06906566676aa691b51bb9ce390c1`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 6 surface, 1 test, 2 structure.
 
-Size: 319 lines added, 6419 removed, 78 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 373 lines added, 6429 removed, 79 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
@@ -122,7 +122,7 @@ not met: the bench hash did not change: a result written now has bench d95b79567
 ```
 Now (0):
 ```
-ok: a result written now has bench ea13826185ab, not d95b795671a4 (the hash before the cut), and it is the hash of bench/lib/hash.mjs; bench/criteria/decisive-v2.json has the bytes it had
+ok: a result written now has bench 09e0f26c6664, not d95b795671a4 (the hash before the cut), and it is the hash of bench/lib/hash.mjs; bench/criteria/decisive-v2.json has the bytes it had
 ```
 
 ### 9-earlier-checks.mjs: pass
