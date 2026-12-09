@@ -372,6 +372,21 @@ export function earlyWork(root, base, plan) {
   return lines(git(root, "diff", "--name-only", from, `${plan}~1`)).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
 }
 
+/**
+ * A test file deleted, or given a test mark, since the plan commit, when the change came from the base
+ * (`onus verify --base`, `onus ci --base`): the base has the work tree's content for the file (a deleted file: the
+ * base does not have it either), and the plan commit does not. Without a base, nothing came from it.
+ */
+export function fromBase(root, base, plan) {
+  if (!base) return () => false;
+  const blob = (ref, f) => tryGit(root, "rev-parse", "--verify", "-q", `${ref}:${f}`);
+  return (f) => {
+    const path = join(root, f);
+    const head = existsSync(path) ? tryGit(root, "hash-object", "--", f) : null;
+    return blob(base, f) === head && blob(plan, f) !== head;
+  };
+}
+
 /** The file of the retired checks. A check is retired only when its path is on a line `- acceptance/<sprint>/<file>:`. */
 export const RETIRED = "acceptance/RETIRED.md";
 
@@ -416,7 +431,8 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     // The base goes to verify only for a pull request that touches one sprint: with two or more, the work of one is before the plan commit of the next.
     // A retired check (acceptance/RETIRED.md) runs at no step: not at the head, not in the plan proof. It is not a failure.
     const skip = retiredChecks(root, sprint);
-    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, timeoutMs, requireEvidence: true, write: false, fresh: true, skip }); // onus ci runs all, always: a log in the git folder decides nothing here
+    // A test file deleted or marked since the plan commit, as the base has it, came from the base: that rule uses the base for each sprint (`merged`).
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, merged: base, timeoutMs, requireEvidence: true, write: false, fresh: true, skip }); // onus ci runs all, always: a log in the git folder decides nothing here
     const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup, skip) : { faults: [], refused: [], setup: null };
     const early = proof.faults;
     // A setup that fails, or a check whose run `refusal` names, proves nothing about the plan commit: fail, not tamper.

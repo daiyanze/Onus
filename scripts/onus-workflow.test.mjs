@@ -1,7 +1,7 @@
 // The gate workflow and its caller: the job probe is apart from the gate, and the caller's setup links or installs.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -57,6 +57,9 @@ test("onus.yml: probe is off, and the setup links the packages of ONUS_ROOT or i
     mkdirSync(bin); mkdirSync(join(root, "node_modules", "yaml"), { recursive: true });
     writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*" >> "${log}"\n`);
     chmodSync(join(bin, "npm"), 0o755);
+    // pnpm is on PATH, so the setup does not install it: npm is not called for pnpm.
+    writeFileSync(join(bin, "pnpm"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "pnpm"), 0o755);
     writeFileSync(log, "");
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
     delete env.ONUS_ROOT;
@@ -66,7 +69,17 @@ test("onus.yml: probe is off, and the setup links the packages of ONUS_ROOT or i
     assert.equal(realpathSync(join(copy, "node_modules", "yaml")), realpathSync(join(root, "node_modules", "yaml")));
     assert.equal(readFileSync(log, "utf8"), "");
     assert.equal(spawnSync("sh", ["-c", job.with.setup], { cwd: checkout, env }).status, 0);
-    assert.match(readFileSync(log, "utf8"), /^npm install /);
+    assert.match(readFileSync(log, "utf8"), /^npm install --ignore-scripts/);
+    // With no pnpm on PATH, the setup installs it with npm first.
+    const nopnpm = join(tmp, "nopnpm");
+    mkdirSync(nopnpm);
+    for (const t of ["sh", "ln", "true"]) { const p = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim(); if (p) symlinkSync(p, join(nopnpm, t)); }
+    symlinkSync(join(bin, "npm"), join(nopnpm, "npm"));
+    writeFileSync(log, "");
+    const bare = join(tmp, "bare");
+    mkdirSync(bare);
+    assert.equal(spawnSync(join(nopnpm, "sh"), ["-c", job.with.setup], { cwd: bare, env: { ...env, PATH: nopnpm, ONUS_ROOT: root } }).status, 0);
+    assert.match(readFileSync(log, "utf8"), /^npm install -g pnpm@10 /);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
