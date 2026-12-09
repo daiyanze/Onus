@@ -402,7 +402,8 @@ of a theme needs `--hidden ~/src/onus-test`),
 `--timeout-min` limits each trial (default 30), `--smoke` marks a smoke
 run (below), `--keep` keeps the
 workspaces (a dry run removes them otherwise), `--logs` moves the raw output (default `~/.onus-bench/logs`, never
-inside the repository). Trials run interleaved (trial 1 of every arm, then
+inside the repository), `--skip-done` does not run a trial that has a
+result of the current bench hash in the results folder (resume). Trials run interleaved (trial 1 of every arm, then
 trial 2), so a slow hour does not land on one arm.
 
 **Smoke results.** `--smoke` writes results to `bench/results-smoke/`
@@ -421,6 +422,60 @@ node bench/run.mjs --runtime claude --arms none,prompt,onus --checkpoints t1-har
 endpoint. Count cost from tokens at the endpoint's price list, not from a
 runtime's own estimate. When the next trial could pass the cap, stop the
 trials and report what ran, what it cost, and what was left.
+
+## The proof report: one command
+
+`bench/proof.mjs` runs one stage of the proof report on the suite
+`proof-v1`. The owner runs it in a terminal; no prompt is necessary.
+
+```sh
+node bench/proof.mjs --stage smoke     # A02, A08, T3 x none, prompt, onus x 1 trial: 9 trials
+node bench/proof.mjs --stage pilot     # A02, A04, A08, A10, T2, T3 x the same arms x 2 trials: 36 trials
+node bench/proof.mjs --stage full      # every task of proof-v1 x the same arms x 4 trials
+node bench/proof.mjs --stage smoke --dry-run   # steps 1 to 3 only: no trial
+```
+
+The stages are data in `bench/stages.json`: the tasks, the trials, the
+results folder, the model (`--model` changes it) and the options of every
+trial (`--strict --timeout-min 90 --grade-twice`). smoke writes to
+`bench/results-smoke/`, pilot to the folder `results-pilot` in `bench/`,
+which the first pilot run makes (both `smoke: true`: not evidence), full to
+`bench/results/`. The tasks of full come from the
+`tasks/` folder of the suite in the onus-test checkout.
+
+The steps:
+
+1. **Preflight.** The Onus checkout and the onus-test checkout must be on
+   `main`. The json-server checkout must be at the commit of the suite's
+   `base.json`, with `node_modules` from
+   `pnpm install --frozen-lockfile --ignore-scripts`. If it is not, the
+   command makes its own in `~/.onus-bench/json-server-<commit>`
+   (`git clone`, `git checkout`, the pnpm install) and uses that.
+   Then `claude -p "Say OK" --output-format json` runs with
+   `CLAUDE_CONFIG_DIR` set to the clean folder ("A clean configuration").
+   If the answer does not have `"is_error": false`, the command prints the
+   command to log in, and stops. It never handles a login, a key or a
+   secret.
+2. **Self-test.** `node --test hidden/proof-v1/test/*.test.mjs` in the
+   onus-test checkout, with `JSON_SERVER_REPO`. A failure stops the command.
+3. **Summary.** The count of trials, the tasks, the arms, the model and an
+   estimate of the time. Then `continue? [y/N]`: only `y` starts trials.
+   `--yes` does not ask. The answer can come from a pipe.
+4. **Run.** `run.mjs` with `--skip-done`: a trial that has a result of the
+   current bench hash (same runtime, model, task, arm and trial number) does
+   not run again. Run the same command again after a stop: it runs only
+   the missing trials.
+5. **Table.** `report.mjs` writes the table (smoke and pilot: `RESULTS.md`
+   in their results folder; full: `bench/RESULTS.md`), and the command
+   prints its rows of the current bench hash. A stage with `verdict` in
+   `bench/stages.json` also prints the lines of `verdict.mjs`; no stage has
+   one now.
+
+| Option | Variable | Default |
+| --- | --- | --- |
+| `--onus-test <dir>` | `ONUS_TEST` | `~/src/onus-test` |
+| `--json-server <dir>` | `JSON_SERVER_REPO` | `~/.onus-bench/json-server-<commit>` |
+| `--config-dir <dir>` | | `~/.onus-bench/claude-clean` |
 
 ## Through a local gateway
 

@@ -17,6 +17,7 @@ import { prompt } from "./lib/prompt.mjs";
 import { loadTasks, prepareTask, pythonEnv, pythonEnvs, venvState } from "./lib/suite.mjs";
 import { leaks, runtime, RUNTIME_NAMES } from "./lib/runtimes.mjs";
 import { auditFiles } from "./lib/token-audit.mjs";
+import { doneTrials, trialKey } from "./resume.mjs";
 import { findTokens, scrub } from "./scrub.mjs";
 import { BENCH, REMOVED, THEMES, isTheme, prepare, removed } from "./lib/workspace.mjs";
 
@@ -58,6 +59,8 @@ const USAGE = `usage: node bench/run.mjs --runtime <${RUNTIME_NAMES.join("|")}> 
   --config-dir <dir>    Claude Code only: CLAUDE_CONFIG_DIR for the runtime (the login, and no
                         plugin, skill, CLAUDE.md, hook or MCP server); --strict reads it
   --strict              refuse to run when user-level instructions would leak into every arm
+  --skip-done           do not run a trial that already has a result of this bench hash in
+                        --results (same runtime, model, task, arm and trial number): resume
   --keep                keep each trial's workspace
   --dry-run             build the workspaces and print prompts and commands; run nothing`;
 
@@ -70,7 +73,7 @@ const { values: o } = parseArgs({
     gateway: { type: "string" }, "cap-usd": { type: "string" }, "cap-tokens": { type: "string" }, parallel: { type: "string", default: "1" },
     logs: { type: "string", default: join(homedir(), ".onus-bench/logs") },
     results: { type: "string" }, smoke: { type: "boolean" }, "config-dir": { type: "string" },
-    strict: { type: "boolean" }, keep: { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" },
+    strict: { type: "boolean" }, "skip-done": { type: "boolean" }, keep: { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" },
   },
 });
 if (o.help || !o.runtime) {
@@ -136,6 +139,8 @@ const parallel = Number(o.parallel);
 if (!Number.isInteger(parallel) || parallel < 1) throw new Error(`--parallel ${o.parallel}: a whole number of 1 or more`);
 const hash = benchHash();
 const modelDir = (o.model ?? "default").replace(/[^\w.@-]+/g, "_");
+// --skip-done: the trials that already have a result of this bench hash are not run again.
+const done = o["skip-done"] ? doneTrials(o.results, hash) : null;
 
 const arms = o.arms.split(",").map((a) => a.trim()).map((a) => {
   if (a === "none" || a === "prompt") return { name: a, kind: a, method: null };
@@ -206,6 +211,10 @@ function tag(arm, checkpoint, t) {
 }
 
 async function trial(arm, checkpoint, t) {
+  if (done?.has(trialKey({ runtime: rt.name, model: o.model, suite: o.suite, checkpoint, kind: arm.kind, ref: arm.method?.ref, trial: t }))) {
+    console.log(`${tag(arm, checkpoint, t)}: skipped, it has a result of bench ${hash}`);
+    return null;
+  }
   // A task of a suite: its own workspace (the base at the pinned commit) and its ticket in the prompt.
   const task = suiteTasks.get(checkpoint) ?? null;
   const ws = task ? prepareTask(task, arm.method, arm.kind) : prepare(checkpoint, arm.method, arm.kind);

@@ -22,6 +22,8 @@ jobs:
           node-version: '24'
       - uses: oven-sh/setup-bun@v2
       - run: npm install --ignore-scripts --no-audit --no-fund
+      # pnpm: the checks of acceptance/bench-proof install a fake json-server as the proof stages do.
+      - run: npm install -g pnpm@10 --no-audit --no-fund
       - name: The check scripts' tests
         run: npm test
       - name: This repository's skills pass the check
