@@ -168,6 +168,37 @@ test("--config-dir: --strict passes on a clean folder, and fails on a plugin, a 
   assert.match(run("node", [join(BENCH, "run.mjs"), "--runtime", "claude", "--config-dir", join(tmpdir(), "no-such-config"), "--checkpoints", "t1-hard", "--dry-run"]).stderr, /no such folder/);
 });
 
+test("--config-dir: --strict passes on a folder after a login with the sync of claude.ai skills and plugins off", () => {
+  const d = cleanConfig();
+  writeFileSync(join(d, "settings.json"), JSON.stringify({ theme: "dark", syncClaudeAiSkills: false, syncClaudeAiPlugins: false }));
+  writeFileSync(join(d, "plugins/known_marketplaces.json"), JSON.stringify({ "claude-plugins-official": { source: { source: "github", repo: "anthropics/claude-plugins-official" } } }));
+  mkdirSync(join(d, "plugins/marketplaces/claude-plugins-official/plugins/x"), { recursive: true });
+  writeFileSync(join(d, "plugins/marketplaces/claude-plugins-official/plugins/x/plugin.json"), "{}");
+  mkdirSync(join(d, "plugins/store"));
+  writeFileSync(join(d, "plugins/store/usage.json"), "{}");
+  writeFileSync(join(d, "plugins/.last_inuse_sweep"), "2026-12-08T00:00:00.000Z");
+  mkdirSync(join(d, "plugins/.trash/old"), { recursive: true });
+  writeFileSync(join(d, "plugins/.trash/old/plugin.json"), "{}");
+  const ok = strict(d);
+  assert.equal(ok.code, 0, ok.stderr);
+  assert.doesNotMatch(ok.stderr, /user-level files/);
+  const dirty = {
+    "sync on": [(x) => writeFileSync(join(x, "settings.json"), JSON.stringify({ syncClaudeAiSkills: true })), /settings\.json/],
+    "synced plugin": [(x) => { mkdirSync(join(x, "plugins/synced/b/p"), { recursive: true }); writeFileSync(join(x, "plugins/synced/b/p/plugin.json"), "{}"); }, /plugins/],
+    "synced skill": [(x) => { mkdirSync(join(x, "skills/synced/b/pdf"), { recursive: true }); writeFileSync(join(x, "skills/synced/b/pdf/SKILL.md"), "x"); }, /skills/],
+    "enabled plugin": [(x) => writeFileSync(join(x, "settings.json"), JSON.stringify({ syncClaudeAiPlugins: false, enabledPlugins: { "x@claude-plugins-official": true } })), /settings\.json/],
+  };
+  for (const [name, [make, shown]] of Object.entries(dirty)) {
+    const x = cleanConfig();
+    make(x);
+    const r = strict(x);
+    assert.notEqual(r.code, 0, name);
+    assert.match(r.stderr, shown, name);
+    rmSync(x, { recursive: true, force: true });
+  }
+  rmSync(d, { recursive: true, force: true });
+});
+
 test("--config-dir: the runtime gets CLAUDE_CONFIG_DIR, its transcripts are read from there, and the replay keeps it", () => {
   const dir = cleanConfig();
   const t = trial("none", { runtime: "claude", args: ["--config-dir", dir, "--strict"] });

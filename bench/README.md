@@ -329,7 +329,9 @@ with the Onus plugin installed for the user loads it in every arm.
 transcripts in `<dir>`, the result has `configDir: true`, and the replay
 command keeps the option. `--strict` passes when `<dir>` holds the login
 and nothing that loads, and fails when it holds a plugin, a skill,
-`CLAUDE.md`, a hook or an MCP server.
+`CLAUDE.md`, a hook or an MCP server. A marketplace that is only known (no
+plugin installed from it) and the two keys that stop the sync, set to
+`false`, do not load.
 
 Only the owner's machine can show that the subscription login works from
 such a folder (on macOS the login is in the Keychain, not in the folder).
@@ -338,13 +340,17 @@ Steps:
 1. `mkdir -p ~/.onus-bench/claude-clean`
 2. `CLAUDE_CONFIG_DIR=~/.onus-bench/claude-clean claude`, then `/login`
    with the subscription account, then `/exit`.
-3. `CLAUDE_CONFIG_DIR=~/.onus-bench/claude-clean claude -p "Say OK" --output-format json`
+3. Claude Code syncs the account's claude.ai skills and plugins into the
+   folder at the login. Stop that: put `"syncClaudeAiSkills": false` and
+   `"syncClaudeAiPlugins": false` in `~/.onus-bench/claude-clean/settings.json`.
+   At its next start Claude Code moves the synced files to `.trash/`.
+4. `CLAUDE_CONFIG_DIR=~/.onus-bench/claude-clean claude -p "Say OK" --output-format json`
    must print a result with `"is_error": false`.
-4. `node bench/run.mjs --runtime claude --arms none --checkpoints t1-hard --hidden <onus-test> --config-dir ~/.onus-bench/claude-clean --strict --smoke`
+5. `node bench/run.mjs --runtime claude --arms none --checkpoints t1-hard --hidden <onus-test> --config-dir ~/.onus-bench/claude-clean --strict --smoke`
    must run, with `leakedUserFiles`, `leakedUserFilesAfter` empty and
    `onusLoaded: false` in the result.
 
-If step 3 asks for a login again, or step 4 refuses, write down what it
+If step 4 asks for a login again, or step 5 refuses, write down what it
 says; do not copy files from `~/.claude` into the folder.
 
 ## Running it
