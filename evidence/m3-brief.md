@@ -1,13 +1,13 @@
 # Evidence: m3-brief
 
-**pass** · 10 of 10 checks pass · head 3cd8ac6 · plan b6630c5 · lock fe5492235426
-2026-12-10T05:13:09.373Z · onus 0.22.0 · node v26.7.0 · runtime unknown · model unknown
+**pass** · 11 of 11 checks pass · head 490c728 · plan b6630c5 · lock c2f53d861a32
+2026-12-10T06:01:18.022Z · onus 0.22.0 · node v26.7.0 · runtime unknown · model unknown
 
-Work state (git tree): `2386e7ec7ea83b27fe980405f5d77d64fd3ba4eb`
+Work state (git tree): `08d5cbba277f1fc360a2e6272ca62c37a70afebd`
 
-Levels, stated by the author (no script sees if a check drives the real thing): 8 surface, 1 test, 1 structure.
+Levels, stated by the author (no script sees if a check drives the real thing): 9 surface, 1 test, 1 structure.
 
-Size: 264 lines added, 4 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 473 lines added, 17 removed, 7 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
@@ -19,6 +19,8 @@ Size: 264 lines added, 4 removed, 3 files changed (plan commit to head; acceptan
 - not verified: Each new rule in a script has a test. (Check 10 sees at least 4 new passing tests that hold the four forms, "and N more" and the mark, not that each test reaches its rule.)
 - not covered: `npm run check`, `npm test` and `npm run test:bench` pass. (`--tests` of the lock runs the test command; no check runs these.)
 - not verified: `scripts/onus.mjs` stays at 360 lines or fewer. No new skill, no new dependency. (Check 9 holds these as limits; they are true now, so only its other parts make it fail before the work.)
+
+Findings: 1 kept as checks, 0 dropped (the check passed)
 
 ## Request
 
@@ -145,4 +147,15 @@ not met: scripts/onus-more.mjs is not changed since HEAD: the code of onus brief
 Now (0):
 ```
 The code of onus brief is in scripts/onus-more.mjs; scripts/onus.mjs has 351 lines (+0); no new skill, no new dependency.
+```
+
+### 11-brief-path.mjs: pass
+
+Before, at the lock (1):
+```
+not met: "What changed" has no line "- 文件.txt +1 -0"; it shows: "- app.txt +1 -1", "- \"\\346\\226\\207\\344\\273\\266.txt\" +1 -0"
+```
+Now (0):
+```
+The page of a request shows a changed file named 文件.txt as "- 文件.txt +1 -0" in "What changed".
 ```

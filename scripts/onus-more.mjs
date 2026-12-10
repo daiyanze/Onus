@@ -1030,7 +1030,7 @@ export function launchLine(text) {
 
 /** "What changed": `<path> +<added> -<removed>` for each work file from `plan` to `head` (the work tree when null), the largest first. */
 function changedLines(root, plan, head) {
-  const out = tryGit(root, "diff", "--numstat", "-M", plan, ...(head ? [head] : []), "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
+  const out = tryGit(root, "-c", "core.quotePath=false", "diff", "--numstat", "-M", plan, ...(head ? [head] : []), "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
   const rows = lines(out ?? "").map((l) => { const [a, r, ...p] = l.split("\t"); return { path: p.join("\t"), a, r, size: (Number(a) || 0) + (Number(r) || 0) }; });
   return rows.sort((x, y) => y.size - x.size).map((x) => (x.a === "-" ? `${x.path} (binary)` : `${x.path} +${x.a} -${x.r}`));
 }

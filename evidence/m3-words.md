@@ -1,14 +1,14 @@
 # Evidence: m3-words
 
-**pass** · 6 of 6 checks pass · head c27bde3 · plan f332b80 · lock 11a08cdf23c8
-2026-12-10T05:47:54.809Z · onus 0.22.0 · node v26.7.0 · runtime unknown · model unknown
+**pass** · 8 of 8 checks pass · head f8db6c4 · plan f332b80 · lock 12746bf029ce
+2026-12-10T06:05:02.456Z · onus 0.22.0 · node v26.7.0 · runtime unknown · model unknown
 
-Work state (git tree): `ee4038a0db7a41455020b3bced2aa723a511e6c5`
+Work state (git tree): `e4385fb5e3db845a61b95697b3dbab78e16d1d75`
 
-Levels, stated by the author (no script sees if a check drives the real thing): 0 surface, 0 test, 6 structure.
+Levels, stated by the author (no script sees if a check drives the real thing): 0 surface, 0 test, 8 structure.
 Each check is a structure check: no check drives the real surface or runs a behaviour test.
 
-Size: 20 lines added, 13 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 21 lines added, 13 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
@@ -20,6 +20,8 @@ Size: 20 lines added, 13 removed, 3 files changed (plan commit to head; acceptan
 - not verified: `SKILL.md` stays at 80 lines, `writer.md` at 40; sprint.md stays at 40 lines. No new skill, no new dependency. (Checks 1 to 6 hold these limits; they are true now, so they do not make a check fail before the work. Check 6 sees no change outside the three skill files, acceptance/m3-words/ and evidence/, so no new skill folder and no change to package.json.)
 - not verified: `npm run check` passes. (Check 6 runs `node scripts/check-agent-files.mjs --skills skills`, its first part, not `scripts/check-version.mjs`.)
 - not covered: No check runs the whole test command. (A rule on the checks; no check of this sprint runs it.)
+
+Findings: 2 kept as checks, 0 dropped (the check passed)
 
 ## Request
 
@@ -102,4 +104,26 @@ not met: the sprint (since HEAD) does not change skills/onus/SKILL.md, skills/on
 Now (0):
 ```
 The sprint changes only the three skill files, its acceptance folder and evidence; SKILL.md has 80 lines, writer.md 36, the 5 workflow files 40 or fewer each, and the skills pass the form check.
+```
+
+### 7-decided-form.mjs: pass
+
+Before, at the lock (1):
+```
+not met: evidence/m3-plan/decided.md line 4 has 6 fields: onus brief shows each as "not in the form" in "Look at these"
+```
+Now (0):
+```
+Each of the 36 choices in the decided.md files of sprint M3 has three fields, so no page shows one as "not in the form".
+```
+
+### 8-writer-no-bar.mjs: pass
+
+Before, at the lock (1):
+```
+not met: skills/onus/writer.md does not tell the writer that a field of a decided.md line holds no " | "
+```
+Now (0):
+```
+The writer's brief says a field of a decided.md line holds no " | ": "A field holds no ` | `:"
 ```

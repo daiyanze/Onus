@@ -68,6 +68,16 @@ test("brief: the Launch line of .onus/surface.md, as a line or as the first line
   assert.equal(launchLine("## Ready\nx\n"), null);
 });
 
+test("brief: What changed shows a path with characters outside ASCII as the path, not in git's quoted form", () => {
+  const f = fixture({ work: { "app.txt": "hello\n", "文件.txt": "x\n" } });
+  try {
+    assert.equal(f.onus("verify", "s1").status, 0);
+    const r = f.brief();
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(part(r.stdout, "What changed"), ["- app.txt +1 -1", "- 文件.txt +1 -0"]);
+  } finally { f.done(); }
+});
+
 test("brief: the four forms in a fixture repository, each with its Next, and no file written", () => {
   const safe = fixture();
   const look = fixture({ coverage: ["- not covered: the colour", "- not verified: the mail"] });
