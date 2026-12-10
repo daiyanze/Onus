@@ -21,7 +21,7 @@ export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 const TAIL = 20;
 /** Runs in a row with the same failing set before the run stops. */
 export const NO_PROGRESS = 5;
-const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
+export const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
 /** A line that switches tests off or narrows the run. */
 const TEST_MARK = /\.(skip|only|todo)\b|\bx(it|describe)\(|@pytest\.mark\.skip|\bt\.Skip\(/;
@@ -269,7 +269,7 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
 }
 
 /** Commands that live beside this file, in onus-more.mjs: the gate and the additions. */
-const MORE = ["status", "ci", "probe", "examine", "note", "tokens", "spec", "workflow"];
+const MORE = ["status", "ci", "probe", "examine", "note", "tokens", "spec", "workflow", "brief"];
 
 let VERSION = "unknown"; try { VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version; } catch { /* a copy with no package.json */ }
 
@@ -339,7 +339,7 @@ async function main(argv) {
     return r.exit;
   }
   if (MORE.includes(command)) return import("./onus-more.mjs").then((more) => more.main(command, args, root, timeoutMs));
-  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>");
+  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref> | onus brief <sprint> | onus brief --sprint [--base <ref>]");
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {

@@ -1458,3 +1458,177 @@ for the reader" (owner, chat, 2026-12-06 and 2026-12-07): it comes
 after M2 and writes revision 13 itself.
 
 This revision changes only this plan.
+
+## Revision 13 (owner, chat, 2026-12-10)
+
+Reason:
+
+- The owner asked for "the page for the reader" (chat, 2026-12-06 and
+  2026-12-07). It was named "Sprint R" in chat. This revision takes the
+  place of Sprint R: there is no Sprint R; sprint M3 builds it (revision
+  12, part G).
+- A reader of a PR now reads the evidence file, the PR body and the
+  sprint note to learn one thing: can I merge, and what must I look at
+  first. The page gives that in one screen, from facts that are there
+  now.
+- Sprint M3 builds the four items: M3.2 (issue #358) item 1, M3.3
+  (issue #359) item 2, M3.4 (issue #360) items 3 and 4.
+
+### Item 1: `onus brief <sprint>`, the page of one request
+
+1. The command. `onus brief <sprint>` prints the page of one request to
+   stdout. It writes no file. The page is made from facts only: the
+   evidence file, the lock, the run log, git and the file of choices.
+   No model writes a line, and the command starts no model.
+2. The parts, in this order:
+
+   | # | Part | Source | One line is |
+   | --- | --- | --- | --- |
+   | 1 | The result and the action | The first line of `evidence/<sprint>.md` (`**<result>...**`) and its parts `## No check proves these` and `## Tamper` | One of the four forms below |
+   | 2 | What changed | git: `git diff --numstat <plan> <head>`, with `<plan>` and `<head>` from the first line of the evidence file; `acceptance/` and `evidence/` are not counted | `<path> +<added> -<removed>`, the largest change first |
+   | 3 | Look at these | The lines of `## No check proves these` in the evidence file, word for word | One line of that part |
+   | 4 | Decided for you | `evidence/<sprint>/decided.md` (see "Where the writer records a choice") | `<path>:<line>: <choice> (<reason>)` |
+   | 5 | Next | The form of part 1; for `blocked`, `acceptance/<sprint>/BLOCKED.md` or the run log | One fixed sentence for each form, below |
+   | 6 | Try it | `.onus/surface.md` (its `Launch` line), then the checks in `LOCK.json`, `surface` checks first, then `test`, then `structure` (the level line of each check) | One command, for example `node acceptance/<sprint>/1-login.mjs` |
+
+3. The four forms of the result, word for word:
+
+   - `passed, safe to merge`: the result is `pass`, and the evidence has
+     no `## No check proves these` part.
+   - `passed, look at N things first`: the result is `pass`, and that
+     part has N lines. N is the count of all its lines, not only the
+     lines shown.
+   - `blocked, the owner decides`: the result is `blocked`.
+   - `tamper, do not merge`: the result is `tamper`.
+
+4. Next, for each form:
+
+   - safe to merge: `Merge the PR.`
+   - look first: `Read the N lines of "Look at these", then merge or ask for a change.`
+   - blocked: `The owner decides: <the missing: field of BLOCKED.md>`.
+     With the note `no progress` (no BLOCKED.md), the sentence names the
+     checks in `failing` of the last line of the sprint in the run log
+     (`git rev-parse --git-path onus-log.jsonl`).
+   - tamper: `Do not merge: <the first line of ## Tamper>`.
+
+5. No page. For these, `onus brief` prints one line, prints no page,
+   and ends with exit 1:
+
+   - The result is `fail`: the line names the checks that did not pass.
+   - There is no evidence file.
+   - The `Work state (git tree)` line of the evidence file is not the
+     work state now (the same id as `onus verify` makes): the evidence
+     is of another state. The line says: run `onus verify <sprint>`.
+
+6. Limits of a part. Each part shows 5 lines at most. When a part has
+   more, its sixth line is `and N more: <path>`, with the path of the
+   file that holds all of them: `evidence/<sprint>.md` for parts 1, 3
+   and 6, `evidence/<sprint>/decided.md` for part 4, and the command
+   `git diff --stat <plan> <head>` for part 2. A part with no line is
+   not shown, except part 1 and part 5.
+7. Long lines. A line of more than 100 characters is cut to 99
+   characters, and the mark `…` is added as the 100th. The cut is the
+   last step, after the source line is put in its form.
+8. The fixture. A test of the project makes a fixture repository and
+   shows the four forms in it: one request for each form, and the page
+   of each one. The same test shows a page with more than 5 lines in a
+   part, and a cut line.
+9. The code is in `scripts/onus-more.mjs`. `scripts/onus.mjs` has 351
+   lines now: the command takes 9 lines at most there.
+
+### Item 2: `onus brief --sprint`, the page of a sprint branch
+
+1. The requests. `onus brief --sprint [--base <ref>]` reads each
+   request of the current branch: each sprint whose
+   `acceptance/<sprint>/LOCK.json` the branch adds against the base
+   (`git diff --diff-filter=A --name-only <base>...HEAD`). The base is
+   `main` when `--base` is not given.
+2. The page has four parts, in this order:
+
+   - One result line: the form of the worst request, word for word, and
+     the count of requests, for example `passed, look at 4 things first
+     (3 requests)`. The order from worst: tamper, blocked, look first,
+     safe to merge. A request with no page (item 1, step 5) is worst of
+     all, and its one line is the result line.
+   - One line for each request: `<sprint>: <its form>`.
+   - Look at these: the "Look at these" of each request, joined, each
+     line with `<sprint>: ` before it. N in the result line is the sum.
+   - One Next: the Next of the worst request.
+
+3. It makes no line of its own: each line is a line of the page of a
+   request, with the name of its sprint before it. The limits of item
+   1, steps 6 and 7, hold for each part.
+4. The work state. In `--sprint`, the work-state test of item 1, step
+   5, is not made for each request: on a sprint branch each request was
+   merged after its own `onus verify`, so its evidence is of an earlier
+   work state, and `onus ci` on the sprint PR runs each check again. A
+   fail or a missing evidence file still gives that request no page
+   (lead, 2026-12-10).
+
+### Item 3: the words of the writer and the lead
+
+1. The writer. `writer.md`, step 4: the PR body starts with the page of
+   the request, the output of `onus brief <sprint>`, first. Then the
+   rest of the PR body. The writer writes each choice in
+   `evidence/<sprint>/decided.md` (below), not only in the PR body, and
+   commits it with the evidence. The count of choices in the report is
+   the count of lines in that file.
+2. The lead. `workflows/sprint.md`: the sprint PR body starts with the
+   page of the sprint, the output of `onus brief --sprint`, first. Then
+   the sprint note.
+
+### Where the writer records a choice
+
+1. The file. The writer records each choice and its reason in
+   `evidence/<sprint>/decided.md`, one line for each choice. The file
+   is in the repository, so a script can read it in a clone. It is
+   under `evidence/`, so it is not in the work state, and a new choice
+   does not make `onus verify` run again. The writer does not write in
+   `acceptance/<sprint>/`.
+2. The form of one line:
+
+   ```
+   - <path>:<line> | <the choice> | <the reason>
+   ```
+
+   For example:
+
+   ```
+   - scripts/onus-more.mjs:412 | the cut mark is "…" | one character keeps the line at 100
+   - - | the base of the PR is sprint/M3 | the request says so
+   ```
+
+   - The fields are cut at ` | `. A field holds no ` | `.
+   - `<path>:<line>` is a file and a line number at the head: the line
+     that shows the choice. `-` is for a choice that no line of a file
+     shows.
+   - Any other line of the file (a heading, an empty line) is not a
+     choice, and `onus brief` does not read it.
+3. The page. `onus brief` makes "Decided for you" from these lines:
+   `<path>:<line>: <the choice> (<the reason>)`, or
+   `<the choice> (<the reason>)` for `-`. A line that starts with `- `
+   and does not have three fields is shown in "Look at these" as
+   `decided.md line <k> is not in the form`.
+
+### Item 4: the author's brief
+
+1. The words. The author's brief in `SKILL.md`: the line that a check
+   prints when it passes says the behaviour, in one plain sentence. For
+   example: `A login with a wrong password shows "Wrong password".`
+   Not: `ok: 3 assertions`.
+2. The limits. `SKILL.md` stays at 80 lines; `writer.md` stays at 40
+   lines. The new words take the place of other lines.
+
+### What no check proves
+
+No script can check that a line of the page is plain, or that a pass
+line says the behaviour. Each request of sprint M3 says so in its
+`COVERAGE.md`, under "what no check proves".
+
+### Limits
+
+The limits stay as revision 12, part E says: `scripts/onus.mjs` at 360
+lines; `SKILL.md` at 80 lines; a workflow file of the skill at 40 lines;
+`writer.md` at 40 lines; no new skill; no new dependency.
+
+This revision changes only this plan. Sprint M3 builds it.

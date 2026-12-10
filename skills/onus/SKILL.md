@@ -62,9 +62,9 @@ proves nothing), and work without the lock and `onus verify` is not done.
   in `REQUEST.md`.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
   (`.mjs`, `.sh` or `.py`). A helper file's name starts with no digit.
-- A check runs from the root of the repository. It is good only when it
-  ends with exit 0 and prints one line that says what it proved. It does
-  not run the whole test command of the project: `--tests` runs it.
+- A check runs from the root of the repository; it does not run the whole
+  test command (`--tests` does). It passes with exit 0 and prints one line:
+  the behaviour, in one plain sentence (`A wrong password shows "Wrong password".`).
 - Each check must fail now for lack of the work, not for a setup error: run it.
 - Take the strongest proof the criterion allows; the check's first lines
   state the level, `// level: <level>` (`#` in `.sh` and `.py`): `surface` (run

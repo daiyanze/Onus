@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "sprint": "m3-brief",
+  "request": "Sprint M3 of docs/plans/assurance-layer.md, revision 13, item 1 (issue #358). Base branch: sprint/M3.\n\nM3.2: onus brief <sprint>, the page of one request. Revision 13, item 1. The page is made from facts only; no model writes a line. Parts in this order: the result and the action (four forms: passed, safe to merge; passed, look at N things first; blocked, the owner decides; tamper, do not merge), \"What changed\", \"Look at these\", \"Decided for you\", \"Next\" and \"Try it\". Each part has 5 lines at most, then \"and N more\" with the path of the evidence file. A line of more than 100 characters is cut, with a mark. Show the four forms in a fixture repository.\n\nAlso:\n- Build it as revision 13 says, in its parts \"Item 1: `onus brief <sprint>`, the page of one request\" and \"Where the writer records a choice\" (`evidence/<sprint>/decided.md`, one line `- <path>:<line> | <the choice> | <the reason>`). Read them in docs/plans/assurance-layer.md.\n- A fail, no evidence file, or evidence of another work state: one line, no page, exit 1.\n- No check runs the whole test command. Each new rule in a script has a test. `npm run check`, `npm test` and `npm run test:bench` pass. `scripts/onus.mjs` stays at 360 lines or fewer. No new skill, no new dependency.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 196 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 810.656208\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 197 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 296.293417\n  type: 'test'\n  ...\n1..197\n# tests 197\n# suites 0\n# pass 196\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 37253.848083"
+  },
+  "files": {
+    "1-four-forms.mjs": "c827f7c710a2d89e07aa9c6db2c6f60d7e7facde625a4df80ac4c78cb45ebd15",
+    "10-tests.mjs": "a18ee018b4054d815bf68568a0afe6efaf0cf8afe04bc541ce2225e86a53400a",
+    "2-six-parts.mjs": "e1a950683480f4c7afc4a5315c672811f979568a3074f31db2304c9031b89bc4",
+    "3-five-lines.mjs": "60f2edfd50c6a25e4b061199e0272a9e494de874a58ab59b2dbd59617b738659",
+    "4-long-line.mjs": "6ddbd67e99437d80b3a35f9fae57ef128a27df57f35ae96391f846b0fac0161f",
+    "5-decided.mjs": "a8142ebc0c832bb2c2684c3e910a8117882fca38037332f3d3bf85074ae6b326",
+    "6-try-it.mjs": "22eac518e4ac80752fff1b37e89f45c37d6b32c31a22ec85cff7ebe6df124468",
+    "7-no-page.mjs": "26b2b6b0f0fb36db9a52b06dbd7ba34e05f8e94e983af60614dafbbbe18072ea",
+    "8-no-progress.mjs": "447785ed72cd4dbc2cdf1de73019db8bbca6915f9d49c5fa254fb25a293ebbbd",
+    "9-code-limits.mjs": "89b13d5ede8ffbcaf74f85f4319d9aaff0e583b64672b17a1758cfc36a09fe93",
+    "COVERAGE.md": "c447075ac876438480e86480e1f6fd7bb9798a878d51a3a92f939c886f0ff63f",
+    "REQUEST.md": "68779594d9cebc8f1b52478655a77059e4cf78a2f15a13bb8e14b72127160160",
+    "lib.mjs": "09f1836d44b070c68bcc8990efdb6a4f8d0343ec88a0c708b9208bb5234bf59b",
+    "11-brief-path.mjs": "f6ad0fc5e1ec04482d65d8c5513cdeb5ed54e016cfd340f9100b10fe24f69218"
+  },
+  "checks": [
+    {
+      "file": "1-four-forms.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "10-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no test file under scripts/ is new or changed since HEAD"
+    },
+    {
+      "file": "2-six-parts.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "3-five-lines.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "4-long-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "5-decided.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "6-try-it.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "7-no-page.mjs",
+      "failExit": 1,
+      "failOutput": "not met: for a fail, the line does not name the check that did not pass (2-world.mjs): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "8-no-progress.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief s1 shows no page (exit 1): onus: usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>"
+    },
+    {
+      "file": "9-code-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: scripts/onus-more.mjs is not changed since HEAD: the code of onus brief is not there"
+    }
+  ],
+  "added": [
+    {
+      "file": "11-brief-path.mjs",
+      "failExit": 1,
+      "failOutput": "not met: \"What changed\" has no line \"- 文件.txt +1 -0\"; it shows: \"- app.txt +1 -1\", \"- \\\"\\\\346\\\\226\\\\207\\\\344\\\\273\\\\266.txt\\\" +1 -0\""
+    }
+  ]
+}

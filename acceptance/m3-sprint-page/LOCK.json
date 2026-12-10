@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "sprint": "m3-sprint-page",
+  "request": "Sprint M3 of docs/plans/assurance-layer.md, revision 13, item 2 (issue #359). Base branch: sprint/M3.\n\nM3.3: onus brief --sprint, the page of a sprint branch. Revision 13, item 2. One result line, one line for each request, the \"Look at these\" of each request joined, one \"Next\". It makes no line of its own.\n\nAlso:\n- Build it as revision 13 says, in its part \"Item 2: `onus brief --sprint`, the page of a sprint branch\" (the requests the branch adds against the base, `--base <ref>`, `main` when not given; the worst form first: tamper, blocked, look first, safe to merge; a request with no page is worst of all). Read it in docs/plans/assurance-layer.md. It uses the page of one request that `onus brief <sprint>` makes already.\n- The limits of item 1, steps 6 and 7 (5 lines a part, then `and N more: <path>`; a line of more than 100 characters cut, with a mark), hold for each part.\n- In `--sprint`, the work-state test of item 1, step 5, is not made for each request: on a sprint branch each request was merged after its own `onus verify`, so its evidence is of an earlier work state, and `onus ci` on the sprint PR runs each check again. A fail or a missing evidence file still gives that request no page. Revision 13, item 2 gets a step that says so (lead, 2026-12-10).\n- No check runs the whole test command. Each new rule in a script has a test. `npm run check`, `npm test` and `npm run test:bench` pass. `scripts/onus.mjs` stays at 360 lines or fewer. No new skill, no new dependency.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 203 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 746.058834\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 204 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 286.217708\n  type: 'test'\n  ...\n1..204\n# tests 204\n# suites 0\n# pass 203\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 35326.316375"
+  },
+  "files": {
+    "1-worst-form.mjs": "751c5eec60bbee17a2dabaf528b3d3774e909e087f1608f2d81cc08daf5c2d66",
+    "10-code-limits.mjs": "c664669712c8aef6d8dfcc257922e6e8e54f118d4a17eab36b1f9fe12a259b27",
+    "11-tests.mjs": "d319362c51e4a5239800db56243a7d589709fafabebf59672f1c2c32f46eabac",
+    "12-older-state.mjs": "06a820185c076717a79f8bde180e0c59b9b77e4c95d4a5284886f5bec26e00bc",
+    "13-plan-step.mjs": "0c070deb4147d72e3ddfe9e7325666ef829cab37055d234843a97607d22083b3",
+    "2-request-lines.mjs": "71d2fde969fb596d6f01704ec6b565765dda02205f1f2a6132e50921880c42d4",
+    "3-look-joined.mjs": "72f99f546d945ff70257b57b0ecd8ff9957794a49923f109bfdd4e6ebc717e00",
+    "4-next.mjs": "fa243ba064dddf16f8f4d9d0885b565f406f41c436bafb0a8315ced60029a177",
+    "5-no-own-line.mjs": "cd4eb1c1fe73456c51d48b7d091dfcff7052cf154e725ff84ccda49c0cbfb90b",
+    "6-base.mjs": "8ebd42c0492dc5149013b44da510754c5a2c4977a1ccc15ce2f1098a83416ced",
+    "7-no-page.mjs": "eee4780510f1b7b881c8fec8965d63a5d4c8e58d0f36a00a1fb58963b02222ef",
+    "8-five-lines.mjs": "7456c4b27833203a728b68256c926e811b33c31189b3bdea00ee8291ce731add",
+    "9-long-line.mjs": "260de3dfb2b76820177a6b34077af3573b1d51290374d83d6957fc483bd9ff30",
+    "COVERAGE.md": "93a0790138aff432a1999f7f05789b4382f195dbd0752e5d41510950c1b7b275",
+    "REQUEST.md": "7a143f9763b2d86b01a07857706581104617e0134b5b4a2d586eee643887eeb2",
+    "lib.mjs": "6888912d72b47f3b1902427a14bf61cb7cee55ff3d6bc07acb0e6d9a3cb50ffd"
+  },
+  "checks": [
+    {
+      "file": "1-worst-form.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "10-code-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no script under scripts/ is changed since HEAD and holds \"--sprint\": the code of onus brief --sprint is not there"
+    },
+    {
+      "file": "11-tests.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no test file under scripts/ is new or changed since HEAD"
+    },
+    {
+      "file": "12-older-state.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "13-plan-step.mjs",
+      "failExit": 1,
+      "failOutput": "not met: revision 13, item 2, of docs/plans/assurance-layer.md is not changed since HEAD"
+    },
+    {
+      "file": "2-request-lines.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "3-look-joined.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "4-next.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "5-no-own-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "6-base.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "7-no-page.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the first line of the sprint page is \"onus: brief: no evidence/--sprint.md. Run onus verify --sprint.\"; wanted the one line of n-none: onus: brief: no evidence/n-none.md. Run onus verify n-none."
+    },
+    {
+      "file": "8-five-lines.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    },
+    {
+      "file": "9-long-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus brief --sprint  prints no page (exit 1): onus: brief: no evidence/--sprint.md. Run onus verify --sprint."
+    }
+  ],
+  "added": []
+}

@@ -23,15 +23,15 @@ requests, each one idea to try, in the order a person learns the project.
    **Why this shape**, **Ideas** (1 to 3), **Choices**, **Try it** (5
    minutes), **Evidence**, **Not done**, **Protected files**.
 5. Run `onus note notes/<name>.md` until it passes. Commit the note.
-6. Open one PR, `sprint/<name>` into the default branch, with the note
-   as its body. Post the evidence file of each request as a comment.
+6. Open one PR, `sprint/<name>` into the default branch. Its body starts
+   with the page of the sprint, the output of `onus brief --sprint`, first;
+   then the note. Post the evidence file of each request as a comment.
 7. Do not merge this PR: the owner reads the note and merges. Start the
    next sprint from this branch; the run does not wait.
 
 ## Note
 
-The sprint note is the report. Each claim in it is measured, inferred
-or not verified, and says which.
+The sprint note is the report: each claim says measured, inferred or not verified.
 
 ## Reply
 
