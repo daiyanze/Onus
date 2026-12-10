@@ -457,7 +457,9 @@ The steps:
    command to log in, and stops. It never handles a login, a key or a
    secret.
 2. **Self-test.** `node --test hidden/proof-v1/test/*.test.mjs` in the
-   onus-test checkout, with `JSON_SERVER_REPO`. A failure stops the command.
+   onus-test checkout, with `JSON_SERVER_REPO`. The tests `task <id>` of
+   the tasks that the stage does not run are skipped (`--test-skip-pattern`).
+   A failure stops the command.
 3. **Summary.** The count of trials, the tasks, the arms, the model and an
    estimate of the time. Then `continue? [y/N]`: only `y` starts trials.
    `--yes` does not ask. The answer can come from a pipe.

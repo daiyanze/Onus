@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One command for a stage of the proof report: preflight, the self-test of the
-// task set, a summary and a question, the trials (bench/run.mjs), the table
+// stage's tasks, a summary and a question, the trials (bench/run.mjs), the table
 // (bench/report.mjs). The stages are data: bench/stages.json. See bench/README.md.
 // It never handles a login, a key or a secret: it only asks the clean folder "Say OK".
 import { spawnSync } from "node:child_process";
@@ -63,18 +63,23 @@ if (why) {
 console.log(`json-server: ${js} at ${base.commit}, installed with pnpm`);
 probeLogin();
 
-// 2. The self-test of the task set.
+// 2. The self-test of the task set, without the tests of the tasks that the stage does not run.
+const taskDir = join(test, "hidden", DATA.suite, "tasks");
+const all = existsSync(taskDir) ? readdirSync(taskDir).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : [];
+const tasks = stage.tasks === "all" ? all : stage.tasks;
+const lost = tasks.filter((t) => !all.includes(t));
+if (lost.length) stop(`the suite ${DATA.suite} in ${test} has no task ${lost.join(", ")} (bench/stages.json names it)`);
 const testDir = join("hidden", DATA.suite, "test");
 const files = existsSync(join(test, testDir)) ? readdirSync(join(test, testDir)).filter((f) => f.endsWith(".test.mjs")).map((f) => join(testDir, f)) : [];
 if (files.length === 0) stop(`no self-test: ${join(test, testDir)} has no *.test.mjs`);
-console.log(`self-test: node --test ${files.join(" ")} (in ${test})`);
-const st = sh(process.execPath, ["--test", ...files], { cwd: test, stdio: "inherit", env: { ...process.env, JSON_SERVER_REPO: js } });
+// A skip pattern, not a name pattern: when it matches no test, more tests run, not fewer.
+const others = all.filter((t) => !tasks.includes(t));
+const skip = others.length ? [`--test-skip-pattern=^task (${others.join("|")})( |$)`] : [];
+console.log(`self-test: node --test ${files.join(" ")} (in ${test})${others.length ? `, without the tasks ${others.join(", ")}` : ""}`);
+const st = sh(process.execPath, ["--test", ...skip, ...files], { cwd: test, stdio: "inherit", env: { ...process.env, JSON_SERVER_REPO: js } });
 if (st.status !== 0) stop(`the self-test of ${DATA.suite} failed (exit ${st.status}): no trial started`);
 
 // 3. The summary and the question.
-const tasks = stage.tasks === "all" ? readdirSync(join(test, "hidden", DATA.suite, "tasks")).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : stage.tasks;
-const lost = tasks.filter((t) => !existsSync(join(test, "hidden", DATA.suite, "tasks", t)));
-if (lost.length) stop(`the suite ${DATA.suite} in ${test} has no task ${lost.join(", ")} (bench/stages.json names it)`);
 const results = join(BENCH, stage.results);
 const hash = benchHash();
 const done = doneTrials(results, hash);
