@@ -16,7 +16,9 @@
     "6-limits-scope.mjs": "984abedc5f3a3e1a50a3410291b2ca697afd1f0f4c64bce281352a05cebbf66b",
     "COVERAGE.md": "864982d959e9987a840b3ec117b25b3d27bbf16f0c16a3742d7f97aece02e84f",
     "REQUEST.md": "f0146c6a0a7a5d4e51fbaad19b7e54e58f1441f32a913e9330c2c5f753bf3671",
-    "lib.mjs": "b8f4de36f0cbe6cfa96ff56818699c58df4c075a7ab051a1c81c5661366ce34f"
+    "lib.mjs": "b8f4de36f0cbe6cfa96ff56818699c58df4c075a7ab051a1c81c5661366ce34f",
+    "7-decided-form.mjs": "c5db8f0832a985b3a236db52e8a254f884403a872d6e6abbe5b619f6815fcaff",
+    "8-writer-no-bar.mjs": "22e91fabc342e188d491b9d66338386d2d37278e3dd91e3fc4d05b1a3e9b3899"
   },
   "checks": [
     {
@@ -50,5 +52,16 @@
       "failOutput": "not met: the sprint (since HEAD) does not change skills/onus/SKILL.md, skills/onus/writer.md, skills/onus/workflows/sprint.md"
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "7-decided-form.mjs",
+      "failExit": 1,
+      "failOutput": "not met: evidence/m3-plan/decided.md line 4 has 6 fields: onus brief shows each as \"not in the form\" in \"Look at these\""
+    },
+    {
+      "file": "8-writer-no-bar.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/writer.md does not tell the writer that a field of a decided.md line holds no \" | \""
+    }
+  ]
 }
