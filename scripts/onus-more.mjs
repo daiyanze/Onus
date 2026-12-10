@@ -10,13 +10,14 @@
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
+//   onus brief <sprint>                                        the page of one request, from facts only (plan, revision 13, item 1)
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, NO_PROGRESS, Stop, flag, git, isTest, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, RUNNERS, Stop, flag, git, isTest, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
 // The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
 const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
 const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
@@ -930,6 +931,12 @@ export function main(command, args, root, timeoutMs) {
     if (!faults.length) console.log(`note: ok, ${file}`);
     return faults.length ? 1 : 0;
   }
+  if (command === "brief") {
+    const [sprint] = args;
+    if (!sprint || args.length !== 1) throw new Stop("usage: onus brief <sprint>");
+    console.log(brief(root, sprint).join("\n"));
+    return 0;
+  }
   throw new Stop(`no command ${command}`);
 }
 
@@ -968,4 +975,106 @@ export function unstarted() {
   if (!onusTurnUnlocked()) return 0;
   console.error(UNSTARTED);
   return 2;
+}
+
+// `onus brief <sprint>`: the page of one request (plan, revision 13, item 1). It is made from facts only: the evidence
+// file, the lock, the run log, git and evidence/<sprint>/decided.md. It writes no file and starts no model.
+/** The four forms of the result, word for word. */
+export const BRIEF_FORMS = { safe: "passed, safe to merge", look: (n) => `passed, look at ${n} things first`, blocked: "blocked, the owner decides", tamper: "tamper, do not merge" };
+/** The most lines a part shows; the most characters in a line of the page. */
+export const BRIEF_LINES = 5, BRIEF_WIDTH = 100;
+/** A line of more than BRIEF_WIDTH characters: cut to BRIEF_WIDTH - 1, and the mark "…" as the last one. */
+export const cutLine = (l) => ([...l].length > BRIEF_WIDTH ? `${[...l].slice(0, BRIEF_WIDTH - 1).join("")}…` : l);
+/** The lines of a part: BRIEF_LINES at most, then `and N more: <where>`. */
+export const limitPart = (items, where) => (items.length > BRIEF_LINES ? [...items.slice(0, BRIEF_LINES), `and ${items.length - BRIEF_LINES} more: ${where}`] : items);
+
+/** The lines of the part `## <name>` of a markdown text, up to the next empty line or heading. */
+function mdPart(text, name) {
+  const rows = text.split("\n"), i = rows.indexOf(`## ${name}`);
+  if (i < 0) return [];
+  const out = [];
+  for (const r of rows.slice(i + 1)) { if (r.startsWith("#")) break; if (r.trim()) out.push(r); else if (out.length) break; }
+  return out;
+}
+
+/** The choices of decided.md: `- <path>:<line> | <choice> | <reason>` as a line of the page; a `- ` line not in that form as a fault. */
+export function decidedLines(text) {
+  const choices = [], faults = [];
+  (text ?? "").split("\n").forEach((row, k) => {
+    if (!row.startsWith("- ")) return;
+    const f = row.slice(2).split(" | ").map((x) => x.trim());
+    if (f.length !== 3 || f.some((x) => !x)) faults.push(`decided.md line ${k + 1} is not in the form`);
+    else choices.push(f[0] === "-" ? `${f[1]} (${f[2]})` : `${f[0]}: ${f[1]} (${f[2]})`);
+  });
+  return { choices, faults };
+}
+
+/** The checks that did not pass, from the evidence (`### <file>: FAIL`, the project tests). */
+const failedIn = (text) => [...text.matchAll(/^### (.+?): FAIL\b/gm)].map((m) => m[1]).concat(/^## Project tests: FAIL/m.test(text) ? ["project tests"] : []);
+
+/** The `failing` of the last line of the sprint in the run log, or []. */
+function lastFailing(root, sprint) {
+  const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  return (existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint).at(-1)?.failing : null) ?? [];
+}
+
+/** The command of `.onus/surface.md` that starts the project: its `Launch` line, or the first line under `## Launch`. */
+export function launchLine(text) {
+  const rows = (text ?? "").split("\n"), i = rows.findIndex((r) => /^[#\s*-]*Launch\b/i.test(r));
+  if (i < 0) return null;
+  const strip = (s) => s.trim().replace(/^`+|`+$/g, "").trim();
+  const rest = strip(rows[i].replace(/^[#\s*-]*Launch\b[*_:]*/i, ""));
+  return rest || rows.slice(i + 1).map(strip).find((r) => r && !r.startsWith("#")) || null;
+}
+
+/** "What changed": `<path> +<added> -<removed>` for each work file from `plan` to `head` (the work tree when null), the largest first. */
+function changedLines(root, plan, head) {
+  const out = tryGit(root, "diff", "--numstat", "-M", plan, ...(head ? [head] : []), "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
+  const rows = lines(out ?? "").map((l) => { const [a, r, ...p] = l.split("\t"); return { path: p.join("\t"), a, r, size: (Number(a) || 0) + (Number(r) || 0) }; });
+  return rows.sort((x, y) => y.size - x.size).map((x) => (x.a === "-" ? `${x.path} (binary)` : `${x.path} +${x.a} -${x.r}`));
+}
+
+/** "Try it": the Launch line, then a command for each check of the lock: surface checks, then test, then structure. */
+function tryLines(root, sprint) {
+  const lock = JSON.parse(readFileSync(join(root, sprintDir(sprint), "LOCK.json"), "utf8"));
+  const rank = (f) => { const l = levelOf(join(root, sprintDir(sprint), f)); return l ? LEVELS.indexOf(l) : LEVELS.length; };
+  const files = [...lock.checks, ...lock.added].map((c) => c.file).sort((a, b) => rank(a) - rank(b));
+  const run = (f) => [...(RUNNERS[f.slice(f.lastIndexOf("."))] ?? []), `${RUNNERS[f.slice(f.lastIndexOf("."))] ? "" : "./"}${sprintDir(sprint)}/${f}`].join(" ");
+  const launch = existsSync(join(root, ".onus", "surface.md")) ? launchLine(readFileSync(join(root, ".onus", "surface.md"), "utf8")) : null;
+  return [...(launch ? [launch] : []), ...files.map(run)].map((c) => `\`${c}\``);
+}
+
+/** The page of one request, as lines. With no page (a fail, no evidence, evidence of another state), a Stop: one line, exit 1. */
+export function brief(root, sprint) {
+  const file = `evidence/${sprint}.md`, path = join(root, file);
+  if (!existsSync(path)) throw new Stop(`brief: no ${file}. Run onus verify ${sprint}.`);
+  const text = readFileSync(path, "utf8");
+  const m = /^\*\*(\w+)(?:: (.*?))?\*\* · \d+ of \d+ checks pass · head (\w+)(\+changes)? · plan (\w+) · lock \w+$/m.exec(text);
+  if (!m) throw new Stop(`brief: ${file} has no result line. Run onus verify ${sprint}.`);
+  const [, result, note, head, dirty, plan] = m;
+  if (!text.split("\n").includes(stateLine(workState(root)))) throw new Stop(`brief: ${file} is of another work state. Run onus verify ${sprint}.`);
+  if (result === "fail") throw new Stop(`brief: fail, these did not pass: ${failedIn(text).join(", ") || lastFailing(root, sprint).join(", ") || "see the evidence"}. Evidence: ${file}`);
+  const decidedFile = `evidence/${sprint}/decided.md`;
+  const decided = decidedLines(existsSync(join(root, decidedFile)) ? readFileSync(join(root, decidedFile), "utf8") : "");
+  const look = [...mdPart(text, "No check proves these"), ...decided.faults.map((f) => `- ${f}`)];
+  const form = result === "pass" ? (look.length ? BRIEF_FORMS.look(look.length) : BRIEF_FORMS.safe) : BRIEF_FORMS[result] ?? result;
+  const blocked = () => {
+    const why = blockedReason(existsSync(join(root, sprintDir(sprint), "BLOCKED.md")) ? readFileSync(join(root, sprintDir(sprint), "BLOCKED.md"), "utf8") : "");
+    if (why) return why;
+    const still = lastFailing(root, sprint).length ? lastFailing(root, sprint) : failedIn(text);
+    return `${note || "no progress"}; these still fail: ${still.join(", ") || "see the evidence"}`;
+  };
+  const next = result === "tamper" ? `Do not merge: ${(mdPart(text, "Tamper")[0] ?? "").replace(/^- /, "")}`
+    : result === "blocked" ? `The owner decides: ${blocked()}`
+    : look.length ? `Read the ${look.length} lines of "Look at these", then merge or ask for a change.` : "Merge the PR.";
+  const diffAt = dirty ? null : head;
+  const parts = [
+    ["The result and the action", [`**${form}**`]],
+    ["What changed", limitPart(changedLines(root, plan, diffAt), `git diff --stat ${plan}${diffAt ? ` ${diffAt}` : ""}`).map((l) => `- ${l}`)],
+    ["Look at these", limitPart(look, file).map((l) => (l.startsWith("- ") ? l : `- ${l}`))],
+    ["Decided for you", limitPart(decided.choices, decidedFile).map((l) => `- ${l}`)],
+    ["Next", [next]],
+    ["Try it", limitPart(tryLines(root, sprint), file).map((l) => `- ${l}`)],
+  ];
+  return parts.filter(([, rows]) => rows.length).flatMap(([name, rows], i) => [...(i ? [""] : []), `## ${name}`, "", ...rows]).map(cutLine);
 }
