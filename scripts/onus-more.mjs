@@ -13,8 +13,8 @@
 //   onus brief <sprint>                                        the page of one request, from facts only (plan, revision 13, item 1)
 //   onus brief --sprint [--base <ref>]                         the page of a sprint branch: each request it adds against <ref> (main), the worst first (item 2)
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -179,7 +179,7 @@ const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.
 /**
  * The lock chain: each version of the lock (`lockVersions`), then `current` (the file in the work tree), must
  * continue the one before it. The fixed fields are the same, each entry of `files` stays with its hash, `added`
- * starts with the earlier `added`, and `dropped` is not less. Returns null when the lock is in no commit, else the
+ * starts with the earlier `added`, `voids` starts with the earlier `voids` (`onus lock --void`), and `dropped` is not less. Returns null when the lock is in no commit, else the
  * plan commit, the first lock and the faults.
  */
 export function chainFaults(root, sprint, current) {
@@ -202,6 +202,7 @@ export function chainFaults(root, sprint, current) {
     const before = was.added ?? [];
     if (JSON.stringify((now.added ?? []).slice(0, before.length)) !== JSON.stringify(before)) found.push("lock added changed: it does not start with the added of an earlier version");
     if ((now.dropped ?? 0) < (was.dropped ?? 0)) found.push("lock dropped is less than in an earlier version");
+    if (JSON.stringify(voidsOf(now).slice(0, voidsOf(was).length)) !== JSON.stringify(voidsOf(was))) found.push("lock voids changed: a void of an earlier version is removed or changed");
   }
   return { plan: chain.plan, first, found: [...new Set(found)] };
 }
@@ -220,7 +221,8 @@ function foreignLock(memory, sprint, chain) {
 }
 
 /**
- * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there.
+ * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there,
+ * and so must each replacement of a void (`onus lock --void --replace`); a voided check does not run.
  * The setup (`onus ci --setup`, onus-probe.mjs) runs in the copy first; when it fails, no check runs and `setup` names the copy.
  */
 function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
@@ -233,10 +235,15 @@ function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
     const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
     // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there. A run that
     // `refusal` names proves nothing, kept or not: it is not tamper and not a proof, and the sprint is fail.
-    const runs = checks.filter((c) => !skip.includes(c.file)).map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
+    // A voided check (`lock --void`) runs here neither. Each replacement must fail here too, with the sprint folder as the work tree has it.
+    const head = JSON.parse(readFileSync(join(root, first.rel), "utf8")), voided = voidsOf(head).map((v) => v.file);
+    const runs = checks.filter((c) => !skip.includes(c.file) && !voided.includes(c.file)).map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
+    const replacements = voidsOf(head).map((v) => v.replace).filter((f) => f && !skip.includes(f) && !voided.includes(f));
+    if (replacements.length) sprintAsWorkTree(root, dir, sprint);
+    runs.push(...replacements.map((file) => ({ file, replacement: true, run: runCheck(dir, `${sprintDir(sprint)}/${file}`, timeoutMs) })));
     const refused = runs.filter((c) => refusal(c.run)).map((c) => `${REFUSED_AT_PLAN}: ${c.file} (${refusal(c.run)})`);
     const wrong = runs.filter((c) => !refusal(c.run) && c.run.pass !== Boolean(c.keep));
-    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], refused, setup: null };
+    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `${c.replacement ? "a replacement " : ""}passes at the plan commit: ${c.file}`))], refused, setup: null };
   } finally {
     tryGit(root, "worktree", "remove", "--force", dir);
     rmSync(dir, { recursive: true, force: true });
@@ -1040,7 +1047,7 @@ function changedLines(root, plan, head) {
 function tryLines(root, sprint) {
   const lock = JSON.parse(readFileSync(join(root, sprintDir(sprint), "LOCK.json"), "utf8"));
   const rank = (f) => { const l = levelOf(join(root, sprintDir(sprint), f)); return l ? LEVELS.indexOf(l) : LEVELS.length; };
-  const files = [...lock.checks, ...lock.added].map((c) => c.file).sort((a, b) => rank(a) - rank(b));
+  const files = liveChecks(lock).map((c) => c.file).sort((a, b) => rank(a) - rank(b));
   const run = (f) => [...(RUNNERS[f.slice(f.lastIndexOf("."))] ?? []), `${RUNNERS[f.slice(f.lastIndexOf("."))] ? "" : "./"}${sprintDir(sprint)}/${f}`].join(" ");
   const launch = existsSync(join(root, ".onus", "surface.md")) ? launchLine(readFileSync(join(root, ".onus", "surface.md"), "utf8")) : null;
   return [...(launch ? [launch] : []), ...files.map(run)].map((c) => `\`${c}\``);
@@ -1062,7 +1069,7 @@ export function briefFacts(root, sprint, { anyState = false } = {}) {
   if (result === "fail") throw new Stop(`brief: fail, these did not pass: ${failedIn(text).join(", ") || lastFailing(root, sprint).join(", ") || "see the evidence"}. Evidence: ${file}`);
   const decidedFile = `evidence/${sprint}/decided.md`;
   const decided = decidedLines(existsSync(join(root, decidedFile)) ? readFileSync(join(root, decidedFile), "utf8") : "");
-  const look = [...mdPart(text, "No check proves these"), ...decided.faults.map((f) => `- ${f}`)];
+  const look = [...mdPart(text, "No check proves these"), ...mdPart(text, "Voided checks"), ...decided.faults.map((f) => `- ${f}`)];
   const form = result === "pass" ? (look.length ? BRIEF_FORMS.look(look.length) : BRIEF_FORMS.safe) : BRIEF_FORMS[result] ?? result;
   const blocked = () => {
     const why = blockedReason(existsSync(join(root, sprintDir(sprint), "BLOCKED.md")) ? readFileSync(join(root, sprintDir(sprint), "BLOCKED.md"), "utf8") : "");
@@ -1132,4 +1139,78 @@ export function sprintBrief(root, { base = "main" } = {}) {
     ["Look at these", sprintPart(pages.flatMap((p) => p.look.map((l) => ({ sprint: p.sprint, line: l.replace(/^- /, "") }))))],
     ["Next", [`${worst.sprint}: ${worst.next}`]],
   ]);
+}
+
+// `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`: a locked check with a wrong assertion goes
+// out of the run. The lead runs it, after a new author subagent with no writer context decides (skills/onus/SKILL.md).
+/** The voids of a lock, `{ file, reason, replace? }`, in order; [] for a lock of before the rule. */
+export const voidsOf = (lock) => lock?.voids ?? [];
+
+/** The checks that run, in order: the checks, the added checks and each replacement, with no voided check. */
+export function liveChecks(lock) {
+  const voided = new Set(voidsOf(lock).map((v) => v.file));
+  const replacements = voidsOf(lock).filter((v) => v.replace).map((v) => ({ file: v.replace, failExit: v.failExit, failOutput: v.failOutput }));
+  return [...lock.checks, ...(lock.added ?? []), ...replacements].filter((c) => !voided.has(c.file));
+}
+
+/** The part "Voided checks" of the evidence: one line for each void, or no line. `onus brief` shows its lines in "Look at these". */
+export function voidLines(lock) {
+  const all = voidsOf(lock);
+  return all.length ? ["## Voided checks", "", ...all.map((v) => `- voided ${v.file}: ${v.replace ? `replaced by ${v.replace}` : "no check replaces it"}; reason: ${v.reason}`), ""] : [];
+}
+
+/** Why a replacement of level `now` cannot replace a voided check of level `was`, or null. LEVELS starts with the strongest. */
+export function levelFault(was, now) {
+  if (!LEVELS.includes(was)) return null;
+  if (!LEVELS.includes(now)) return `it states no level, and the voided check states ${was}`;
+  return LEVELS.indexOf(now) > LEVELS.indexOf(was) ? `its level ${now} is weaker than ${was}, the level of the voided check` : null;
+}
+
+/** In the clean copy `dir` of the plan commit: the sprint folder as the work tree of `root` has it. */
+function sprintAsWorkTree(root, dir, sprint) {
+  rmSync(join(dir, sprintDir(sprint)), { recursive: true, force: true });
+  cpSync(join(root, sprintDir(sprint)), join(dir, sprintDir(sprint)), { recursive: true });
+}
+
+/**
+ * `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`. Refused, with no change to the lock: a
+ * reason that is empty or not one line; a file that is not a locked check, or is voided already; a check that passes
+ * now; a replacement that is not a new check file of the sprint, that states a weaker level than the voided check,
+ * or that passes in a clean copy of the plan commit with the sprint folder as the work tree has it.
+ */
+export function voidCheck(root, sprint, { file, reason, replace = null, timeoutMs = 120_000 }) {
+  const dir = sprintDir(sprint), path = join(root, dir, "LOCK.json");
+  if (!existsSync(path)) throw new Stop(`${dir} is ${STATUS.open}: only a locked check can be voided`);
+  const lock = JSON.parse(readFileSync(path, "utf8"));
+  const why = typeof reason === "string" ? reason.trim() : "";
+  if (!why || /[\r\n]/.test(why)) throw new Stop("--void needs --reason \"<text>\": one line, not empty. The lock did not change.");
+  if (voidsOf(lock).some((v) => v.file === file)) throw new Stop(`${file} is voided already`);
+  if (!liveChecks(lock).some((c) => c.file === file)) throw new Stop(`${file} is not a locked check of ${dir}`);
+  const now = runCheck(root, `${dir}/${file}`, timeoutMs);
+  if (now.pass) throw new Stop(`${file} passes now. A check that passes needs no void.`);
+  const entry = { file, reason: why, voidExit: now.exit, voidOutput: now.output };
+  if (replace) {
+    if (!/^\d+-[^/]+$/.test(replace) || !existsSync(join(root, dir, replace))) throw new Stop(`--replace ${replace}: not a check file in ${dir} (<n>-<name>.<ext>)`);
+    if (lock.files[replace]) throw new Stop(`--replace ${replace}: it is locked already. The replacement is a new check.`);
+    const weak = levelFault(levelOf(join(root, dir, file)), levelOf(join(root, dir, replace)));
+    if (weak) throw new Stop(`--replace ${replace} is refused: ${weak}`);
+    const chain = lockVersions(root, sprint);
+    if (!chain) throw new Stop(`the lock of ${dir} is in no commit: make the plan commit first`);
+    const copy = realpathSync(mkdtempSync(join(tmpdir(), "onus-void-")));
+    let run;
+    try {
+      git(root, "worktree", "add", "--detach", "--force", copy, chain.plan);
+      sprintAsWorkTree(root, copy, sprint);
+      run = refuse(replace, runCheck(copy, `${dir}/${replace}`, timeoutMs));
+    } finally {
+      tryGit(root, "worktree", "remove", "--force", copy);
+      rmSync(copy, { recursive: true, force: true });
+    }
+    if (run.pass) throw new Stop(`--replace ${replace} passes at the plan commit. A replacement must fail before the work.`);
+    lock.files[replace] = createHash("sha256").update(readFileSync(join(root, dir, replace))).digest("hex");
+    Object.assign(entry, { replace, failExit: run.exit, failOutput: run.output });
+  }
+  lock.voids = [...voidsOf(lock), entry];
+  writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`);
+  return { file, replace, id: createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12) };
 }
