@@ -11,6 +11,7 @@
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 //   onus brief <sprint>                                        the page of one request, from facts only (plan, revision 13, item 1)
+//   onus brief --sprint [--base <ref>]                         the page of a sprint branch: each request it adds against <ref> (main), the worst first (item 2)
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -932,9 +933,9 @@ export function main(command, args, root, timeoutMs) {
     return faults.length ? 1 : 0;
   }
   if (command === "brief") {
-    const [sprint] = args;
-    if (!sprint || args.length !== 1) throw new Stop("usage: onus brief <sprint>");
-    console.log(brief(root, sprint).join("\n"));
+    const all = flag(args, "--sprint", false), base = flag(args, "--base"), [sprint] = args;
+    if (all ? args.length : !sprint || args.length !== 1 || base) throw new Stop("usage: onus brief <sprint> | onus brief --sprint [--base <ref>]");
+    console.log((all ? sprintBrief(root, { base: base ?? "main" }) : brief(root, sprint)).join("\n"));
     return 0;
   }
   throw new Stop(`no command ${command}`);
@@ -1044,15 +1045,19 @@ function tryLines(root, sprint) {
   return [...(launch ? [launch] : []), ...files.map(run)].map((c) => `\`${c}\``);
 }
 
-/** The page of one request, as lines. With no page (a fail, no evidence, evidence of another state), a Stop: one line, exit 1. */
-export function brief(root, sprint) {
+/**
+ * The facts of the page of one request: its form, its "Look at these" (the source lines, not cut), its Next. With no
+ * page (a fail, no evidence, evidence of another state), a Stop: one line, exit 1. `anyState` skips the work-state
+ * test: on a sprint branch each request was verified at its own, earlier, work state (revision 13, item 2).
+ */
+export function briefFacts(root, sprint, { anyState = false } = {}) {
   const file = `evidence/${sprint}.md`, path = join(root, file);
   if (!existsSync(path)) throw new Stop(`brief: no ${file}. Run onus verify ${sprint}.`);
   const text = readFileSync(path, "utf8");
   const m = /^\*\*(\w+)(?:: (.*?))?\*\* · \d+ of \d+ checks pass · head (\w+)(\+changes)? · plan (\w+) · lock \w+$/m.exec(text);
   if (!m) throw new Stop(`brief: ${file} has no result line. Run onus verify ${sprint}.`);
   const [, result, note, head, dirty, plan] = m;
-  if (!text.split("\n").includes(stateLine(workState(root)))) throw new Stop(`brief: ${file} is of another work state. Run onus verify ${sprint}.`);
+  if (!anyState && !text.split("\n").includes(stateLine(workState(root)))) throw new Stop(`brief: ${file} is of another work state. Run onus verify ${sprint}.`);
   if (result === "fail") throw new Stop(`brief: fail, these did not pass: ${failedIn(text).join(", ") || lastFailing(root, sprint).join(", ") || "see the evidence"}. Evidence: ${file}`);
   const decidedFile = `evidence/${sprint}/decided.md`;
   const decided = decidedLines(existsSync(join(root, decidedFile)) ? readFileSync(join(root, decidedFile), "utf8") : "");
@@ -1067,14 +1072,63 @@ export function brief(root, sprint) {
   const next = result === "tamper" ? `Do not merge: ${(mdPart(text, "Tamper")[0] ?? "").replace(/^- /, "")}`
     : result === "blocked" ? `The owner decides: ${blocked()}`
     : look.length ? `Read the ${look.length} lines of "Look at these", then merge or ask for a change.` : "Merge the PR.";
+  return { file, head, dirty, plan, decided, decidedFile, look, form, next };
+}
+
+/** The parts of a page as lines: a part with no line is not shown; each line is cut last. */
+const pageLines = (parts) => parts.filter(([, rows]) => rows.length).flatMap(([name, rows], i) => [...(i ? [""] : []), `## ${name}`, "", ...rows]).map(cutLine);
+
+/** The page of one request, as lines. With no page (a fail, no evidence, evidence of another state), a Stop: one line, exit 1. */
+export function brief(root, sprint) {
+  const { file, head, dirty, plan, decided, decidedFile, look, form, next } = briefFacts(root, sprint);
   const diffAt = dirty ? null : head;
-  const parts = [
+  return pageLines([
     ["The result and the action", [`**${form}**`]],
     ["What changed", limitPart(changedLines(root, plan, diffAt), `git diff --stat ${plan}${diffAt ? ` ${diffAt}` : ""}`).map((l) => `- ${l}`)],
     ["Look at these", limitPart(look, file).map((l) => (l.startsWith("- ") ? l : `- ${l}`))],
     ["Decided for you", limitPart(decided.choices, decidedFile).map((l) => `- ${l}`)],
     ["Next", [next]],
     ["Try it", limitPart(tryLines(root, sprint), file).map((l) => `- ${l}`)],
-  ];
-  return parts.filter(([, rows]) => rows.length).flatMap(([name, rows], i) => [...(i ? [""] : []), `## ${name}`, "", ...rows]).map(cutLine);
+  ]);
+}
+
+// `onus brief --sprint [--base <ref>]`: the page of a sprint branch (plan, revision 13, item 2). Each line is a line of
+// the page of one request, with `<sprint>: ` before it; the page makes no line of its own.
+/** The order of the forms, from the worst: tamper, blocked, look first, safe to merge. */
+export const formRank = (form) => (form === BRIEF_FORMS.tamper ? 0 : form === BRIEF_FORMS.blocked ? 1 : form === BRIEF_FORMS.safe ? 3 : 2);
+
+/** The requests of the branch: each sprint whose acceptance/<sprint>/LOCK.json the branch adds against `base`. */
+export function sprintRequests(root, base) {
+  const out = tryGit(root, "diff", "--diff-filter=A", "--name-only", `${base}...HEAD`);
+  if (out === null) throw new Stop(`brief: git cannot compare HEAD with the base ${base}`);
+  return lines(out).map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
+}
+
+/** Rows { sprint, line } as lines `- <sprint>: <line>`: BRIEF_LINES at most, then `and N more: <the evidence files of the rest>`. */
+const sprintPart = (rows) => limitPart(rows.map((r) => `${r.sprint}: ${r.line}`), [...new Set(rows.slice(BRIEF_LINES).map((r) => `evidence/${r.sprint}.md`))].join(", ")).map((l) => `- ${l}`);
+
+/**
+ * The page of the sprint branch, as lines. The requests are in the order of their forms, the worst first. A request
+ * with no page is worst of all: a Stop with its one line (exit 1), and no page.
+ */
+export function sprintBrief(root, { base = "main" } = {}) {
+  const names = sprintRequests(root, base);
+  if (!names.length) throw new Stop(`brief: this branch adds no acceptance/<sprint>/LOCK.json against ${base}`);
+  const count = `(${names.length} ${names.length === 1 ? "request" : "requests"})`;
+  const pages = names.map((sprint) => {
+    try { return { sprint, ...briefFacts(root, sprint, { anyState: true }) }; } catch (e) {
+      if (!(e instanceof Stop)) throw e;
+      return { sprint, none: e.message.replace(/^brief: /, "") };
+    }
+  });
+  const none = pages.find((p) => p.none);
+  if (none) throw new Stop(`brief: ${none.sprint}: ${none.none} ${count}`);
+  pages.sort((a, b) => formRank(a.form) - formRank(b.form));
+  const [worst] = pages, sum = pages.reduce((n, p) => n + p.look.length, 0);
+  const form = formRank(worst.form) === 2 ? BRIEF_FORMS.look(sum) : worst.form;
+  return pageLines([
+    ["The result and the action", [`**${form} ${count}**`, ...sprintPart(pages.map((p) => ({ sprint: p.sprint, line: p.form })))]],
+    ["Look at these", sprintPart(pages.flatMap((p) => p.look.map((l) => ({ sprint: p.sprint, line: l.replace(/^- /, "") }))))],
+    ["Next", [`${worst.sprint}: ${worst.next}`]],
+  ]);
 }
