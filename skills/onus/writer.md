@@ -8,6 +8,7 @@ a choice open, choose. Record each choice in `evidence/<sprint>/decided.md`,
 one line for each choice with its reason:
 `- <path>:<line> | <the choice> | <the reason>`, where `<path>:<line>` is
 the line that shows the choice, or `-` when no line of a file shows it.
+A field holds no ` | `: say it in other words.
 
 ## Steps
 
