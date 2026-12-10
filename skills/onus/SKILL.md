@@ -25,9 +25,8 @@ proves nothing), and work without the lock and `onus verify` is not done.
    `workflows/TEMPLATE.md` to `.onus/workflows/<name>.md` and fill its five
    parts until `onus workflow` accepts it; lock with `--workflow <name>`.
    Then read the approaches index: `.onus/approaches/INDEX.md` first, then
-   `approaches/INDEX.md` beside this file. A line fits: you read only its
-   index line and do not open the approach file; the writer opens it and
-   copies only its Steps into the task list. Else: no approach.
+   `approaches/INDEX.md` beside this file. A line fits: read only that line;
+   the writer opens the approach file. Else: no approach.
 3. **Author.** Start a subagent with no context from you. Give it only the
    request word for word, the repository path, the name `<sprint>`, "The
    author's brief" below, and the approach file's path: the author reads
@@ -44,13 +43,15 @@ proves nothing), and work without the lock and `onus verify` is not done.
    brief. Give it paths, not text: the request, `acceptance/<sprint>/`, the
    workflow file, the approach file (or "no approach") and `writer.md`. One
    writer at a time. Start it in the foreground, or start it and end the
-   turn: the runtime gives its report. Do not poll with `sleep`. With no
-   subagent tool, start it in a new session, as step 3 says. Only when
-   neither way works: follow `writer.md` yourself.
+   turn; do not poll with `sleep`. No subagent tool: a new session, as in
+   step 3. Neither way works: follow `writer.md` yourself.
 6. **Verify.** When the writer reports, run `onus verify <sprint>` yourself.
 7. **Again.** `onus verify` does not pass: continue the same writer where
    the runtime can; give it the result line and the evidence file's path.
-   The writer was interrupted, or a new request: start a new writer.
+   The writer was interrupted, or a new request: start a new writer. A wrong
+   check in BLOCKED.md: a new author subagent with no writer context reads
+   the request, the check and the writer's words. The check stays, or the
+   lead runs `onus lock --void` with the author's reason (and replacement).
 8. **Merge.** Merge when you have the right and each status on the head
    commit is green; with the gate, that includes `onus / verify`. Else leave
    the PR open. Report with the Reply part of the workflow.
@@ -58,8 +59,7 @@ proves nothing), and work without the lock and `onus verify` is not done.
 ## The author's brief
 
 - You write the acceptance checks for one request: no work, no `onus lock`.
-- Write only in `acceptance/<sprint>/`. Put the request, word for word,
-  in `REQUEST.md`.
+- Write only in `acceptance/<sprint>/`: the request, word for word, in `REQUEST.md`.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
   (`.mjs`, `.sh` or `.py`). A helper file's name starts with no digit.
 - A check runs from the root of the repository; it does not run the whole

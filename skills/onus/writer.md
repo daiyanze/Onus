@@ -15,10 +15,13 @@ A field holds no ` | `: say it in other words.
 1. **Plan.** Copy the Steps of the workflow into your task list. With an
    approach, open its file and copy only its Steps. A skipped step stays,
    with its reason. You do not write or edit a file in
-   `acceptance/<sprint>/`.
+   `acceptance/<sprint>/`, except `BLOCKED.md`.
 2. **Build.** Do the work in small commits after the plan commit. A check
-   that you think is wrong stays as it is: finish the others, then do what
-   `onus verify` says about a criterion that cannot be met.
+   that you think is wrong stays as it is. Do not change the work to satisfy
+   a wrong check: finish the others, then write `BLOCKED.md` in
+   `acceptance/<sprint>/` (`criterion:`, `missing:`, `tried:`): name the
+   check and why it is wrong. You never run `onus lock --void`: the lead
+   decides.
 3. **Verify.** Commit the work, then run `onus verify <sprint>`. Fix what
    did not pass and run it again, until it passes. Do not run the checks
    of other sprints: the CI of `main` runs them. Then commit
