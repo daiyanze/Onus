@@ -6,7 +6,7 @@
 // (for example `ln -s "$ONUS_ROOT/node_modules" node_modules`) and not install them again.
 // onus-more.mjs loads this file when it is there; it imports no other file of Onus (the probe gets `runCheck` from it).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -57,7 +57,8 @@ export function changedTests(root, { plan, tests, isTest, setup = null, timeoutM
   const out = { tamper: [], notes: [], setup: null };
   const files = (text(gitIn(root, "diff", "--no-renames", "--name-only", "--diff-filter=M", plan, "HEAD")) ?? "").split("\n").filter((f) => f && isTest(f));
   if (!files.length) return out;
-  const tmp = mkdtempSync(join(tmpdir(), "onus-tests-"));
+  // The real path, as for each copy under the temp folder: a line that names it gives what `pwd` gives there.
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-tests-")));
   const copies = [];
   const copy = (name, rev) => {
     const dir = join(tmp, name);
@@ -312,7 +313,7 @@ export function blocksReport(sprint, b, say = console.log) {
  * With `blocks`, the report of each sprint also has blocksReport.
  */
 export function probe(root, sprints, { runCheck, setup = null, timeoutMs = 120_000, units = fileUnits, blocks = false, say = console.log } = {}) {
-  const tmp = mkdtempSync(join(tmpdir(), "onus-probe-"));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-probe-")));
   const dir = join(tmp, "head");
   const out = {};
   try {
