@@ -14,7 +14,7 @@
 //   onus brief --sprint [--base <ref>]                         the page of a sprint branch: each request it adds against <ref> (main), the worst first (item 2)
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -224,7 +224,8 @@ function foreignLock(memory, sprint, chain) {
  * The setup (`onus ci --setup`, onus-probe.mjs) runs in the copy first; when it fails, no check runs and `setup` names the copy.
  */
 function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
-  const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
+  // The real path: a line that names the copy gives the path that `pwd` gives there (macOS: /var is a link).
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "onus-plan-")));
   try {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
     const fault = setup ? (probe ? probe.setupFault(dir, root, setup, timeoutMs) : NO_PROBE) : null;

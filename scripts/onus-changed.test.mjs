@@ -2,7 +2,7 @@
 // A test file of the plan commit that the work changes must fail before the work. Each rule here has its test.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -96,6 +96,32 @@ test("changed test file: the setup runs in each copy before the test command, an
     assert.deepEqual(r.tamper, ["the test passes before and after the work: lib.test.mjs"]);
     const bad = changedTests(f.root, { plan: f.plan, tests: f.tests, isTest, setup: "exit 3" });
     assert.match(bad.setup, /^the setup failed in the copy .* \(exit 3\)/);
+  } finally { f.done(); }
+});
+
+/** Runs `fn(log)` with TMPDIR set to a symbolic link (as /var is on macOS); gives what it said and the first line of the log. */
+function withLinkedTmp(fn) {
+  const real = realpathSync(mkdtempSync(join(tmpdir(), "onus-real-")));
+  const link = `${real}-link`;
+  symlinkSync(real, link, "dir");
+  const was = process.env.TMPDIR;
+  process.env.TMPDIR = link;
+  try {
+    const log = join(real, "pwd.log");
+    const said = fn(log);
+    return { said, pwd: readFileSync(log, "utf8").split("\n")[0] };
+  } finally {
+    if (was === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = was;
+    rmSync(link, { force: true });
+    rmSync(real, { recursive: true, force: true });
+  }
+}
+
+test("changed test file: with TMPDIR through a link, a setup that fails names the copy by its real path (the pwd there)", () => {
+  const f = sprint({ "lib.mjs": BROKEN, "lib.test.mjs": testFile("assert.ok(true);") });
+  try {
+    const { said, pwd } = withLinkedTmp((log) => changedTests(f.root, { plan: f.plan, tests: f.tests, isTest, setup: `pwd -P >> "${log}"; exit 3` }).setup);
+    assert.ok(said.startsWith(`the setup failed in the copy ${pwd} (exit 3)`), `${said} / ${pwd}`);
   } finally { f.done(); }
 });
 

@@ -1,14 +1,14 @@
 // `onus ci --setup "<command>"`: the setup in each clean copy (scripts/onus-probe.mjs). Each rule here has its test.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { lock, verify } from "./onus.mjs";
+import { lock, runCheck, verify } from "./onus.mjs";
 import { ci } from "./onus-more.mjs";
-import { setupFault } from "./onus-probe.mjs";
+import { probe, setupFault } from "./onus-probe.mjs";
 
 /** A repository with `base` on main, and the branch `work` checked out. */
 function fixture(base = {}) {
@@ -90,6 +90,49 @@ test("ci --setup: a setup that fails makes the sprint fail, with a line that nam
     assert.equal(r.result, "fail");
     assert.equal(said[0], "ci: s1: fail");
     assert.ok(said.some((l) => /^ {2}FAIL the setup failed in the copy \/\S*onus-plan-\S+ \(exit 3\)/.test(l)), said.join("\n"));
+  } finally { f.done(); }
+});
+
+/**
+ * Runs `fn(log)` with TMPDIR set to a symbolic link (as /var is on macOS), and gives the path that `pwd -P` gave in the
+ * copy where the setup `setupLogs(log)` ran.
+ */
+function withLinkedTmp(fn) {
+  const real = realpathSync(mkdtempSync(join(tmpdir(), "onus-real-")));
+  const link = `${real}-link`;
+  symlinkSync(real, link, "dir");
+  const was = process.env.TMPDIR;
+  process.env.TMPDIR = link;
+  try {
+    const log = join(real, "pwd.log");
+    const said = fn(log);
+    return { said, pwd: readFileSync(log, "utf8").split("\n")[0], link };
+  } finally {
+    if (was === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = was;
+    rmSync(link, { force: true });
+    rmSync(real, { recursive: true, force: true });
+  }
+}
+const setupLogs = (log) => `pwd -P >> "${log}"; exit 3`;
+
+test("ci --setup: with TMPDIR through a link, the line names the copy of the plan commit by its real path (the pwd there)", () => {
+  const f = honest();
+  try {
+    const { said, pwd, link } = withLinkedTmp((log) => {
+      const lines = [];
+      assert.equal(ci(f.root, { base: "main", setup: setupLogs(log), say: (l) => lines.push(l) }).result, "fail");
+      return lines.join("\n");
+    });
+    assert.ok(!pwd.startsWith(link), pwd);
+    assert.ok(said.includes(`the setup failed in the copy ${pwd} (exit 3)`), said);
+  } finally { f.done(); }
+});
+
+test("probe --setup: with TMPDIR through a link, the fault names the copy of the head by its real path (the pwd there)", () => {
+  const f = honest();
+  try {
+    const { said, pwd } = withLinkedTmp((log) => probe(f.root, ["s1"], { runCheck, setup: setupLogs(log), say: quiet }).s1.skipped);
+    assert.ok(said.startsWith(`the setup failed in the copy ${pwd} (exit 3)`), `${said} / ${pwd}`);
   } finally { f.done(); }
 });
 
