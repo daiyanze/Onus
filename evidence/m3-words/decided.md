@@ -5,3 +5,5 @@
 - skills/onus/SKILL.md:9 | the lead's own choices stay "in the PR", not in decided.md | revision 13 gives decided.md to the writer only, and SKILL.md has no free line
 - - | step 4 of the feature workflow (tests in the project's own tests) is skipped | the change is words in skill files, no script changes, and check 6 allows no change outside the skill files, acceptance/ and evidence/
 - - | the base of the PR is sprint/M3 | the request says so
+- skills/onus/writer.md:11 | the rule is one sentence after the form: a field holds no bar, so say it in other words | revision 13 says it in those words; writer.md has 37 of 40 lines
+- evidence/m3-plan/decided.md:4 | the line names the three fields and the bar in words, not in the form | the same meaning, and the script cuts the line in three
