@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { BRIEF_FORMS, cutLine, decidedLines, launchLine, limitPart } from "./onus-more.mjs";
+import { BRIEF_FORMS, cutLine, decidedLines, formRank, launchLine, limitPart } from "./onus-more.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !k.startsWith("ONUS_")));
@@ -148,4 +148,122 @@ test("brief: a fail, no evidence file, or evidence of another work state print o
     assert.match(r.stderr.trim(), /another work state\. Run onus verify s1\.$/);
     assert.equal(r.stdout, "");
   } finally { failed.done(); moved.done(); }
+});
+
+/**
+ * A sprint branch in a fixture: `main` with the requests of `base` locked (never verified), then branch `work` with
+ * each request of `requests` in turn: the lock, the plan commit, its work, `onus verify`, the evidence commit; so the
+ * evidence of an earlier request is of an older work state, as on a real sprint branch. A request: { name, coverage,
+ * kind: "safe" | "blocked" | "tamper" | "fail", verify: false for no evidence file }. `mark` makes a branch `mid`
+ * before the request of that index.
+ */
+function sprintFixture({ base = [], requests, mark = null }) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "onus-brief-sprint-")));
+  const sh = (cmd, ...args) => spawnSync(cmd, args, { cwd: root, encoding: "utf8", env });
+  const git = (...args) => { const r = sh("git", ...args); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  const put = (file, text) => { mkdirSync(dirname(join(root, file)), { recursive: true }); writeFileSync(join(root, file), text); };
+  const read = (f) => readFileSync(join(root, f), "utf8");
+  const commit = (m) => { git("add", "-A"); git("commit", "-q", "--allow-empty", "-m", m); };
+  const onus = (...args) => sh("node", CLI, ...args);
+  const lock = (q) => {
+    put(`acceptance/${q.name}/REQUEST.md`, `${q.name}\n`);
+    put(`acceptance/${q.name}/1-hello.mjs`, check("surface", `hello ${q.name}`));
+    if (q.kind === "blocked" || q.kind === "fail") put(`acceptance/${q.name}/2-world.mjs`, check("surface", "world"));
+    if (q.coverage?.length) put(`acceptance/${q.name}/COVERAGE.md`, `# Coverage\n\n${q.coverage.join("\n")}\n`);
+    assert.equal(onus("lock", q.name, "--no-tests").status, 0);
+    commit(`plan: ${q.name}`);
+  };
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.com");
+  git("config", "user.name", "t");
+  git("config", "commit.gpgsign", "false");
+  put("app.txt", "nothing\n");
+  commit("base");
+  for (const q of base) lock(q);
+  git("checkout", "-q", "-b", "work");
+  requests.forEach((q, i) => {
+    if (i === mark) git("branch", "mid");
+    lock(q);
+    put("app.txt", `${read("app.txt")}hello ${q.name}\n`);
+    commit(`work: ${q.name}`);
+    if (q.kind === "blocked") put(`acceptance/${q.name}/BLOCKED.md`, "criterion: 2-world.mjs\nmissing: a world service\ntried: a stub\n");
+    if (q.kind === "tamper") put(`acceptance/${q.name}/1-hello.mjs`, `${read(`acceptance/${q.name}/1-hello.mjs`)}// changed\n`);
+    if (q.verify !== false) onus("verify", q.name);
+    commit(`evidence: ${q.name}`);
+  });
+  return { root, onus, sprint: (...args) => onus("brief", "--sprint", ...args), done: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+test("brief --sprint: the order of the forms from the worst is tamper, blocked, look first, safe to merge", () => {
+  const forms = ["passed, safe to merge", "passed, look at 3 things first", "blocked, the owner decides", "tamper, do not merge"];
+  assert.deepEqual([...forms].sort((a, b) => formRank(a) - formRank(b)), ["tamper, do not merge", "blocked, the owner decides", "passed, look at 3 things first", "passed, safe to merge"]);
+  assert.equal(formRank(BRIEF_FORMS.tamper), 0);
+  assert.equal(formRank(BRIEF_FORMS.look(1)), 2);
+});
+
+test("brief --sprint: in a fixture, the requests the branch adds against main or --base, the worst first, the joined Look at these, one Next", () => {
+  const f = sprintFixture({
+    base: [{ name: "old" }],
+    requests: [
+      { name: "a-look", coverage: ["- not covered: the colour", "- not verified: the mail"] },
+      { name: "b-safe" }, { name: "c-blocked", kind: "blocked" }, { name: "d-look", coverage: ["- not covered: the speed"] },
+    ],
+    mark: 2,
+  });
+  try {
+    assert.equal(f.onus("brief", "a-look").status, 1, "the evidence of a-look is of an older work state");
+    let r = f.sprint();
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(part(r.stdout, "The result and the action"), [
+      "**blocked, the owner decides (4 requests)**",
+      "- c-blocked: blocked, the owner decides",
+      "- a-look: passed, look at 2 things first",
+      "- d-look: passed, look at 1 things first",
+      "- b-safe: passed, safe to merge",
+    ]);
+    assert.deepEqual(part(r.stdout, "Look at these"), ["- a-look: not covered: the colour", "- a-look: not verified: the mail", "- d-look: not covered: the speed"]);
+    assert.deepEqual(part(r.stdout, "Next"), ["c-blocked: The owner decides: a world service"]);
+    assert.ok(!r.stdout.includes("old"), r.stdout);
+    r = f.sprint("--base", "mid");
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(part(r.stdout, "The result and the action"), ["**blocked, the owner decides (2 requests)**", "- c-blocked: blocked, the owner decides", "- d-look: passed, look at 1 things first"]);
+    r = f.sprint("--base", "no-such-ref");
+    assert.equal(r.status, 1);
+  } finally { f.done(); }
+});
+
+test("brief --sprint: each part shows 5 lines, then and N more: <evidence files>; a long line is cut after the sprint name", () => {
+  const long = `- not covered: ${"word ".repeat(30)}end`;
+  const f = sprintFixture({ requests: [
+    { name: "l1", coverage: [long, "- not verified: two", "- not verified: three"] },
+    { name: "l2", coverage: ["- not covered: one", "- not covered: two", "- not covered: three"] },
+    ...[1, 2, 3, 4].map((i) => ({ name: `s${i}` })),
+  ] });
+  try {
+    const r = f.sprint();
+    assert.equal(r.status, 0, r.stderr);
+    const top = part(r.stdout, "The result and the action");
+    assert.equal(top[0], "**passed, look at 6 things first (6 requests)**");
+    assert.equal(top.length, 7);
+    assert.equal(top[6], "- and 1 more: evidence/s4.md");
+    const look = part(r.stdout, "Look at these");
+    assert.equal(look.length, 6);
+    assert.equal(look[5], "- and 1 more: evidence/l2.md");
+    assert.equal(look[0], `${`- l1: ${long.slice(2)}`.slice(0, 99)}…`);
+    assert.ok(r.stdout.split("\n").every((l) => [...l].length <= 100));
+  } finally { f.done(); }
+});
+
+test("brief --sprint: a request with no page is worst of all: its one line, no page, exit 1", () => {
+  const none = sprintFixture({ requests: [{ name: "t", kind: "tamper" }, { name: "n", verify: false }] });
+  const failed = sprintFixture({ requests: [{ name: "p" }, { name: "f", kind: "fail" }] });
+  try {
+    let r = none.sprint();
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, "");
+    assert.equal(r.stderr.trim(), "onus: brief: n: no evidence/n.md. Run onus verify n. (2 requests)");
+    r = failed.sprint();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr.trim(), /^onus: brief: f: fail, these did not pass: 2-world\.mjs\. Evidence: evidence\/f\.md \(2 requests\)$/);
+  } finally { none.done(); failed.done(); }
 });
