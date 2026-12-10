@@ -1558,6 +1558,12 @@ Reason:
 3. It makes no line of its own: each line is a line of the page of a
    request, with the name of its sprint before it. The limits of item
    1, steps 6 and 7, hold for each part.
+4. The work state. In `--sprint`, the work-state test of item 1, step
+   5, is not made for each request: on a sprint branch each request was
+   merged after its own `onus verify`, so its evidence is of an earlier
+   work state, and `onus ci` on the sprint PR runs each check again. A
+   fail or a missing evidence file still gives that request no page
+   (lead, 2026-12-10).
 
 ### Item 3: the words of the writer and the lead
 
