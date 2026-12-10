@@ -1,0 +1,7 @@
+- skills/onus/writer.md:7 | the brief shows the form of a line of decided.md, and `-` for a choice that no line shows | the writer must write lines that `onus brief` can read
+- skills/onus/writer.md:28 | after the page, the PR body keeps the last line of `onus verify` and each choice with its reason | revision 13, item 3 says "then the rest of the PR body"
+- skills/onus/workflows/sprint.md:34 | the Note part is now one line of 82 characters | step 6 needs one more line and sprint.md has 40 of 40; the meaning stays
+- skills/onus/SKILL.md:67 | the example pass line is `A wrong password shows "Wrong password".`, with no "Not: ok: 3 assertions" | SKILL.md has 80 of 80 lines; the item keeps its 3 lines only with one short example
+- skills/onus/SKILL.md:9 | the lead's own choices stay "in the PR", not in decided.md | revision 13 gives decided.md to the writer only, and SKILL.md has no free line
+- - | step 4 of the feature workflow (tests in the project's own tests) is skipped | the change is words in skill files, no script changes, and check 6 allows no change outside the skill files, acceptance/ and evidence/
+- - | the base of the PR is sprint/M3 | the request says so
