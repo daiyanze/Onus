@@ -7,4 +7,4 @@
 - scripts/onus-more.mjs:1124 | a request with no page gives one line (`brief: <sprint>: <its one line> (N requests)`), no page and exit 1, as item 1, step 5 does for one request; the one line is not cut | it has no Next to show, and a cut could hide the name of a failed check
 - scripts/onus-more.mjs:1060 | --sprint skips only the work-state test; a fail or no evidence file still gives no page | the request and the new step 4 of item 2 say so
 - - | the sprint page ends with exit 0 for each of the four forms | the plan fixes no exit code; the result line says the form
-- docs/plans/assurance-layer.md:1554 | the new step is item 2, step 4, "The work state" | the request asks for a step in item 2
+- docs/plans/assurance-layer.md:1561 | the new step is item 2, step 4, "The work state" | the request asks for a step in item 2
