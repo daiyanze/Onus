@@ -102,10 +102,11 @@ const full = (x) => x && typeof x === "object" && Object.keys(x).length > 0;
  * in QUIET_SETTINGS, or a key of OFF_SETTINGS that is not `false`. plugins/
  * counts unless every file in it is a record that loads no plugin:
  * `installed_plugins.json` with no plugin, `known_marketplaces.json`, the
- * marketplace clones in `marketplaces/`, the usage records in `store/` and
- * `.last_inuse_sweep`. A marketplace alone loads nothing: a plugin loads only
- * when it is installed and enabled (Claude Code adds the official marketplace
- * at the first interactive start).
+ * marketplace clones in `marketplaces/`, the usage records in `store/`,
+ * `.last_inuse_sweep` and `plugin-directory-cache-v2.json` (the cached list of
+ * the plugins on offer; Claude Code can write it during a run). A marketplace
+ * alone loads nothing: a plugin loads only when it is installed and enabled
+ * (Claude Code adds the official marketplace at the first interactive start).
  */
 function claudeEntryLoads(p, name) {
   if (name === "settings.json") {
@@ -119,7 +120,7 @@ function claudeEntryLoads(p, name) {
   return all.some((f) => {
     const j = readJson(f);
     if (f === join(p, "installed_plugins.json")) return !(j && !full(j.plugins));
-    if (f === join(p, "known_marketplaces.json") || f === join(p, ".last_inuse_sweep")) return false;
+    if (["known_marketplaces.json", ".last_inuse_sweep", "plugin-directory-cache-v2.json"].some((n) => f === join(p, n))) return false;
     const under = (d) => f.startsWith(join(p, d) + sep);
     return !(under("marketplaces") || under("store"));
   });

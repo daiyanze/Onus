@@ -182,6 +182,7 @@ test("--config-dir: --strict passes on a folder after a login with the sync of c
   mkdirSync(join(d, "plugins/store"));
   writeFileSync(join(d, "plugins/store/usage.json"), "{}");
   writeFileSync(join(d, "plugins/.last_inuse_sweep"), "2026-12-08T00:00:00.000Z");
+  writeFileSync(join(d, "plugins/plugin-directory-cache-v2.json"), "{}");
   mkdirSync(join(d, "plugins/.trash/old"), { recursive: true });
   writeFileSync(join(d, "plugins/.trash/old/plugin.json"), "{}");
   const ok = strict(d);
