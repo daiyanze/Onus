@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "sprint": "m3-words",
+  "request": "Sprint M3 of docs/plans/assurance-layer.md, revision 13, items 3 and 4 (issue #360). Base branch: sprint/M3.\n\nM3.4: the words of the writer, the lead and the author's brief. Revision 13, items 3 and 4. The writer puts the page of the request first in the PR body; the lead puts the page of the sprint first in the sprint PR. The author's brief: the line that a check prints when it passes says the behaviour, in one plain sentence. No script can check that a line is plain: say so under \"what no check proves\". `SKILL.md` stays at 80 lines, `writer.md` at 40.\n\nAlso:\n- Build it as revision 13 says, in its parts \"Item 3: the words of the writer and the lead\", \"Where the writer records a choice\" and \"Item 4: the author's brief\". Read them in docs/plans/assurance-layer.md. The writer records each choice in `evidence/<sprint>/decided.md` and commits it with the evidence; the count of choices in its report is the count of lines there.\n- The files: `skills/onus/writer.md` (the writer), `skills/onus/workflows/sprint.md` (the lead's sprint PR, which stays at 40 lines), `skills/onus/SKILL.md` (the author's brief).\n- `npm run check` passes. No check runs the whole test command. No new skill, no new dependency.",
+  "tests": "npm run check",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "\n> onus@0.22.0 check\n> node scripts/check-agent-files.mjs --skills skills && node scripts/check-version.mjs\n\nagent files ok\nversions ok: 0.22.0"
+  },
+  "files": {
+    "1-writer-page.mjs": "6c2ba285b8dc2fda9633cabc6baa06aba814618d14dbeb9b53af75f43228c8b6",
+    "2-writer-decided.mjs": "42aa09efa240d5c449db502c0506f6c67cfb56357c469fe154511b66fbd35ea3",
+    "3-writer-count.mjs": "45ad7f158680c76c838eb047204c73e5876faf4976d65d1dad40ccb33f1631dd",
+    "4-sprint-page.mjs": "2957a22b496fc24071f84fbc69b22a9f484690484b9d7cd85f052246d3c419f5",
+    "5-brief-pass-line.mjs": "25cc4a76d8d710451169f11f6e28d1e803f9f9952f97cd0346fe89603dd37222",
+    "6-limits-scope.mjs": "984abedc5f3a3e1a50a3410291b2ca697afd1f0f4c64bce281352a05cebbf66b",
+    "COVERAGE.md": "864982d959e9987a840b3ec117b25b3d27bbf16f0c16a3742d7f97aece02e84f",
+    "REQUEST.md": "f0146c6a0a7a5d4e51fbaad19b7e54e58f1441f32a913e9330c2c5f753bf3671",
+    "lib.mjs": "b8f4de36f0cbe6cfa96ff56818699c58df4c075a7ab051a1c81c5661366ce34f"
+  },
+  "checks": [
+    {
+      "file": "1-writer-page.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no unit of skills/onus/writer.md says the PR body starts with the output of onus brief <sprint>; the closest lacks: `onus brief <sprint>` (the page of the request)"
+    },
+    {
+      "file": "2-writer-decided.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/writer.md does not name evidence/<sprint>/decided.md: the writer does not know where to record a choice"
+    },
+    {
+      "file": "3-writer-count.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no unit of skills/onus/writer.md says the count of choices in the report is the count of lines in decided.md; the closest lacks: is the count of lines; in decided.md"
+    },
+    {
+      "file": "4-sprint-page.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no unit of skills/onus/workflows/sprint.md says the sprint PR body starts with the output of onus brief --sprint, then the note; the closest lacks: `onus brief --sprint` (the page of the sprint); comes first"
+    },
+    {
+      "file": "5-brief-pass-line.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no item of the author's brief in skills/onus/SKILL.md says the pass line says the behaviour in one plain sentence; the closest lacks: says the behaviour; plain; one sentence"
+    },
+    {
+      "file": "6-limits-scope.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the sprint (since HEAD) does not change skills/onus/SKILL.md, skills/onus/writer.md, skills/onus/workflows/sprint.md"
+    }
+  ],
+  "added": []
+}
