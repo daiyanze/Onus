@@ -12,3 +12,5 @@
 - scripts/onus-more.mjs:1006 | a decided.md line with an empty field is not in the form | an empty choice or reason tells the reader nothing
 - scripts/onus.mjs:272 | the command is one word in MORE, so onus.mjs grows by 0 lines (351) | the code is in onus-more.mjs, as the plan says, not in a new module
 - - | the base of the PR is sprint/M3, and the PR is not merged | the request and the lead say so
+- scripts/onus-more.mjs:1033 | git runs with "-c core.quotePath=false" for the numstat of "What changed" only | that is the one place where brief shows a path that git gives; a path with a tab or a newline stays in git's quoted form
+- scripts/onus-brief.test.mjs:71 | the test adds a file named 文件.txt to the work of the fixture and reads "What changed" | it is the case of the finding, in the fixture that the other tests use
