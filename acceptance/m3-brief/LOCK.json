@@ -20,7 +20,8 @@
     "9-code-limits.mjs": "89b13d5ede8ffbcaf74f85f4319d9aaff0e583b64672b17a1758cfc36a09fe93",
     "COVERAGE.md": "c447075ac876438480e86480e1f6fd7bb9798a878d51a3a92f939c886f0ff63f",
     "REQUEST.md": "68779594d9cebc8f1b52478655a77059e4cf78a2f15a13bb8e14b72127160160",
-    "lib.mjs": "09f1836d44b070c68bcc8990efdb6a4f8d0343ec88a0c708b9208bb5234bf59b"
+    "lib.mjs": "09f1836d44b070c68bcc8990efdb6a4f8d0343ec88a0c708b9208bb5234bf59b",
+    "11-brief-path.mjs": "f6ad0fc5e1ec04482d65d8c5513cdeb5ed54e016cfd340f9100b10fe24f69218"
   },
   "checks": [
     {
@@ -74,5 +75,11 @@
       "failOutput": "not met: scripts/onus-more.mjs is not changed since HEAD: the code of onus brief is not there"
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "11-brief-path.mjs",
+      "failExit": 1,
+      "failOutput": "not met: \"What changed\" has no line \"- 文件.txt +1 -0\"; it shows: \"- app.txt +1 -1\", \"- \\\"\\\\346\\\\226\\\\207\\\\344\\\\273\\\\266.txt\\\" +1 -0\""
+    }
+  ]
 }
