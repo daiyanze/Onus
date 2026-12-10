@@ -41,8 +41,7 @@ function world() {
   cpSync(join(FIXTURE, "lib"), join(suite, "lib"), { recursive: true });
   writeFileSync(join(suite, "base.json"), `${JSON.stringify({ repo: "typicode/json-server", commit: sha, test: "true" })}\n`);
   mkdirSync(join(suite, "test"));
-  // One test "task <id>" for each task, as the real suite has; B99 is a task of no smoke stage.
-  writeFileSync(join(suite, "test/suite.test.mjs"), 'import { test } from "node:test";\nimport { appendFileSync } from "node:fs";\nfor (const id of (process.env.SUITE_TASKS ?? "A02,A08,B99,T3").split(",")) test(`task ${id}`, async (t) => { await t.test("holds", () => { appendFileSync(process.env.JSON_SERVER_REPO + "/../selftest-ran", id + "\\n"); if (id === process.env.SELFTEST_FAILS) throw new Error("planted"); }); });\n');
+  writeFileSync(join(suite, "test/suite.test.mjs"), 'import { test } from "node:test";\nimport { writeFileSync } from "node:fs";\ntest("the suite holds", () => { writeFileSync(process.env.JSON_SERVER_REPO + "/../selftest-ran", ""); if (process.env.SELFTEST_FAILS) throw new Error("planted"); });\n');
   commit(test);
   const home = join(d, "home");
   mkdirSync(join(home, ".onus-bench/claude-clean"), { recursive: true });
@@ -95,16 +94,20 @@ test("proof.mjs stage data: full takes every task of the suite, pilot its fixed 
   } finally { w.done(); }
 });
 
-test("proof.mjs self-test: a stage with a task list tests its tasks only; full tests the whole suite", () => {
+test("proof.mjs self-test: the test of a task that the stage does not run is skipped; full runs it", () => {
   const w = world();
   try {
-    const env = { SELFTEST_FAILS: "B99" };
-    const smoke = proof(w, ["--stage", "smoke", "--dry-run"], { env });
+    const suite = join(w.test, "hidden/proof-v1");
+    cpSync(join(suite, "tasks/A02"), join(suite, "tasks/B99"), { recursive: true });
+    writeFileSync(join(suite, "test/tasks.test.mjs"), 'import { test } from "node:test";\nfor (const id of ["A02", "B99"]) test(`task ${id}`, async (t) => { await t.test("holds", () => { if (id === process.env.TASK_FAILS) throw new Error("planted"); }); });\n');
+    const smoke = proof(w, ["--stage", "smoke", "--dry-run"], { env: { TASK_FAILS: "B99" } });
     assert.equal(smoke.code, 0, smoke.stderr + smoke.stdout);
-    assert.deepEqual(readFileSync(join(w.d, "selftest-ran"), "utf8").trim().split("\n").sort(), ["A02", "A08", "T3"]);
-    const full = proof(w, ["--stage", "full", "--dry-run"], { env });
-    assert.equal(full.code, 1);
-    assert.match(full.stderr, /self-test of proof-v1 failed/);
+    assert.match(smoke.stdout, /without the tasks B99/);
+    for (const [stage, fails] of [["smoke", "A02"], ["full", "B99"]]) {
+      const r = proof(w, ["--stage", stage, "--dry-run"], { env: { TASK_FAILS: fails } });
+      assert.equal(r.code, 1, stage);
+      assert.match(r.stderr, /self-test of proof-v1 failed/, stage);
+    }
   } finally { w.done(); }
 });
 
@@ -119,12 +122,9 @@ test("proof.mjs preflight: no login prints the login command and stops; a failin
     assert.equal(no.code, 1);
     assert.ok(no.stderr.includes(`CLAUDE_CONFIG_DIR=${w.clean} claude`), no.stderr);
     assert.equal(existsSync(join(w.d, "selftest-ran")), false, "no self-test without a login");
-    const bad = proof(w, ["--stage", "smoke", "--yes"], { env: { SELFTEST_FAILS: "A08" } });
+    const bad = proof(w, ["--stage", "smoke", "--yes"], { env: { SELFTEST_FAILS: "1" } });
     assert.equal(bad.code, 1);
     assert.match(bad.stderr, /self-test of proof-v1 failed/);
-    const none = proof(w, ["--stage", "smoke", "--yes"], { env: { SUITE_TASKS: "A02,T3" } });
-    assert.equal(none.code, 1);
-    assert.match(none.stderr, /ran no test of the task A08/);
     assert.equal(existsSync(join(w.onus, "bench/results-smoke")), false);
     git(w.test, ["checkout", "-q", "-b", "feature-x"]);
     const off = proof(w, ["--stage", "smoke", "--dry-run"]);

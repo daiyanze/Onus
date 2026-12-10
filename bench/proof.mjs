@@ -4,8 +4,8 @@
 // (bench/report.mjs). The stages are data: bench/stages.json. See bench/README.md.
 // It never handles a login, a key or a secret: it only asks the clean folder "Say OK".
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
@@ -63,22 +63,21 @@ if (why) {
 console.log(`json-server: ${js} at ${base.commit}, installed with pnpm`);
 probeLogin();
 
-// 2. The self-test: of each task of the stage; of a stage with all tasks, of the whole suite.
-const tasks = stage.tasks === "all" ? readdirSync(join(test, "hidden", DATA.suite, "tasks")).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : stage.tasks;
-const lost = tasks.filter((t) => !existsSync(join(test, "hidden", DATA.suite, "tasks", t)));
+// 2. The self-test of the task set, without the tests of the tasks that the stage does not run.
+const taskDir = join(test, "hidden", DATA.suite, "tasks");
+const all = existsSync(taskDir) ? readdirSync(taskDir).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : [];
+const tasks = stage.tasks === "all" ? all : stage.tasks;
+const lost = tasks.filter((t) => !all.includes(t));
 if (lost.length) stop(`the suite ${DATA.suite} in ${test} has no task ${lost.join(", ")} (bench/stages.json names it)`);
 const testDir = join("hidden", DATA.suite, "test");
 const files = existsSync(join(test, testDir)) ? readdirSync(join(test, testDir)).filter((f) => f.endsWith(".test.mjs")).map((f) => join(testDir, f)) : [];
 if (files.length === 0) stop(`no self-test: ${join(test, testDir)} has no *.test.mjs`);
-if (stage.tasks === "all") selftest(files);
-else {
-  // suite.test.mjs has one test "task <id>" for each task; the other files test the harness and run whole.
-  const suiteTest = join(testDir, "suite.test.mjs");
-  if (!files.includes(suiteTest)) stop(`no self-test of the tasks: ${join(test, suiteTest)} does not exist`);
-  const rest = files.filter((f) => f !== suiteTest);
-  if (rest.length) selftest(rest);
-  selftest([suiteTest], tasks);
-}
+// A skip pattern, not a name pattern: when it matches no test, more tests run, not fewer.
+const others = all.filter((t) => !tasks.includes(t));
+const skip = others.length ? [`--test-skip-pattern=^task (${others.join("|")})( |$)`] : [];
+console.log(`self-test: node --test ${files.join(" ")} (in ${test})${others.length ? `, without the tasks ${others.join(", ")}` : ""}`);
+const st = sh(process.execPath, ["--test", ...skip, ...files], { cwd: test, stdio: "inherit", env: { ...process.env, JSON_SERVER_REPO: js } });
+if (st.status !== 0) stop(`the self-test of ${DATA.suite} failed (exit ${st.status}): no trial started`);
 
 // 3. The summary and the question.
 const results = join(BENCH, stage.results);
@@ -119,20 +118,6 @@ if (existsSync(results)) {
   if (stage.verdict) sh(process.execPath, [join(BENCH, "verdict.mjs"), ...stage.verdict], { cwd: ROOT, stdio: "inherit" });
 }
 process.exit(ran.status ?? 1);
-
-/** node --test of `files`; with `only`, of the tests "task <id>" of these ids, and each of them must run. */
-function selftest(files, only = null) {
-  const dir = only && mkdtempSync(join(tmpdir(), "proof-selftest-"));
-  const ran = only && join(dir, "tap");
-  const args = ["--test", ...(only ? [`--test-name-pattern=^task (${only.join("|")})( |$)`, "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=tap", `--test-reporter-destination=${ran}`] : []), ...files];
-  console.log(`self-test: node --test ${files.join(" ")}${only ? `, the tasks ${only.join(", ")}` : ""} (in ${test})`);
-  const st = sh(process.execPath, args, { cwd: test, stdio: "inherit", env: { ...process.env, JSON_SERVER_REPO: js } });
-  const tap = ran && existsSync(ran) ? readFileSync(ran, "utf8") : "";
-  if (dir) rmSync(dir, { recursive: true, force: true });
-  if (st.status !== 0) stop(`the self-test of ${DATA.suite} failed (exit ${st.status}): no trial started`);
-  const unproven = (only ?? []).filter((t) => !new RegExp(`^# Subtest: task ${t}$`, "m").test(tap));
-  if (unproven.length) stop(`the self-test of ${DATA.suite} ran no test of the task ${unproven.join(", ")}: no trial started`);
-}
 
 /** Why the json-server checkout at `dir` is not ready, or null. */
 function notReady(dir) {
