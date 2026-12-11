@@ -70,6 +70,9 @@ own context proves nothing), and work without the lock and `onus verify` is not 
   (`$ONUS_ROOT`: the root). A check does not run the whole
   test command (`--tests` does). It passes with exit 0 and prints one line:
   the behaviour, in one plain sentence (`A wrong password shows "Wrong password".`).
+- A check can run a test file of the project: its first 5 lines name the file,
+  `// test: test/login.test.mjs`. The lock holds the file's content: a change
+  after the lock is tamper. Commit the file in the plan commit, with the checks.
 - Each check must fail now for lack of the work, not for a setup error: run it.
 - Take the strongest proof the criterion allows; the check's first lines
   state the level, `// level: <level>` (`#` in `.sh` and `.py`): `surface` (run

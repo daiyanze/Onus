@@ -50,6 +50,7 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | An examiner with no writer context; a finding stays only as a failing check | `onus examine <sprint> --base <ref>` |
 | The levels: each check states `surface`, `test` or `structure`; the evidence counts them | `onus lock` and `onus verify` |
 | A check states its folder and its variables in its first 5 lines: `// cwd: <folder>` (a folder of the repository, relative to the root) and `// env: NAME=value` (one line for each; `$ONUS_ROOT` in a value is the root). `onus lock` refuses a cwd that is not in the repository | `onus lock`, `onus verify` and `onus ci` |
+| A check names the test files that it runs in its first 5 lines: `// test: <path>` (a file of the repository, relative to the root, not in `acceptance/`). The lock holds the content of each file, and the plan commit can hold the file. A change to the file after the lock, or its removal, is tamper. A voided check releases its files | `onus lock`, `onus verify` and `onus ci` |
 | A wrong locked check is voided with a reason, and a replacement that fails at the plan commit; the lock chain keeps the void | `onus lock <sprint> --void <file>` |
 
 ## Commands
