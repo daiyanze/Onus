@@ -11,8 +11,7 @@ three Agent Skills under `skills/` (`onus`, `spec`, `petition`), one
 script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
 additions beside it in `scripts/onus-more.mjs`, the setup of each clean
 copy and `onus probe` in `scripts/onus-probe.mjs`, the commands above the
-core (`examine`, `tokens`, `brief`) in `scripts/onus-lead.mjs`, a Stop hook
-in `hooks/`,
+core in `scripts/onus-lead.mjs`, a Stop hook in `hooks/`,
 and the reusable workflow `.github/workflows/onus-verify.yml`. The plan is
 `docs/plans/assurance-layer.md`. The skills of the old method were removed
 on 2026-12-08; they are in the git history.
