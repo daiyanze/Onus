@@ -1,0 +1,1 @@
+- not verified: `docs/reference.md` and the page of the core say that a check that passes can be replaced. (Check 3 sees the words in the right row and step; it cannot see that the sentence is right.)
