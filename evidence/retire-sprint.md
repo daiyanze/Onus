@@ -1,9 +1,9 @@
 # Evidence: retire-sprint
 
-**pass** · 3 of 3 checks pass · head 1054f6f · plan 5f91970 · lock 774c67cc0235
-2026-12-11T11:54:30.625Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 3 of 3 checks pass · head a508acd · plan 5f91970 · lock 774c67cc0235
+2026-12-11T12:36:20.395Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `38669fbdf1fd9bcd5e2ed0193457a901ce4b1d16`
+Work state (git tree): `ac5829b0676fb3f98ccc8899144c6147b1bf4456`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 2 surface, 0 test, 1 structure.
 
