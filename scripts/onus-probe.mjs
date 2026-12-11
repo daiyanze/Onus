@@ -55,7 +55,7 @@ export function oldLineHunks(diff) {
  */
 export function changedTests(root, { plan, tests, isTest, setup = null, timeoutMs = 120_000 }) {
   const out = { tamper: [], notes: [], setup: null };
-  const files = (text(gitIn(root, "diff", "--no-renames", "--name-only", "--diff-filter=M", plan, "HEAD")) ?? "").split("\n").filter((f) => f && isTest(f));
+  const files = (text(gitIn(root, "diff", "-z", "--no-renames", "--name-only", "--diff-filter=M", plan, "HEAD")) ?? "").split("\0").filter((f) => f && isTest(f));
   if (!files.length) return out;
   // The real path, as for each copy under the temp folder: a line that names it gives what `pwd` gives there.
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-tests-")));

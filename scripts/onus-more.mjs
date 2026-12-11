@@ -18,7 +18,33 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, NO_PROGRESS, RUNNERS, Stop, flag, git, isTest, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, RUNNERS, Stop, flag, git, gitPaths, isTest, lines, runCheck, sprintDir, tail, tryGit, tryPaths, verify } from "./onus.mjs";
+/** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
+export function statusPaths(root) {
+  const rows = tryPaths(root, "status", "--porcelain") ?? [];
+  const found = [];
+  for (let i = 0; i < rows.length; i++) {
+    found.push(rows[i].slice(3));
+    if (/[RC]/.test(rows[i].slice(0, 2))) found.push(rows[++i]);
+  }
+  return found.filter(Boolean);
+}
+/**
+ * A path as a diff header gives it (`+++ b/<path>`), as it is. With core.quotePath=false git still quotes a name
+ * with a double quote, a backslash or a control character, C style ("a\"b", octal bytes such as \342\212\227).
+ */
+export function unquote(name) {
+  if (!name.startsWith('"')) return name.replace(/\t$/, "");
+  const bytes = [];
+  const C = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+  for (let i = 1; i < name.length && name[i] !== '"'; i++) {
+    if (name[i] !== "\\") { bytes.push(...Buffer.from(name[i], "utf8")); continue; }
+    const c = name[++i];
+    if (/[0-7]/.test(c)) { bytes.push(parseInt(name.slice(i, i + 3), 8)); i += 2; }
+    else bytes.push(C[c] ?? c.charCodeAt(0));
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
 // The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
 const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
 const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
@@ -378,8 +404,8 @@ export function earlyWork(root, base, plan) {
   if (isAncestor(root, plan, base)) return [];
   const from = tryGit(root, "merge-base", base, plan);
   if (!from) return [`no common commit with ${base}`];
-  const differs = new Set(lines(git(root, "diff", "--name-only", base, `${plan}~1`)));
-  return lines(git(root, "diff", "--name-only", from, `${plan}~1`)).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
+  const differs = new Set(gitPaths(root, "diff", "--name-only", base, `${plan}~1`));
+  return gitPaths(root, "diff", "--name-only", from, `${plan}~1`).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
 }
 
 /**
@@ -416,7 +442,7 @@ export function retiredChecks(root, sprint) {
 export function touched(root, base) {
   const from = tryGit(root, "merge-base", base, "HEAD");
   if (!from) throw new Stop(`no common commit with ${base}`);
-  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
+  const changed = gitPaths(root, "diff", "--name-only", from, "HEAD");
   const names = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
   return { changed, sprints: [...new Set(names)].sort() };
 }
@@ -684,16 +710,30 @@ export function coverage(root, sprint) {
  * no plan commit. The size is a fact in the evidence: it changes no result.
  */
 export function diffSize(root, plan) {
-  const out = plan && tryGit(root, "diff", "--numstat", "-M", plan, "HEAD", "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
+  const out = plan && tryGit(root, "diff", "--numstat", "-z", "-M", plan, "HEAD", "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
   if (out === null || out === undefined) return null;
   const size = { added: 0, removed: 0, files: 0 };
-  for (const l of lines(out)) {
-    const [a, r] = l.split("\t");
+  for (const { a, r } of numstat(out)) {
     size.added += Number(a) || 0;
     size.removed += Number(r) || 0;
     size.files++;
   }
   return size;
+}
+/**
+ * The rows { a, r, path } of `git diff --numstat -z`: `<a>\t<r>\t<path>\0`, or for a move `<a>\t<r>\t\0<from>\0<to>\0`
+ * (path: the new path). The paths are real, never quoted.
+ */
+export function numstat(out) {
+  const rows = [];
+  const parts = (out ?? "").split("\0");
+  for (let i = 0; i < parts.length; i++) {
+    const m = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/.exec(parts[i]);
+    if (!m) continue;
+    const path = m[3] || ((i += 2), parts[i]);
+    rows.push({ a: m[1], r: m[2], path });
+  }
+  return rows;
 }
 /** The size line of the evidence, or null. */
 export const sizeLine = (s) => s && `Size: ${s.added} lines added, ${s.removed} removed, ${s.files} files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)`;
@@ -708,7 +748,7 @@ function trunk(root) {
   return [head, "main", "master"].find((b) => b && tryGit(root, "rev-parse", "-q", "--verify", `${b}^{commit}`)) ?? null;
 }
 /** The sprints with a LOCK.json in the tree of `rev`. */
-const lockedIn = (root, rev) => lines(tryGit(root, "ls-tree", "-r", "--name-only", rev, "--", "acceptance") ?? "").map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
+const lockedIn = (root, rev) => (tryPaths(root, "ls-tree", "-r", "--name-only", rev, "--", "acceptance") ?? []).map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
 /** The result line of an evidence file, with no `**`, up to the head part. Null when there is none. */
 export function resultLine(text) {
   const m = /^\*\*(.*?)\*\* · (\d+ of \d+ checks pass) · (head \w+)/m.exec(text ?? "");
@@ -729,7 +769,7 @@ function requestState(root, sprint, ref, into) {
   if (show(root, ref, `${sprintDir(sprint)}/LOCK.json`) === null) return STATUS.open;
   const evidence = `evidence/${sprint}.md`;
   const at = tryGit(root, "log", "-1", "--format=%H", ref, "--", evidence);
-  const later = at ? lines(tryGit(root, "diff", "--name-only", at, ref) ?? "").filter((f) => !f.startsWith("evidence/")) : null;
+  const later = at ? (tryPaths(root, "diff", "--name-only", at, ref) ?? []).filter((f) => !f.startsWith("evidence/")) : null;
   const pass = /^pass\b/.test(resultLine(show(root, ref, evidence)) ?? "");
   return pass && later && !later.length ? STATUS.verified : STATUS.locked;
 }
@@ -803,7 +843,7 @@ export function examinePrompt(root, sprint, { base, report = [] }) {
   const from = tryGit(root, "merge-base", base, "HEAD");
   if (!from) throw new Stop(`no common commit with ${base}`);
   const head = git(root, "rev-parse", "HEAD");
-  const files = lines(git(root, "diff", "--name-only", from, head));
+  const files = gitPaths(root, "diff", "--name-only", from, head);
   const next = 1 + Math.max(0, ...readdirSync(join(root, dir)).map((f) => Number(/^(\d+)-/.exec(f)?.[1] ?? 0)));
   const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "SKILL.md");
   const brief = existsSync(skill) ? /^## The author's brief\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readFileSync(skill, "utf8"))?.[1].replace(/^\s*Give this text[^\n]*\n/, "").trim() : null;
@@ -1038,8 +1078,8 @@ export function launchLine(text) {
 
 /** "What changed": `<path> +<added> -<removed>` for each work file from `plan` to `head` (the work tree when null), the largest first. */
 function changedLines(root, plan, head) {
-  const out = tryGit(root, "-c", "core.quotePath=false", "diff", "--numstat", "-M", plan, ...(head ? [head] : []), "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
-  const rows = lines(out ?? "").map((l) => { const [a, r, ...p] = l.split("\t"); return { path: p.join("\t"), a, r, size: (Number(a) || 0) + (Number(r) || 0) }; });
+  const out = tryGit(root, "diff", "--numstat", "-z", "-M", plan, ...(head ? [head] : []), "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
+  const rows = numstat(out).map((x) => ({ ...x, size: (Number(x.a) || 0) + (Number(x.r) || 0) }));
   return rows.sort((x, y) => y.size - x.size).map((x) => (x.a === "-" ? `${x.path} (binary)` : `${x.path} +${x.a} -${x.r}`));
 }
 
@@ -1107,9 +1147,9 @@ export const formRank = (form) => (form === BRIEF_FORMS.tamper ? 0 : form === BR
 
 /** The requests of the branch: each sprint whose acceptance/<sprint>/LOCK.json the branch adds against `base`. */
 export function sprintRequests(root, base) {
-  const out = tryGit(root, "diff", "--diff-filter=A", "--name-only", `${base}...HEAD`);
+  const out = tryPaths(root, "diff", "--diff-filter=A", "--name-only", `${base}...HEAD`);
   if (out === null) throw new Stop(`brief: git cannot compare HEAD with the base ${base}`);
-  return lines(out).map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
+  return out.map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
 }
 
 /** Rows { sprint, line } as lines `- <sprint>: <line>`: BRIEF_LINES at most, then `and N more: <the evidence files of the rest>`. */
