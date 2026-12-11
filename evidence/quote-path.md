@@ -1,13 +1,13 @@
 # Evidence: quote-path
 
-**pass** · 3 of 3 checks pass · head 0aa39af+changes · plan b0f4898 · lock 480adfe56865
-2026-12-11T02:14:27.267Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 3 of 3 checks pass · head 8264fa5+changes · plan b0f4898 · lock 480adfe56865
+2026-12-11T02:42:19.188Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `7c3b701308e4b17e4ec94854a88c27035aaf063c`
+Work state (git tree): `be6a39716d1521793128e5c43d42e662744e7966`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 2 surface, 1 test, 0 structure.
 
-Size: 180 lines added, 22 removed, 4 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 182 lines added, 23 removed, 4 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
