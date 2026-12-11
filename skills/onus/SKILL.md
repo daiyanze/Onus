@@ -11,7 +11,7 @@ request, a small one too: the author is a subagent even for a few lines (a check
 own context proves nothing), and work without the lock and `onus verify` is not done.
 - `onus` is `node scripts/onus.mjs`, run from the project root: look there first. Run `ls scripts/onus.mjs` before you say that the file is absent. Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from this file.
 - Before the plan commit, change, stage or commit no file outside `acceptance/<sprint>/` and the workflow file of step 2. Do not do it to try a fix either.
-- Work that exists before the lock is not the work of the method. Discard it: reset the branch to the base branch. Do not keep it on another branch, and do not cherry-pick it after the plan commit.
+- Work that you made for this request before the lock is not the work of the method. Discard only that work (revert your own changes). Do not keep it on another branch, and do not cherry-pick it after the plan commit. Changes that were in the tree before the request are not yours: do not discard them; stop and ask.
 
 ## Steps
 
