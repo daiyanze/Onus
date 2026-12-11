@@ -1,0 +1,3 @@
+- scripts/onus-more.mjs:892 | A check that passes is voided only with `--replace` | a void with no replacement of a check that passes only removes proof
+- scripts/onus-more.mjs:892 | The replacement of a check that passes has the same rules as for a failing check, and no rule that it passes now | `onus verify` runs it and decides
+- acceptance/replace-passing/LOCK.json:1 | Check 2 is voided and check 4 replaces it | the fixture of check 2 left the two refused files in the sprint folder; `onus verify` then says tamper
