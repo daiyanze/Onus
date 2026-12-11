@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sprint": "check-env",
+  "request": "Plan `docs/plans/core-split.md`, \"Two additions to the core\": a check states its folder or its environment. In its first 5 lines a check can state `// cwd: <folder>` (`#` in `.sh` and `.py`): a folder of the repository, relative to its root; `onus lock`, `onus verify` and `onus ci` then run the check from that folder. It can state `// env: NAME=value`, one line for each variable; the check runs with those variables, and `$ONUS_ROOT` in a value is the root of the repository (in `onus ci`, of the clean copy). The lines of one check do not change another check. A check with a `cwd` that is not in the repository (an absolute path, or a path with `..` that leaves it) is refused by `onus lock`, and the message names the `cwd`. A check with none of these lines runs as before. `skills/onus/SKILL.md` and `docs/reference.md` state the two lines.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 228 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 741.388193\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 229 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 306.982709\n  type: 'test'\n  ...\n1..229\n# tests 229\n# suites 0\n# pass 228\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 34835.581938"
+  },
+  "files": {
+    "1-cwd.mjs": "fbb69b91a6bb38d9f496c320a92ece4424bfeaf0d2fef2c1312449de5e05895c",
+    "2-env.mjs": "90cfcfb75da42891f5793faecd427cdafb1ced6d45becd78fdeb11545d5457c4",
+    "3-cwd-outside.mjs": "bc086068f1a2c8dce12c26cc3a076c3a8c37815a958f241756c5a34734b302a6",
+    "4-docs.mjs": "d48a7db52c5478c5882407d9e2bd434faa6025f03b61bb6ca79805e8b7b52932",
+    "COVERAGE.md": "6843e93424704af46bc87ff063a7b0f2f34f5f0079cf5266babbcfc78ac87288",
+    "REQUEST.md": "94c6d4c103cef5f0b7fc9d93b468e74f7daebee6722e2d1213a9ef7690e6c9ce",
+    "lib.mjs": "2773ff85c2a836f76fa30914ee6b76f3fdae2f82228e1c374d92e12635760a0a"
+  },
+  "checks": [
+    {
+      "file": "1-cwd.mjs",
+      "failExit": 1,
+      "failOutput": "not met: with two checks that state the cwd lib and read data.txt from it, onus verify s1 ended with exit 1: Node.js v22.23.5 | FAIL 2-in-lib.sh (1) | data.txt is not ready | grep: data.txt: No such file or directory"
+    },
+    {
+      "file": "2-env.mjs",
+      "failExit": 1,
+      "failOutput": "not met: with a check that states two env lines and a check that states none, onus verify s1 ended with exit 1: verify: fail, 1 of 2 checks pass. Evidence: evidence/s1.md | FAIL 1-with-env.mjs (1) | APP_MODE is undefined"
+    },
+    {
+      "file": "3-cwd-outside.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock took a check that states the cwd ../"
+    },
+    {
+      "file": "4-docs.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/SKILL.md does not state `// cwd:`"
+    }
+  ],
+  "added": []
+}
