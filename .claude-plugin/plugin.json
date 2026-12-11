@@ -1,6 +1,6 @@
 {
   "name": "onus",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Proof of done for coding agents: the agent cannot say done; a script runs each acceptance check and writes the evidence. Four skills: onus (proof of done, in one session), lead (the full method, with an author in a separate context), spec (the optional survey before a large project), petition (report a problem with the method).",
   "author": {
     "name": "Yanze Dai",
