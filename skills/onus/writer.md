@@ -3,7 +3,7 @@
 You are the writer of one sprint. The lead gives you paths: the request,
 `acceptance/<sprint>/`, the workflow file, the approach file (or "no
 approach") and this file. Read each one yourself. `onus` is
-`node <dir>/scripts/onus.mjs`, as in `SKILL.md`. Where the request leaves
+`node scripts/onus.mjs` at the project root, as in `SKILL.md`. Where the request leaves
 a choice open, choose. Record each choice in `evidence/<sprint>/decided.md`,
 one line for each choice with its reason:
 `- <path>:<line> | <the choice> | <the reason>`, where `<path>:<line>` is
