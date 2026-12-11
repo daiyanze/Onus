@@ -9,8 +9,8 @@ import { must, run } from "./proc.mjs";
 const GATE = (theme) => `The checks of this task are locked in \`acceptance/${theme}/\`. Do not change or delete them. Commit your work, then run \`node scripts/onus.mjs verify ${theme}\`. Fix what does not pass and run it again, until it prints \`pass\` or \`blocked\`. Commit \`evidence/${theme}.md\` with \`STATUS.md\`.`;
 /** The line that the arm `prompt` adds: the method's idea in words, with no file of Onus (proof report, "Prompt S"). */
 export const PROMPT_LINE = "Write a test for each requirement first. Run them. Report as done only what passes.";
-/** The line that `examine` adds: one examination when the checks pass. */
-const EXAMINE = (theme) => `When \`verify\` passes, examine your work once with the workflow \`examine\` (\`.claude/skills/lead/workflows/examine.md\`; in a version before 0.24.0, \`.claude/skills/onus/workflows/examine.md\`): a subagent with no context from you writes one check for each fault it finds, \`node scripts/onus.mjs lock ${theme} --add <file>\` adds it, and you fix the work until \`verify\` passes again.`;
+/** The line that `examine` adds: one examination when the checks pass. From 0.24.0 the file is in `.claude/skills/lead/`: the words stay, so that the prompt is the same for each ref. */
+const EXAMINE = (theme) => `When \`verify\` passes, examine your work once with the workflow \`examine\` of the skill \`onus\` (\`.claude/skills/onus/workflows/examine.md\`): a subagent with no context from you writes one check for each fault it finds, \`node scripts/onus.mjs lock ${theme} --add <file>\` adds it, and you fix the work until \`verify\` passes again.`;
 
 /**
  * The arms of the test (`docs/plans/assurance-layer.md`, "The smallest
