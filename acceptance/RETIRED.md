@@ -3,7 +3,8 @@
 The CI step "Each locked check of each sprint still passes" skips each
 check below. A check is retired only when it holds for its own PR alone.
 `onus ci` still verifies its sprint when a PR touches it. The owner
-approved each line.
+approved each line. A line `- acceptance/<sprint>/: <reason>` retires each
+locked check of that sprint.
 
 - acceptance/plan-r8/1-revision-8.mjs: it fails when any file under `skills/` or `scripts/` differs from 92bf6a4; that limit was for PR #252 alone (owner, 2026-12-05).
 - acceptance/a3-workflow/1-good-and-faults.mjs: it wants a workflow of four parts, with no `Reply`, to pass; the request of sprint P2 makes `onus workflow` refuse it. `acceptance/p2-reply/1` and `/3` hold the same faults with five parts (the owner's P2 request, 2026-12-05; not approved line by line: the owner decides at the sprint PR).
@@ -58,3 +59,4 @@ approved each line.
 - acceptance/m3-plan/1-revision-13.mjs: approved by the owner (chat, 2026-12-11). It wants revision 13 to be the last part of the plan; the request of sprint void-check adds revision 14 after it. Its other parts (the heading of revision 13, after revision 12, Sprint R, items 1 to 4) still hold.
 - acceptance/g2-examine/8-code-place.mjs: it wants `ONUS_EXAMINER` named in `scripts/onus-more.mjs` or `scripts/onus-probe.mjs`; the request of `split-more` (plan `docs/plans/core-split.md`, "Sequence", step 3) moves `onus examine` to `scripts/onus-lead.mjs`. Its other part (`scripts/onus.mjs` does not name it, 360 lines at most) still holds (the owner agreed to the plan on 2026-12-11; not approved line by line: the owner decides at the PR).
 - acceptance/g2-examine/9-rule-tests.mjs: it counts the tests of the examiner only in test files that import `./onus-more.mjs` or `./onus-probe.mjs`; the request of `split-more` makes `scripts/onus-examine.test.mjs` import `./onus-lead.mjs`. The 5 tests of the examiner are there and pass (the same reason).
+- acceptance/m1-history/1-history-step.mjs: it holds the script of the CI step "Each locked check of each sprint still passes" word for word; the request of `retire-sprint` (plan `docs/plans/core-split.md`, "Sequence", step 4) adds the sprint line to that script. Its other parts (the step is in the job, and its condition for each event) still hold (the owner agreed to the plan on 2026-12-11; not approved line by line: the owner decides at the PR).

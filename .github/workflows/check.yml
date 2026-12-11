@@ -34,8 +34,9 @@ jobs:
         run: |
           git config --global user.email ci@example.com && git config --global user.name ci
           # A check on acceptance/RETIRED.md held for its own PR alone: skip it, and say so.
+          # A line `- acceptance/<sprint>/:` retires each check file of that sprint.
           for f in acceptance/*/[0-9]*; do
-            if grep -qF -- "- $f:" acceptance/RETIRED.md 2>/dev/null; then echo "SKIP $f (retired: acceptance/RETIRED.md)"; continue; fi
+            if grep -qF -- "- $f:" acceptance/RETIRED.md 2>/dev/null || grep -qF -- "- ${f%/*}/:" acceptance/RETIRED.md 2>/dev/null; then echo "SKIP $f (retired: acceptance/RETIRED.md)"; continue; fi
             node "$f" > /tmp/out.txt 2>&1 || { echo "FAIL $f"; cat /tmp/out.txt; exit 1; }
           done
 

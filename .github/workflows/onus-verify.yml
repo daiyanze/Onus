@@ -7,7 +7,8 @@ name: onus-verify
 # of the first lock fails in a clean copy of the plan commit; the `setup`
 # input runs there too, as `onus ci --setup`). A locked check on a line
 # `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no
-# step and is not a failure; one line names it as retired. The result
+# step and is not a failure; one line names it as retired. A line
+# `- acceptance/<sprint>/:` retires each locked check of the sprint. The result
 # of the job is the one status.
 #
 # Base: when the pull request touches one sprint and no more, `onus ci`
