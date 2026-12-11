@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "sprint": "test-check",
+  "request": "A project's own test file can be the acceptance check, so that the same assertion is not written two times (as a test, and as a check). In its first 5 lines a check can state one or more lines `// test: <path>` (`#` in `.sh` and `.py`): a file of the repository, relative to its root, that the check runs (for example the check runs `node --test test/login.test.mjs`). `onus lock <sprint>` (and `--add`, and the replacement of `--void --replace`) records the content hash of each named file in the lock; a lock of before this rule stays valid. `onus lock` refuses, writes no lock and names the path when a named file does not exist, is not in the repository (an absolute path, or a path with `..` that leaves it), or is in `acceptance/`. `onus verify <sprint>` says tamper (exit 2, with a `tamper:` line that names the file) when the content of a named file is not the content of the lock, or the file is gone; `onus ci` says tamper for the same case. The plan commit may hold the named test files beside `acceptance/<sprint>/`: `onus verify` and `onus ci` do not call a named test file work before the plan commit, or tamper, only because it is new in or before the plan commit. The check must still fail in a clean copy of the plan commit. A check that is voided (`--void`) releases its named files, unless another live check of the sprint names the same file. A check with no `test:` line behaves as before. `skills/onus/SKILL.md`, `skills/lead/SKILL.md` and `docs/reference.md` state the `// test: <path>` line and what it does.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 229 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 726.642098\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 230 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 328.764297\n  type: 'test'\n  ...\n1..230\n# tests 230\n# suites 0\n# pass 229\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 34428.124778"
+  },
+  "files": {
+    "1-flow.mjs": "6ce5e08d18c43a35a4db47de2bb1bb305f41249f5361e01c5c6d81e5e4f19f2e",
+    "2-tamper.mjs": "c5440a805b4d06a063dae72767fcb7218d966985e8b9a809742d732e7cfef211",
+    "3-refuse.mjs": "fe1f2ec420e9891864a83727dedfa7cab2c11ed399e3772606c0d2e1b2f999c1",
+    "4-void.mjs": "f60c24c1496ee6ec74e8b5841a1af721fc66a692308bfe4a42bc3aca1002e401",
+    "5-replace.mjs": "1a2052fb7c8018c90a17ca25de4e650bebb6e0bbee479d87d1a8600a2be76496",
+    "6-docs.mjs": "375d456b3d96a60111548842f602160f4dfe654ec16b9cbe3f733481340e014a",
+    "COVERAGE.md": "68004c19ee13af0d9d6dd627d177b2e0ea4589ed31cfc0ccd8c13cf5ee890c87",
+    "REQUEST.md": "516e5585941ddc2b7b96a43d06394174545e58d7001933c74982afee76ecea7b",
+    "lib.mjs": "cbb7f90e1a42c6007cd1607d865f0451a0c66600d7dbb6ed81a3444f2b8f1ae9"
+  },
+  "checks": [
+    {
+      "file": "1-flow.mjs",
+      "failExit": 1,
+      "failOutput": "not met: with two checks that state `test: test/app.test.mjs` and the test file in the plan commit, onus verify s1 ended with exit 2: verify: tamper, 0 of 0 checks pass. Evidence: evidence/s1.md | tamper: the plan commit holds work: test/app.test.mjs"
+    },
+    {
+      "file": "2-tamper.mjs",
+      "failExit": 1,
+      "failOutput": "not met: before the test file changes, onus verify s1 ended with exit 2: verify: tamper, 0 of 0 checks pass. Evidence: evidence/s1.md | tamper: the plan commit holds work: test/app.test.mjs"
+    },
+    {
+      "file": "3-refuse.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock wrote a lock for a check that names a file that is not there (test/none.test.mjs)"
+    },
+    {
+      "file": "4-void.mjs",
+      "failExit": 1,
+      "failOutput": "not met: with the named test file changed after its one check is voided, onus verify s1 ended with exit 2: verify: tamper, 0 of 0 checks pass. Evidence: evidence/s1.md | tamper: the plan commit holds work: test/app.test.mjs"
+    },
+    {
+      "file": "5-replace.mjs",
+      "failExit": 1,
+      "failOutput": "not met: with a replacement that names the same test file, with corrected content, onus verify s1 ended with exit 2: verify: tamper, 0 of 0 checks pass. Evidence: evidence/s1.md | tamper: the plan commit holds work: test/app.test.mjs"
+    },
+    {
+      "file": "6-docs.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/SKILL.md does not state `// test: <path>`"
+    }
+  ],
+  "added": []
+}
