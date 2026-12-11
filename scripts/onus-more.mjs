@@ -877,7 +877,8 @@ function sprintAsWorkTree(root, dir, sprint) {
 /**
  * `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`. Refused, with no change to the lock: a
  * reason that is empty or not one line; a file that is not a locked check, or is voided already; a check that passes
- * now; a replacement that is not a new check file of the sprint, that states a weaker level than the voided check,
+ * now, with no replacement (with one, a check that passes is replaced: for a check that depends on time or on the
+ * machine); a replacement that is not a new check file of the sprint, that states a weaker level than the voided check,
  * or that passes in a clean copy of the plan commit with the sprint folder as the work tree has it.
  */
 export function voidCheck(root, sprint, { file, reason, replace = null, timeoutMs = 120_000 }) {
@@ -889,7 +890,7 @@ export function voidCheck(root, sprint, { file, reason, replace = null, timeoutM
   if (voidsOf(lock).some((v) => v.file === file)) throw new Stop(`${file} is voided already`);
   if (!liveChecks(lock).some((c) => c.file === file)) throw new Stop(`${file} is not a locked check of ${dir}`);
   const now = runCheck(root, `${dir}/${file}`, timeoutMs);
-  if (now.pass) throw new Stop(`${file} passes now. A check that passes needs no void.`);
+  if (now.pass && !replace) throw new Stop(`${file} passes now. A check that passes needs no void; to replace it, give --replace <new file>.`);
   const entry = { file, reason: why, voidExit: now.exit, voidOutput: now.output };
   if (replace) {
     if (!/^\d+-[^/]+$/.test(replace) || !existsSync(join(root, dir, replace))) throw new Stop(`--replace ${replace}: not a check file in ${dir} (<n>-<name>.<ext>)`);

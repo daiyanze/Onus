@@ -28,7 +28,7 @@ part: make each open choice, and write it with its reason in the PR.
 6. **A wrong check.** Do not change the work to satisfy a wrong check. Run
    `onus lock <sprint> --void <file> --reason "<one line>"`, with `--replace <new file>` when a
    correct check can replace it, and commit `acceptance/<sprint>/` alone. The evidence lists each
-   void. A check that the work cannot satisfy and that is not wrong: write `BLOCKED.md` in
+   void. A check that passes and depends on time or on the machine is voided only with `--replace`. A check that the work cannot satisfy and that is not wrong: write `BLOCKED.md` in
    `acceptance/<sprint>/` (`criterion:`, `missing:`, `tried:`) and stop.
 7. **Deliver.** Push and open a PR to the base branch. Its body has the last line of
    `onus verify`, what no check proves, each void with its reason, and each choice with its
