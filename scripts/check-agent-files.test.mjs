@@ -1,7 +1,7 @@
 // Run with `node --test` (needs the `yaml` package) or `bun test`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -303,4 +303,19 @@ test("as a program: an option it does not know is an error, not a pass", () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /usage/);
   assert.equal(run(script, ["--root", join(good, "missing")]).status, 2);
+});
+
+// skill-order: in the bench the lead looked for scripts/onus.mjs in the skill
+// folder and said it was absent, and it edited code before the plan commit.
+// The part of the onus skill read before step 1 must give the root command
+// first, `ls scripts/onus.mjs`, and the rule on work before the plan commit.
+test("the onus skill gives `node scripts/onus.mjs` first and the rule on work before the plan commit", () => {
+  const file = fileURLToPath(new URL("../skills/onus/SKILL.md", import.meta.url));
+  const body = readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/^---\n[\s\S]*?\n---\n/, "");
+  const head = body.split(/^## Steps\b/m)[0];
+  const first = [...head.matchAll(/`([^`]+)`/g)].map((m) => m[1]).find((s) => /^node\b.*scripts\/onus\.mjs/.test(s));
+  assert.equal(first, "node scripts/onus.mjs");
+  assert.match(head, /`ls scripts\/onus\.mjs`/);
+  assert.match(head, /Before the plan commit, change, stage or commit no file outside `acceptance\/<sprint>\/`/);
+  assert.match(head, /cherry-pick/);
 });
