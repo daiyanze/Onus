@@ -53,8 +53,8 @@ A sprint is a milestone (`A1`, `A2`, ...). The PRs of its issues use
 Work goes through `/onus` (`skills/onus/SKILL.md`), in one session: the
 checks in `acceptance/<sprint>/`; `onus lock`; the plan commit; the work;
 `onus verify`; the evidence in the PR. A sprint, or work that the owner
-asks it for, goes through `/lead` (`skills/lead/SKILL.md`): an author and
-a writer in separate subagents.
+asks it for, goes through `/lead` (`skills/lead/SKILL.md`): an author in
+a separate subagent writes the checks, and the lead does the work.
 
 1. Issues labelled `owner:agent-ok` are the agent's to do; `owner:human`
    and `owner:human+agent` need the owner. Never push to `main` or to a
