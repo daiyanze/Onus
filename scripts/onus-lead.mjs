@@ -117,7 +117,7 @@ export function examinePrompt(root, sprint, { base, report = [] }) {
   const head = git(root, "rev-parse", "HEAD");
   const files = gitPaths(root, "diff", "--name-only", from, head);
   const next = 1 + Math.max(0, ...readdirSync(join(root, dir)).map((f) => Number(/^(\d+)-/.exec(f)?.[1] ?? 0)));
-  const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "SKILL.md");
+  const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "lead", "SKILL.md");
   const brief = existsSync(skill) ? /^## The author's brief\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readFileSync(skill, "utf8"))?.[1].replace(/^\s*Give this text[^\n]*\n/, "").trim() : null;
   const ev = existsSync(join(root, "evidence", `${sprint}.md`)) ? resultLine(readFileSync(join(root, "evidence", `${sprint}.md`), "utf8")) : null;
   const prompt = [

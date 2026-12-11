@@ -11,7 +11,7 @@ import { ci, lockRules, ownWorkflowFaults, planWorkflowFaults, workflowPath, wor
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "onus.mjs");
-const TEMPLATE = readFileSync(join(HERE, "..", "skills", "onus", "workflows", "TEMPLATE.md"), "utf8");
+const TEMPLATE = readFileSync(join(HERE, "..", "skills", "lead", "workflows", "TEMPLATE.md"), "utf8");
 const GOOD = TEMPLATE.replace("# Workflow: <name>", "# Workflow: sort");
 const NO_FAIL = GOOD.replace(/## Proof[\s\S]*?## Steps/, "## Proof\n\nThe list is in order after the work.\n\n## Steps");
 const FLOW = workflowPath("sort");

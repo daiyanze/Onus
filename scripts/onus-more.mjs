@@ -552,7 +552,7 @@ export function specFaults(root, text) {
 
 const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note", "Reply"];
 
-/** The faults of a workflow file (`skills/onus/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
+/** The faults of a workflow file (`skills/lead/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
 export function workflowFaults(text) {
   const rows = text.split("\n");
   const at = WORKFLOW_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
@@ -572,7 +572,7 @@ const APPROACH_PARTS = ["When", "Steps", "Proof", "Do not", "Source"];
 /** A file is an approach when it is in an `approaches/` folder or its title says so. INDEX.md is not one. */
 export const isApproach = (file, text) => (/(^|\/)approaches\/[^/]+\.md$/.test(file) && !/(^|\/)INDEX\.md$/.test(file)) || /^# Approach\b/m.test(text);
 
-/** The faults of an approach file (`skills/onus/approaches/<name>.md`, or a project's `.onus/approaches/<name>.md`). */
+/** The faults of an approach file (`skills/lead/approaches/<name>.md`, or a project's `.onus/approaches/<name>.md`). */
 export function approachFaults(text) {
   const rows = text.split("\n");
   const at = APPROACH_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
@@ -583,7 +583,7 @@ export function approachFaults(text) {
   return faults;
 }
 
-const SHIPPED_APPROACHES = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "approaches");
+const SHIPPED_APPROACHES = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "lead", "approaches");
 /** The names on each `Uses:` line of an approach file; one array for each such line. */
 const usesLines = (text) => text.split("\n").filter((r) => /^Uses:/.test(r)).map((r) => r.slice(5).split(",").map((n) => n.trim().replace(/^`|`$/g, "")).filter(Boolean));
 
@@ -807,8 +807,8 @@ export function main(command, args, root, timeoutMs) {
 }
 
 // The Stop hook (`onus verify --hook`) with no lock.
-/** The Stop hook's message when a turn that /onus started stops with no lock. */
-export const UNSTARTED = "You started /onus, and there is no lock on a branch onus/<sprint>. Do the steps of the skill onus in order: the branch, the author subagent, onus lock, the plan commit, the writer, onus verify. A small request is no reason to skip them: without the lock and onus verify, the work is not done. If a step cannot be done, report which and why.";
+/** The Stop hook's message when a turn that /onus or /lead started stops with no lock. */
+export const UNSTARTED = "You started /onus or /lead, and there is no lock on a branch onus/<sprint>. Do the steps of the skill in order: the branch, the checks, onus lock, the plan commit, the work, onus verify. A small request is no reason to skip them: without the lock and onus verify, the work is not done. If a step cannot be done, report which and why.";
 
 /**
  * Whether the Stop hook's input (JSON on stdin) shows a turn that /onus
@@ -828,7 +828,7 @@ export function onusTurnUnlocked(input = readHookInput()) {
     const text = typeof c === "string" ? c : Array.isArray(c) && !c.some((x) => x?.type === "tool_result") ? c.map((x) => x?.text ?? "").join("\n") : null;
     if (text !== null) last = text;
   }
-  return last !== null && /<command-name>\/(?:onus:)?onus<\/command-name>/.test(last);
+  return last !== null && /<command-name>\/(?:onus:)?(?:onus|lead)<\/command-name>/.test(last);
 }
 
 function readHookInput() {
@@ -844,7 +844,7 @@ export function unstarted() {
 }
 
 // `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`: a locked check with a wrong assertion goes
-// out of the run. The lead runs it, after a new author subagent with no writer context decides (skills/onus/SKILL.md).
+// out of the run. In the skill `lead`, the lead runs it, after a new author subagent with no writer context decides; in the core, the session runs it.
 /** The voids of a lock, `{ file, reason, replace? }`, in order; [] for a lock of before the rule. */
 export const voidsOf = (lock) => lock?.voids ?? [];
 

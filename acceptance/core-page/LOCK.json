@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sprint": "core-page",
+  "request": "Plan `docs/plans/core-split.md`, \"Changes\", parts 1 and 2, and \"Migration\". The skill `onus` becomes the core: one page for one session, with no subagent: write the checks, `onus lock`, the plan commit, the work, `onus verify`, and `onus lock --void` for a wrong check. The full method (the lead, the author, the writer, the workflows, the approaches) moves to a new skill, `lead`, in `skills/lead/`, with the same text; `skills/onus/` keeps only `SKILL.md`. `onus workflow`, `onus lock --approach` and `onus examine` find the moved files. The Stop hook stops a turn that `/onus` or `/lead` started with no lock, and its message names the steps of the core, not a subagent. The plugin and the bench take `skills/lead`. The version is 0.24.0. `AGENTS.md`, `README.md` and `docs/reference.md` name the skill `lead`. `npm run check` and the tests pass. The sprints whose checks hold the wording and the file places of the old method are retired with sprint lines in `acceptance/RETIRED.md`.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 227 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 751.619016\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 228 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 332.767848\n  type: 'test'\n  ...\n1..228\n# tests 228\n# suites 0\n# pass 227\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 32180.285372"
+  },
+  "files": {
+    "1-files-moved.mjs": "bf6e587d1b8731f6c19792f3c7516064d5b966b1f7b1d2657c6739b1cd6c5f2a",
+    "2-commands-find-files.mjs": "e4c7cd7f5e8acf98b4cacde01d973cfc9c4ffe45de346934c97f344e38a33980",
+    "3-hook.mjs": "96dee9822e5281fd01092be3fb4d1c2babde2304b9f3fe3c2a41f0890d00cf5a",
+    "4-core-page.mjs": "389587a11de2af37da6d583d7e5cfe231bebf1fc6480744e1760e5db2d2e55af",
+    "5-distribution.mjs": "939d775f781b620b2354e6a99e22a35f05cdddb6b42c72c8cb209d5c09b75d24",
+    "COVERAGE.md": "2b222476367d1c79be471c9d9ae499ba74917c8adba85a3bce77577368d8b069",
+    "REQUEST.md": "9dad71ee4ea6cb2ca6a4811042fda75e1bdc17bf70adbe2160cb57db5cc0c746",
+    "lib.mjs": "ce9e0f02c29d1957e7872cdfc9388b03dc2edf91117fc942d24ee7c0d237a57a"
+  },
+  "checks": [
+    {
+      "file": "1-files-moved.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/ holds SKILL.md, approaches, workflows, writer.md; wanted SKILL.md alone"
+    },
+    {
+      "file": "2-commands-find-files.mjs",
+      "failExit": 1,
+      "failOutput": "not met: no folder skills/lead"
+    },
+    {
+      "file": "3-hook.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the hook's message for /onus names a subagent: You started /onus, and there is no lock on a branch onus/<sprint>. Do the steps of the skill onus in order: the branch, the author subagent, onus lock, the plan commit, the writer, onus verify. A small request is no reason to skip them: without the lock and onus verify, the work is not done. If a step cannot be done, report which and why."
+    },
+    {
+      "file": "4-core-page.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/SKILL.md does not name the skill lead"
+    },
+    {
+      "file": "5-distribution.mjs",
+      "failExit": 1,
+      "failOutput": "not met: package.json: the version is 0.23.0, wanted 0.24.0"
+    }
+  ],
+  "added": []
+}

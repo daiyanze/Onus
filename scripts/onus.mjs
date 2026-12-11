@@ -86,7 +86,7 @@ export function lock(root, sprint, { tests = null, symptom = null, removes = [],
   const dir = sprintDir(sprint);
   if (!existsSync(join(root, dir, "REQUEST.md"))) throw new Stop(`no ${dir}/REQUEST.md: the owner's request, word for word`);
   if (readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again.`);
-  if (approach && ![join(root, ".onus", "approaches"), join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "approaches")].some((d) => existsSync(join(d, `${approach}.md`)))) throw new Stop(`no approach ${approach} in .onus/approaches/ or in the shipped approaches`);
+  if (approach && ![join(root, ".onus", "approaches"), join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "lead", "approaches")].some((d) => existsSync(join(d, `${approach}.md`)))) throw new Stop(`no approach ${approach} in .onus/approaches/ or in the shipped approaches`);
   const names = walk(root, dir).filter((f) => !UNLOCKED.has(f));
   const checkFiles = names.filter(isCheck);
   if (!checkFiles.length) throw new Stop(`no check in ${dir}: name each one <n>-<name>.<ext>`);

@@ -1,0 +1,4 @@
+- not verified: The skill `onus` becomes the core: one page for one session, with no subagent. (Check 4 sees the length, the commands and that no step is for an author or a writer; it cannot see that an agent follows the page well.)
+- not verified: The full method moves to `skills/lead/` with the same text. (Check 1 sees the files and that each passes its form check; it does not compare the text.)
+- not covered: The sprints whose checks hold the wording and the file places of the old method are retired with sprint lines in `acceptance/RETIRED.md`. (The CI step "Each locked check of each sprint still passes" shows it.)
+- not covered: The tests pass. (`onus lock --tests "npm test"` runs them.)

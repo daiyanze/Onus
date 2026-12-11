@@ -62,7 +62,7 @@ const rolesOf = (...sets) => {
 const weights = (a) => Object.fromEntries(Object.entries(a.byRole).map(([k, v]) => [k, v.weighted]));
 
 test("a subagent whose first prompt names writer.md is writer, and the main session is lead", () => {
-  const writer = [said("02", "Your brief: skills/onus/writer.md. Do sprint s1.", "w1"), call("03", "w1a", used(500, 100), text("Done."), "w1")];
+  const writer = [said("02", "Your brief: skills/lead/writer.md. Do sprint s1.", "w1"), call("03", "w1a", used(500, 100), text("Done."), "w1")];
   assert.deepEqual(weights(rolesOf(MAIN, writer)), { lead: 1500, writer: 1000 });
 });
 
@@ -83,7 +83,7 @@ test("with a lead, the rework is counted from the writer subagent's failed fix",
   const bash = (id) => ({ type: "tool_use", id, name: "Bash", input: { command: "npm test" } });
   const result = (at, id) => said(at, [{ type: "tool_result", tool_use_id: id, is_error: true, content: "Exit code 1" }], "w1");
   const writer = [
-    said("02", "Follow skills/onus/writer.md.", "w1"),
+    said("02", "Follow skills/lead/writer.md.", "w1"),
     call("03", "w1a", used(100, 0), [bash("b1")], "w1"), result("04", "b1"),
     call("05", "w1b", used(100, 0), [{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: "a.mjs" } }], "w1"),
     call("06", "w1c", used(100, 0), [bash("b2")], "w1"), result("07", "b2"),

@@ -7,7 +7,7 @@ true. If code and this file disagree, fix one of them in the same PR.
 
 Onus is proof of done for coding agents: the agent cannot say "done"; a
 script runs each acceptance check and writes the evidence. It ships as
-three Agent Skills under `skills/` (`onus`, `spec`, `petition`), one
+four Agent Skills under `skills/` (`onus`, `lead`, `spec`, `petition`), one
 script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
 additions beside it in `scripts/onus-more.mjs`, the setup of each clean
 copy and `onus probe` in `scripts/onus-probe.mjs`, the commands above the
@@ -45,16 +45,16 @@ A sprint is a milestone (`A1`, `A2`, ...). The PRs of its issues use
 - The agent may merge its own PRs into the sprint branch when each status
   is green, protected paths included.
 - `main` changes only when the owner merges the sprint's PR. Its body is
-  the sprint note, `notes/<milestone>.md` (`skills/onus/workflows/sprint.md`).
+  the sprint note, `notes/<milestone>.md` (`skills/lead/workflows/sprint.md`).
   It lists every protected file the sprint changed, with one line of reason.
 
 ## How to work here
 
-Work goes through `/onus` (`skills/onus/SKILL.md`): a subagent with no
-writer context writes the checks in `acceptance/<sprint>/`; `onus lock`;
-the plan commit; the work; `onus verify`; the evidence in the PR. The main
-session is the lead: it holds paths and result lines. A writer subagent,
-with `skills/onus/writer.md` as its brief, builds and opens the PR.
+Work goes through `/onus` (`skills/onus/SKILL.md`), in one session: the
+checks in `acceptance/<sprint>/`; `onus lock`; the plan commit; the work;
+`onus verify`; the evidence in the PR. A sprint, or work that the owner
+asks it for, goes through `/lead` (`skills/lead/SKILL.md`): an author and
+a writer in separate subagents.
 
 1. Issues labelled `owner:agent-ok` are the agent's to do; `owner:human`
    and `owner:human+agent` need the owner. Never push to `main` or to a

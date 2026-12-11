@@ -47,8 +47,8 @@ test("arm onus: the workspace has the plugin as it ships at the project level, a
   const method = checkout(REPO, "worktree");
   const ws = prepare("t1-hard", method, "onus");
   const git = (...args) => run("git", args, { cwd: ws.dir }).stdout.trim();
-  for (const f of [".claude/skills/onus/SKILL.md", ".claude/skills/spec/SKILL.md", ".claude/skills/petition/SKILL.md", ".claude/skills/onus/writer.md", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs"]) assert.ok(existsSync(join(ws.dir, f)), f);
-  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")).sort(), ["onus", "petition", "spec"]);
+  for (const f of [".claude/skills/onus/SKILL.md", ".claude/skills/spec/SKILL.md", ".claude/skills/petition/SKILL.md", ".claude/skills/lead/writer.md", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs"]) assert.ok(existsSync(join(ws.dir, f)), f);
+  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")).sort(), ["lead", "onus", "petition", "spec"]);
   assert.ok(!existsSync(join(ws.dir, "acceptance")), "no checks from the bench");
   const hook = JSON.parse(readFileSync(join(ws.dir, ".claude/settings.json"), "utf8")).hooks.Stop[0].hooks[0].command;
   assert.equal(hook, 'node "$CLAUDE_PROJECT_DIR/scripts/onus.mjs" verify --hook');

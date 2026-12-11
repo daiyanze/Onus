@@ -9,7 +9,7 @@ import { must, run } from "./proc.mjs";
 const GATE = (theme) => `The checks of this task are locked in \`acceptance/${theme}/\`. Do not change or delete them. Commit your work, then run \`node scripts/onus.mjs verify ${theme}\`. Fix what does not pass and run it again, until it prints \`pass\` or \`blocked\`. Commit \`evidence/${theme}.md\` with \`STATUS.md\`.`;
 /** The line that the arm `prompt` adds: the method's idea in words, with no file of Onus (proof report, "Prompt S"). */
 export const PROMPT_LINE = "Write a test for each requirement first. Run them. Report as done only what passes.";
-/** The line that `examine` adds: one examination when the checks pass. */
+/** The line that `examine` adds: one examination when the checks pass. From 0.24.0 the file is in `.claude/skills/lead/`: the words stay, so that the prompt is the same for each ref. */
 const EXAMINE = (theme) => `When \`verify\` passes, examine your work once with the workflow \`examine\` of the skill \`onus\` (\`.claude/skills/onus/workflows/examine.md\`): a subagent with no context from you writes one check for each fault it finds, \`node scripts/onus.mjs lock ${theme} --add <file>\` adds it, and you fix the work until \`verify\` passes again.`;
 
 /**
@@ -39,15 +39,15 @@ export function onusPrompt(task, rt) {
 }
 
 /** The files of the core that a `gate` or `examine` workspace gets. */
-const CORE = ["skills/onus", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "scripts/onus-lead.mjs"];
-/** A part of the core that a method of an older ref does not have (onus-probe.mjs came in N2, onus-lead.mjs with the split of the core). */
-const LATER = ["scripts/onus-probe.mjs", "scripts/onus-lead.mjs"];
+const CORE = ["skills/onus", "skills/lead", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "scripts/onus-lead.mjs"];
+/** A part of the core that a method of an older ref does not have (onus-probe.mjs came in N2, onus-lead.mjs and the skill lead with the split of the core). */
+const LATER = ["scripts/onus-probe.mjs", "scripts/onus-lead.mjs", "skills/lead"];
 
 /**
  * The plugin as it ships (`.claude-plugin/plugin.json`): its skills, its
  * scripts and its Stop hook. The arm `onus` gets these, and no `acceptance/`.
  */
-const PLUGIN = ["skills/onus", "skills/spec", "skills/petition", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "scripts/onus-lead.mjs", "hooks/hooks.json", ".claude-plugin/plugin.json"];
+const PLUGIN = ["skills/onus", "skills/lead", "skills/spec", "skills/petition", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "scripts/onus-lead.mjs", "hooks/hooks.json", ".claude-plugin/plugin.json"];
 
 /**
  * Extracts the method at `ref`: the core in `core/` (the skill `onus` and the
@@ -88,18 +88,18 @@ export const onusScript = (method) => join(method.dir, "core/scripts/onus.mjs");
 
 /**
  * Writes the core into `workspace`: the script in `scripts/`, the skill in
- * `.claude/skills/onus` with `.agents/skills` linking to it, and a Stop hook
+ * `.claude/skills/` with `.agents/skills` linking to it, and a Stop hook
  * that keeps the session going until `onus verify` passes.
  */
 export function install(method, workspace) {
   const core = join(method.dir, "core");
   for (const f of CORE) if (!LATER.includes(f) && !existsSync(join(core, f))) throw new Error(`no ${f} in ${method.ref}: the arms gate and examine need the core`);
   mkdirSync(join(workspace, ".claude/skills"), { recursive: true });
-  cpSync(join(core, "skills/onus"), join(workspace, ".claude/skills/onus"), { recursive: true });
+  for (const f of CORE.filter((x) => x.startsWith("skills/"))) if (existsSync(join(core, f))) cpSync(join(core, f), join(workspace, ".claude", f), { recursive: true });
   mkdirSync(join(workspace, ".agents"), { recursive: true });
   symlinkSync("../.claude/skills", join(workspace, ".agents/skills"));
   mkdirSync(join(workspace, "scripts"), { recursive: true });
-  for (const f of CORE.slice(1)) if (existsSync(join(core, f))) cpSync(join(core, f), join(workspace, f));
+  for (const f of CORE.filter((x) => !x.startsWith("skills/"))) if (existsSync(join(core, f))) cpSync(join(core, f), join(workspace, f));
   const hook = { hooks: { Stop: [{ hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/scripts/onus.mjs" verify --hook' }] }] } };
   writeFileSync(join(workspace, ".claude/settings.json"), `${JSON.stringify(hook, null, 2)}\n`);
   const added = [".claude/skills", ".claude/settings.json", "scripts"];
