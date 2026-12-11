@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { runTimeLines, runTimes, tokens } from "./onus-more.mjs";
+import { runTimeLines, runTimes } from "./onus-more.mjs";
+import { tokens } from "./onus-lead.mjs";
 
 // Weighted tokens: input + 1.25 cache write + 5 output. Raw tokens: their sum.
 const said = (at, content, agentId) => ({ type: "user", isSidechain: Boolean(agentId), timestamp: `2026-12-06T10:${at}:00Z`, message: { role: "user", content }, ...(agentId && { agentId }) });

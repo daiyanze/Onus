@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { opened } from "./onus-more.mjs";
+import { opened } from "./onus-lead.mjs";
 
 /** A project with two skill files and one approach of its own, and one transcript of the given tool calls. */
 function fixture(calls) {

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { BRIEF_FORMS, cutLine, decidedLines, formRank, launchLine, limitPart } from "./onus-more.mjs";
+import { BRIEF_FORMS, cutLine, decidedLines, formRank, launchLine, limitPart } from "./onus-lead.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !k.startsWith("ONUS_")));
