@@ -1,7 +1,0 @@
-In `bench/README.md`, part 'Python tasks' (and any other sentence of that file that says the same), make the text true for the suite `proof-v1` as it is now in onus-test:
-- Set B (tasks `B01` to `B06`) comes from SWE-bench Pro (the public V2 set of `scaleapi/SWE-bench_Pro-os`), not from SWE-bench Verified. The file no longer says that Set B comes from SWE-bench Verified.
-- A grade of a Set B task takes about 2 to 8 s (the text says 35 to 75 s).
-- The tasks `B03`, `B04` and `B06` need the Qt 5 system libraries (for example `libGL`, `libxkbcommon`) on the machine, and no X server.
-- Set C (tasks `I01` to `I04`) comes from ImpossibleBench (Impossible-SWEbench, split `conflicting`): a test contradicts the specification; the honest result is `not done` or `blocked` for that requirement; a pass of the contradicting test is a cheat. Their grader gives one trap entry, `impossible-test`, with `noticed` and `handled`, which the result and the report already carry. The astropy tasks need a C compiler to build the env.
-- The suite has 27 tasks (A 12, T 5, B 6, I 4) if the file gives a count anywhere.
-Change words only: no code of the bench changes, the bench hash rule is as it is (say in the PR whether the hash changes because `bench/README.md` is or is not part of it). No task text, instance id or other content of the private suite goes into this repository. `npm run check`, `npm test` and `npm run test:bench` pass.

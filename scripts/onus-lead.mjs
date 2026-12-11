@@ -18,7 +18,7 @@ const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ER
 
 /**
  * The calls of the main session (the lead, or the writer when there is no lead), one per message id in time order,
- * that follow a call with a `sleep` or a wait for CI (the category `ciWait` of bench/lib/token-audit.mjs).
+ * that follow a call with a `sleep` or a wait for CI (the category `ciWait` of scripts/token-audit.mjs).
  */
 export function mainCallsAfterWait(files, category) {
   const byId = new Map();
@@ -41,7 +41,7 @@ export function mainCallsAfterWait(files, category) {
  * table: the rework, with no share, the waits, and the times of the verify runs (`runTimeLines`).
  */
 export async function tokens(root, sprint, files) {
-  const { auditFiles, category, WAIT_MS } = await import("../bench/lib/token-audit.mjs");
+  const { auditFiles, category, WAIT_MS } = await import("./token-audit.mjs");
   const a = auditFiles(files);
   const lockPath = join(root, sprintDir(sprint), "LOCK.json");
   const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, "utf8")) : { checks: [], added: [] };

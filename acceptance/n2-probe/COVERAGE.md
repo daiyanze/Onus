@@ -1,5 +1,0 @@
-- not covered: Plan `docs/plans/assurance-layer.md`, revision 11, part C, item 3: `onus probe`.
-- not verified: The forms are `onus probe <sprint>` and `onus probe --base <ref>` (each sprint that the diff from `<ref>` touches), with `--setup` as in `onus ci`. (Check 9 sees the setup run in the copy before the checks, with ONUS_ROOT; no check sees a setup that fails.)
-- not verified: 3. The locked checks of the sprint run, quick ones first, up to the first one that fails. (Check 4 sees one quick and one slow check, by run time; no check sees checks added with `--add`.)
-- not verified: The code is in `scripts/onus-probe.mjs`. (Check 10 sees that the probe goes away with no onus-probe.mjs; it cannot see that all the new code is in that file.)
-- not verified: Each new rule has a test in `scripts/`. (Check 11 sees passing tests, with at least 3 tests of the probe in a file that imports onus-probe.mjs; it cannot map each rule to a test.)

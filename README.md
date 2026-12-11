@@ -18,7 +18,7 @@ Under the hood it is four Agent Skills, one script with no dependencies, and an 
 
 ## See it in action
 
-Onus is built with Onus, so this repository is full of real runs. Here is one of them, [`evidence/g3-size.md`](evidence/g3-size.md), from the request to the evidence. The request asked for a new line in the evidence file itself:
+Onus is built with Onus, so this repository is full of real runs. Here is one of them, [`evidence/g3-size.md`](https://github.com/daiyanze/Onus/blob/b238fe2/evidence/g3-size.md), from the request to the evidence. The request asked for a new line in the evidence file itself:
 
 > `onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. …
 
@@ -102,7 +102,7 @@ flowchart TD
 
 What actually stops a merge is the CI check. On each pull request, GitHub runs the frozen checks again in a clean copy, from a workflow that the pull request cannot edit. It blocks a merge only when it is a required status check, and the repository owner sets that up one time ([Setup](docs/reference.md#setup)). Without it, Onus reports and does not enforce.
 
-Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. It also stops, once, a turn that `/onus` started and that ends with no lock. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is confirmed on Claude Code by one [trial run](docs/trial/README.md) (Claude Code 2.1.323), and not yet on Codex.
+Two extras can keep the loop going without the main agent. The plugin ships an optional Stop hook that, on a branch named `onus/<name>`, keeps a Claude Code session from ending until verification passes. It also stops, once, a turn that `/onus` started and that ends with no lock. And `onus run` is a loop outside the agent that starts your runtime and continues it with whatever did not pass; `onus run` is confirmed on Claude Code by one [trial run](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md) (Claude Code 2.1.323), and not yet on Codex.
 
 ## What to use it for
 
@@ -119,7 +119,7 @@ Besides `/onus`, three more skills come with the plugin: `lead` is the full meth
 
 ## Evidence
 
-Every change to Onus is made with Onus, and each one leaves an evidence file in [`evidence/`](evidence). [VALIDATION.md](VALIDATION.md) counts them and says how each number is known. Its part "The core now", written on 2026-12-07 at version 0.17.0, counts:
+Every change to Onus is made with Onus, and each one leaves an evidence file in [`evidence/`](https://github.com/daiyanze/Onus/tree/b238fe2/evidence). [VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) counts them and says how each number is known. On 2026-12-11 the old evidence files, `VALIDATION.md`, the bench and the plans were removed from the tree to keep the repository small; the links here go to commit `b238fe2`, the last that has them. Its part "The core now", written on 2026-12-07 at version 0.17.0, counts:
 
 - 50 evidence files, one for each piece of work, each with the result `pass`. Together, 306 of 306 frozen checks pass.
 - 43 of those files list what no check proves, in 262 lines. A pass is never the whole story, and the files say so themselves.
@@ -132,7 +132,7 @@ The same part is as plain about what has not been shown:
 - The CI check is not verified in CI by this evidence: the files are written on the agent's machine, and none of them records a CI run.
 - Onus is not verified on another repository, another model or another runtime. An agent wrote both the checks and the work of every one of these runs, in this repository only.
 
-The benchmark further down in [VALIDATION.md](VALIDATION.md) measured an older, larger method that no longer ships. It is the reason Onus is this small, and it says nothing about the current core.
+The benchmark further down in [VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) measured an older, larger method that no longer ships. It is the reason Onus is this small, and it says nothing about the current core.
 
 ## Supported agents
 
@@ -140,8 +140,8 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 
 | Agent | How to install | Status |
 | --- | --- | --- |
-| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run`, with `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` and `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`, is confirmed by one [trial run](docs/trial/README.md) (Claude Code 2.1.323, 2026-12-07). |
-| Claude (Cowork) | Add `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (build it with `npm run plugin`) | Not confirmed: [VALIDATION.md](VALIDATION.md) records no run there. |
+| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Confirmed: this repository is built this way, and 26 evidence files record it. The loop of `onus run`, with `claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` and `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`, is confirmed by one [trial run](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md) (Claude Code 2.1.323, 2026-12-07). |
+| Claude (Cowork) | Add `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (build it with `npm run plugin`) | Not confirmed: [VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) records no run there. |
 | Codex | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on the documentation of Codex. The shipped Stop hook is written for the Claude Code plugin, and `onus run` is not confirmed yet. |
 | Pi | Copy `skills/`, `scripts/` and `hooks/` into your project | Not confirmed on a machine. It rests on Pi's documentation and source. Pi loads project skills only in a trusted project, and the shipped Stop hook is written for the Claude Code plugin. |
 
@@ -158,7 +158,7 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 ## Documentation
 
 - [Reference](docs/reference.md): the commands and their flags, the workflows, the setup of the CI check, the runtimes for `onus run`, the versions, the older method and the sources.
-- [VALIDATION.md](VALIDATION.md): what was tried, what was measured and what was not.
-- [`evidence/`](evidence): the evidence file of every piece of work in this repository.
-- [The design](docs/plans/assurance-layer.md): why the core is built this way, and the research behind each rule.
+- [VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md): what was tried, what was measured and what was not.
+- [`evidence/`](https://github.com/daiyanze/Onus/tree/b238fe2/evidence): the evidence file of every piece of work in this repository.
+- [The design](https://github.com/daiyanze/Onus/blob/b238fe2/docs/plans/assurance-layer.md): why the core is built this way, and the research behind each rule.
 - [`skills/`](skills): the four skills, as the agent reads them.

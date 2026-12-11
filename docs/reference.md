@@ -171,7 +171,7 @@ For a run with no screen, Claude Code needs `--permission-mode acceptEdits` and 
 ## The old method
 
 Before version 0.6, Onus was a larger method: a charter, a long-run skill, an independent reviewer,
-a planning skill. The bench showed its cost and no gain ([VALIDATION.md](../VALIDATION.md)), so the
+a planning skill. The bench showed its cost and no gain ([VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md)), so the
 product kept one thing, the proof. The old skills were removed on 2026-12-08; they are in the git
 history, and the plugin does not ship them.
 

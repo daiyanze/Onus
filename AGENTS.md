@@ -12,9 +12,10 @@ script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
 additions beside it in `scripts/onus-more.mjs`, the setup of each clean
 copy and `onus probe` in `scripts/onus-probe.mjs`, the commands above the
 core in `scripts/onus-lead.mjs`, a Stop hook in `hooks/`,
-and the reusable workflow `.github/workflows/onus-verify.yml`. The plan is
-`docs/plans/assurance-layer.md`. The skills of the old method were removed
-on 2026-12-08; they are in the git history.
+and the reusable workflow `.github/workflows/onus-verify.yml`. The plans,
+the bench, `VALIDATION.md`, the sprint notes and the checks and evidence of
+the old sprints were removed on 2026-12-11; they are in the git history
+(commit `b238fe2`).
 
 ## Commands
 
@@ -22,7 +23,6 @@ on 2026-12-08; they are in the git history.
 npm install --ignore-scripts      # or: bun install
 npm run check                     # must pass before any PR: the skills' form and the version
 npm test                          # the tests of the scripts
-npm run test:bench                # the bench harness with a fake runtime
 node scripts/onus.mjs ci --base origin/<base>   # what the gate will say
 node scripts/onus.mjs ci --base origin/<base> --setup 'ln -s "$ONUS_ROOT/node_modules" node_modules'   # onus ci --setup: the packages in each clean copy
 node scripts/onus.mjs probe --base origin/<base>   # onus probe, not the gate: the files that no check depends on; add --blocks for the paragraphs
@@ -31,7 +31,7 @@ node scripts/onus.mjs probe --base origin/<base>   # onus probe, not the gate: t
 ## Protected paths
 
 `.github/`, `.claude-plugin/`, `package.json`, `scripts/check-agent-files.mjs`,
-`scripts/check-version.mjs`, `bench/`, `AGENTS.md`, `CLAUDE.md`. These hold
+`scripts/check-version.mjs`, `AGENTS.md`, `CLAUDE.md`. These hold
 this repository's gate and its distribution. You may propose changes; the
 owner merges them, except on a sprint branch (below).
 

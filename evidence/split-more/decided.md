@@ -1,4 +1,0 @@
-- scripts/onus-more.mjs:1 | The gate keeps the file name `onus-more.mjs`, not `onus-gate.mjs` as the plan says | 21 sprints hold locked checks that read this file name; a new name retires them for no gain
-- scripts/onus-lead.mjs:1 | Only `examine`, `tokens` and `brief` move in this PR | the gate calls `noteFaults` and `workflowFaults`, so `note`, `workflow` and `spec` stay until the lock flags move
-- scripts/onus-more.mjs:747 | `onus-more.mjs` loads the new file with a dynamic import, for the three commands only | `scripts/onus.mjs` has 358 of its 360 lines
-- acceptance/RETIRED.md:31 | Two checks of `g2-examine` are retired | they fix the place of the examiner's code to the old file; the owner decides at the PR

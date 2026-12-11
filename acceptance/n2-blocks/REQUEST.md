@@ -1,3 +1,0 @@
-Plan `docs/plans/assurance-layer.md`, revision 11, part C, item 4: `onus probe --blocks`.
-
-With `--blocks`, `onus probe` also does this, in the copy of the head: for each paragraph that holds lines that the sprint added (the work of the sprint as `onus probe` finds it), remove those lines, run the locked checks of the sprint, and put the lines back. A paragraph is a run of lines with no empty line. The report gives each check that no paragraph changes, with the words "it passes whatever these files say", and the count of paragraphs that no check depends on. It changes no result and no file of the repository. Its exit is 0. The code is in `scripts/onus-probe.mjs`. Each new rule has a test in `scripts/`. `scripts/onus.mjs` stays at 360 lines at most.

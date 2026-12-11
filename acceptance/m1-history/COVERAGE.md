@@ -1,5 +1,0 @@
-- not covered: Build issue #346 of daiyanze/Onus: plan revision 12, part B, items 1, 2 and 6 (`docs/plans/assurance-layer.md`).
-- not verified: The step "Each locked check of each sprint still passes" of `.github/workflows/check.yml` runs only for a push to `main` and for a pull request whose base is `main`. (Check 1 reads the file and evaluates its condition with the event of each case; no check can run GitHub Actions.)
-- not verified: `skills/onus/writer.md` says: the writer runs `onus verify` of its own sprint, and not the checks of other sprints. (Check 2 reads the words; no check sees what a writer agent then runs.)
-- not verified: The owner agreed (chat, 2026-12-07) that the check `acceptance/n2-gate/4-caller.mjs` is retired for this. (Check 4 sees the line and the words; no check can see the owner's chat.)
-- not covered: No check of this request runs the whole test command of the project (`npm test`): `--tests "npm test"` of the lock runs it. (A rule for the checks themselves: none of them runs `npm test`.)

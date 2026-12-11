@@ -1,2 +1,0 @@
-- not verified: No behaviour changes when the file is there. (Check 2 sees four answers of the moved commands; the tests of `scripts/` hold the rest.)
-- not covered: The tests pass. (`onus lock --tests "npm test"` runs them.)
