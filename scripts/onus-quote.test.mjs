@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { gitPaths, statusPaths, unquote } from "./onus.mjs";
+import { gitPaths } from "./onus.mjs";
+import { statusPaths, unquote } from "./onus-more.mjs";
 import { diffSize, numstat, touched } from "./onus-more.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");

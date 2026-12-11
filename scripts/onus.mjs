@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, liveChecks, voidCheck, voidLines, coverage, diffSize, earlyWork, fromBase, levelLines, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, liveChecks, voidCheck, voidLines, coverage, diffSize, earlyWork, fromBase, levelLines, statusPaths, unquote, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -40,32 +40,6 @@ export const entries = (text) => (text ? text.split("\0").filter(Boolean) : []);
 export const gitPaths = (root, command, ...args) => entries(git(root, command, "-z", ...args));
 /** As gitPaths; null when git fails. */
 export const tryPaths = (root, command, ...args) => { const out = tryGit(root, command, "-z", ...args); return out === null ? null : entries(out); };
-/** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
-export function statusPaths(root) {
-  const rows = tryPaths(root, "status", "--porcelain") ?? [];
-  const found = [];
-  for (let i = 0; i < rows.length; i++) {
-    found.push(rows[i].slice(3));
-    if (/[RC]/.test(rows[i].slice(0, 2))) found.push(rows[++i]);
-  }
-  return found.filter(Boolean);
-}
-/**
- * A path as a diff header gives it (`+++ b/<path>`), as it is. With core.quotePath=false git still quotes a name
- * with a double quote, a backslash or a control character, C style ("a\"b", octal bytes such as \342\212\227).
- */
-export function unquote(name) {
-  if (!name.startsWith('"')) return name.replace(/\t$/, "");
-  const bytes = [];
-  const C = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
-  for (let i = 1; i < name.length && name[i] !== '"'; i++) {
-    if (name[i] !== "\\") { bytes.push(...Buffer.from(name[i], "utf8")); continue; }
-    const c = name[++i];
-    if (/[0-7]/.test(c)) { bytes.push(parseInt(name.slice(i, i + 3), 8)); i += 2; }
-    else bytes.push(C[c] ?? c.charCodeAt(0));
-  }
-  return Buffer.from(bytes).toString("utf8");
-}
 export const sprintDir = (sprint) => `acceptance/${sprint}`;
 const isCheck = (rel) => /^\d+-[^/]+$/.test(rel);
 

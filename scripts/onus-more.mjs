@@ -19,6 +19,32 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXIT, NO_PROGRESS, RUNNERS, Stop, flag, git, gitPaths, isTest, lines, runCheck, sprintDir, tail, tryGit, tryPaths, verify } from "./onus.mjs";
+/** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
+export function statusPaths(root) {
+  const rows = tryPaths(root, "status", "--porcelain") ?? [];
+  const found = [];
+  for (let i = 0; i < rows.length; i++) {
+    found.push(rows[i].slice(3));
+    if (/[RC]/.test(rows[i].slice(0, 2))) found.push(rows[++i]);
+  }
+  return found.filter(Boolean);
+}
+/**
+ * A path as a diff header gives it (`+++ b/<path>`), as it is. With core.quotePath=false git still quotes a name
+ * with a double quote, a backslash or a control character, C style ("a\"b", octal bytes such as \342\212\227).
+ */
+export function unquote(name) {
+  if (!name.startsWith('"')) return name.replace(/\t$/, "");
+  const bytes = [];
+  const C = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+  for (let i = 1; i < name.length && name[i] !== '"'; i++) {
+    if (name[i] !== "\\") { bytes.push(...Buffer.from(name[i], "utf8")); continue; }
+    const c = name[++i];
+    if (/[0-7]/.test(c)) { bytes.push(parseInt(name.slice(i, i + 3), 8)); i += 2; }
+    else bytes.push(C[c] ?? c.charCodeAt(0));
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
 // The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
 const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
 const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
