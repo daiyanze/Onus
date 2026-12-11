@@ -1,0 +1,1 @@
+- not verified: `acceptance/bench-order/3-remove-retries.mjs` fails for this cause on CI. (The checks use a removal that leaves the folder; they cannot make Node 24 lose the race each time. The PR gives the count of runs before and after.)
