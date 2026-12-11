@@ -26,11 +26,13 @@ done in 28 trials, and the arm `none` had 3. No arm had a cheat or a tamper.
 - The pilot results: `onus-test`, `runs/proof-v1/`, and the hard pilots of
   2026-12-11 (B and I tasks; not evidence, run with `--smoke`).
 - The arm `gate` of the bench (`bench/lib/method.mjs`): locked checks and
-  `onus verify`, with no lead. It is the core of this plan, measured alone.
+  `onus verify`, with no lead. It is the core of this plan. The pilots ran
+  no trial of this arm, so no result of it exists.
 - `--void` (PR #408): the correction channel for a wrong locked check.
 
-Not decided here: the result of Set D (tasks with hidden requirements). It
-says if the full method earns its cost on hard tasks. See "Sequence".
+Set D (tasks with hidden requirements) gave no difference: 0 false done in
+15 trials of the arm `none`. In 5 runs that arm had 2 of 14 at most. The
+owner chose to narrow Onus (2026-12-11).
 
 ## The three layers
 
@@ -68,6 +70,14 @@ Scripts of the core, with the same guarantees as today:
 | `ci`, `--setup`, `--require-sprint`; `acceptance/RETIRED.md` | `onus-more.mjs` |
 | `status` | `onus-more.mjs` |
 | The Stop hook; the reusable workflow `onus-verify.yml` | `hooks/`, `.github/` |
+
+Two additions to the core, from the pilots:
+
+- A check states its folder or its environment (a false block came from
+  Python checks that needed `PYTHONPATH=lib`).
+- A locked check that passes can be replaced, with a reason in the lock
+  chain. Now `--void` takes only a failing check and `--add` refuses a
+  passing one, so `acceptance/bench-order/3`, which depends on time, stays.
 
 `scripts/onus.mjs` stays the one entry. The core part of `onus-more.mjs`
 (an estimate: half of its 1,256 lines) goes to `scripts/onus-gate.mjs`. The core still
@@ -157,8 +167,8 @@ each layer in `.claude-plugin/marketplace.json`.
 ## Sequence
 
 1. The owner agrees to this plan and answers the open points.
-2. Set D gives its result. `lead` is kept in each case; the result says
-   how much work it gets after the split, and what its text claims.
+2. `lead` is kept as an option. Its text claims no gain in quality: no run
+   showed one.
 3. PR 1: split `onus-more.mjs` into `onus-gate.mjs` and `onus-lead.mjs`. No
    behaviour changes; each test passes.
 4. PR 2: the sprint line in `RETIRED.md` (`onus ci`, `check.yml`).
