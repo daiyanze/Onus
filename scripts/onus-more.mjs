@@ -10,9 +10,9 @@
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXIT, NO_PROGRESS, Stop, flag, git, gitPaths, isTest, lines, runCheck, sprintDir, tail, tryGit, tryPaths, verify } from "./onus.mjs";
 /** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
@@ -262,7 +262,7 @@ function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
     const head = JSON.parse(readFileSync(join(root, first.rel), "utf8")), voided = voidsOf(head).map((v) => v.file);
     const runs = checks.filter((c) => !skip.includes(c.file) && !voided.includes(c.file)).map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
     const replacements = voidsOf(head).map((v) => v.replace).filter((f) => f && !skip.includes(f) && !voided.includes(f));
-    if (replacements.length) sprintAsWorkTree(root, dir, sprint);
+    if (replacements.length) sprintAsWorkTree(root, dir, sprint, voidsOf(head).filter((v) => replacements.includes(v.replace)).flatMap((v) => Object.keys(v.testFiles ?? {})));
     runs.push(...replacements.map((file) => ({ file, replacement: true, run: runCheck(dir, `${sprintDir(sprint)}/${file}`, timeoutMs) })));
     const refused = runs.filter((c) => refusal(c.run)).map((c) => `${REFUSED_AT_PLAN}: ${c.file} (${refusal(c.run)})`);
     const wrong = runs.filter((c) => !refusal(c.run) && c.run.pass !== Boolean(c.keep));
@@ -324,6 +324,7 @@ export function lockRules(root, sprint, { approach = null, keep = [], add = null
   if (keep.length) keepRules(root, sprint, { approach, keep, add });
   if (workflow) workflowRules(root, workflow, add);
   levelRules(root, sprint, add);
+  testFileRules(root, sprint, add);
 }
 
 /** The three levels of a check: the three proofs of the author's brief. The level is a claim of the author, locked with the check. */
@@ -415,13 +416,14 @@ export function planWorkflowFaults(root, plan, name) {
  * The work before the plan commit (`onus verify --base`): each file outside acceptance/ that differs from the common
  * commit with `base` to the commit before the plan commit. A file counts only when its content there is not its
  * content at `base` (an earlier sprint merged into the base as one commit). Nothing when the plan commit is in the base.
+ * `named`: the test files that the first lock names (`namedPaths`); the lock holds their content, so they are not work.
  */
-export function earlyWork(root, base, plan) {
+export function earlyWork(root, base, plan, named = []) {
   if (isAncestor(root, plan, base)) return [];
   const from = tryGit(root, "merge-base", base, plan);
   if (!from) return [`no common commit with ${base}`];
   const differs = new Set(gitPaths(root, "diff", "--name-only", base, `${plan}~1`));
-  return gitPaths(root, "diff", "--name-only", from, `${plan}~1`).filter((f) => !f.startsWith("acceptance/") && differs.has(f)).map((f) => `work before the plan commit: ${f}`);
+  return gitPaths(root, "diff", "--name-only", from, `${plan}~1`).filter((f) => !f.startsWith("acceptance/") && differs.has(f) && !named.includes(f)).map((f) => `work before the plan commit: ${f}`);
 }
 
 /**
@@ -871,7 +873,7 @@ export const voidsOf = (lock) => lock?.voids ?? [];
 /** The checks that run, in order: the checks, the added checks and each replacement, with no voided check. */
 export function liveChecks(lock) {
   const voided = new Set(voidsOf(lock).map((v) => v.file));
-  const replacements = voidsOf(lock).filter((v) => v.replace).map((v) => ({ file: v.replace, failExit: v.failExit, failOutput: v.failOutput }));
+  const replacements = voidsOf(lock).filter((v) => v.replace).map((v) => ({ file: v.replace, failExit: v.failExit, failOutput: v.failOutput, ...(v.testFiles ? { testFiles: v.testFiles } : {}) }));
   return [...lock.checks, ...(lock.added ?? []), ...replacements].filter((c) => !voided.has(c.file));
 }
 
@@ -888,10 +890,10 @@ export function levelFault(was, now) {
   return LEVELS.indexOf(now) > LEVELS.indexOf(was) ? `its level ${now} is weaker than ${was}, the level of the voided check` : null;
 }
 
-/** In the clean copy `dir` of the plan commit: the sprint folder as the work tree of `root` has it. */
-function sprintAsWorkTree(root, dir, sprint) {
+/** In the clean copy `dir` of the plan commit: the sprint folder as the work tree of `root` has it, and each of `files` (the test files that a replacement names). */
+function sprintAsWorkTree(root, dir, sprint, files = []) {
   rmSync(join(dir, sprintDir(sprint)), { recursive: true, force: true });
-  cpSync(join(root, sprintDir(sprint)), join(dir, sprintDir(sprint)), { recursive: true });
+  for (const f of [sprintDir(sprint), ...files]) if (existsSync(join(root, f))) cpSync(join(root, f), join(dir, f), { recursive: true });
 }
 
 /**
@@ -917,13 +919,14 @@ export function voidCheck(root, sprint, { file, reason, replace = null, timeoutM
     if (lock.files[replace]) throw new Stop(`--replace ${replace}: it is locked already. The replacement is a new check.`);
     const weak = levelFault(levelOf(join(root, dir, file)), levelOf(join(root, dir, replace)));
     if (weak) throw new Stop(`--replace ${replace} is refused: ${weak}`);
+    const named = namedTests(root, sprint, replace, lock, file); // the voided check releases its files; another live check does not
     const chain = lockVersions(root, sprint);
     if (!chain) throw new Stop(`the lock of ${dir} is in no commit: make the plan commit first`);
     const copy = realpathSync(mkdtempSync(join(tmpdir(), "onus-void-")));
     let run;
     try {
       git(root, "worktree", "add", "--detach", "--force", copy, chain.plan);
-      sprintAsWorkTree(root, copy, sprint);
+      sprintAsWorkTree(root, copy, sprint, Object.keys(named.testFiles ?? {}));
       run = refuse(replace, runCheck(copy, `${dir}/${replace}`, timeoutMs));
     } finally {
       tryGit(root, "worktree", "remove", "--force", copy);
@@ -931,9 +934,81 @@ export function voidCheck(root, sprint, { file, reason, replace = null, timeoutM
     }
     if (run.pass) throw new Stop(`--replace ${replace} passes at the plan commit. A replacement must fail before the work.`);
     lock.files[replace] = createHash("sha256").update(readFileSync(join(root, dir, replace))).digest("hex");
-    Object.assign(entry, { replace, failExit: run.exit, failOutput: run.output });
+    Object.assign(entry, { replace, failExit: run.exit, failOutput: run.output, ...named });
   }
   lock.voids = [...voidsOf(lock), entry];
   writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`);
   return { file, replace, id: createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12) };
+}
+
+// A check names the test files that it runs: `// test: <path>` in its first lines. The lock holds the content of each.
+const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+
+/** The paths on the lines `// test: <path>` (or `# test: <path>`) in the first lines of a check, in order. */
+export function testNames(text) {
+  return text.split("\n").slice(0, LEVEL_LINES).map((row) => /^\s*(?:#|\/\/|--|;)\s*test:\s*(.*?)\s*$/i.exec(row)?.[1]).filter((name) => name !== undefined);
+}
+
+/** The test files that the live checks of a lock name: path -> { hash, by: the first check that names it }. `without`: a check that does not count (the one that a void takes out). */
+export function heldTests(lock, without = null) {
+  const held = new Map();
+  for (const c of lock ? liveChecks(lock) : []) if (c.file !== without) for (const [path, hash] of Object.entries(c.testFiles ?? {})) if (!held.has(path)) held.set(path, { hash, by: c.file });
+  return held;
+}
+
+/** Each test file that an entry of the lock names, live or voided. */
+export const namedPaths = (lock) => [...new Set([...(lock?.checks ?? []), ...(lock?.added ?? []), ...voidsOf(lock)].flatMap((c) => Object.keys(c.testFiles ?? {})))];
+
+/**
+ * The part of a check's lock entry for the test files it names: `{ testFiles: { "<path>": "<sha256 of the content>" } }`,
+ * with each path relative to the root; {} for a check with no `test:` line. A Stop names the check and the path when
+ * the file is not in the repository, is in acceptance/, is not there, or is held by a live check of `lock` (not
+ * `without`) with other content.
+ */
+export function namedTests(root, sprint, file, lock = null, without = null) {
+  const check = join(root, sprintDir(sprint), file);
+  const names = existsSync(check) ? testNames(readFileSync(check, "utf8")) : [];
+  const held = heldTests(lock, without), testFiles = {};
+  for (const name of names) {
+    const stop = (why) => { throw new Stop(`${file} is refused: its test file ${name || "(no path)"} ${why}. A line \`test: <path>\` names a file of the repository that is not in acceptance/; the path is relative to the root.`); };
+    const path = resolve(root, name), rel = relative(root, path).split(sep).join("/");
+    if (!name || !rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) stop("is not in the repository");
+    if (rel.startsWith("acceptance/")) stop("is in acceptance/");
+    if (!existsSync(path) || !statSync(path).isFile()) stop("is not there");
+    if (/^\.\.(\/|$)/.test(relative(realpathSync(root), realpathSync(path)).split(sep).join("/"))) stop("is not in the repository"); // a link that leaves it
+    const hash = sha256(readFileSync(path));
+    if (held.has(rel) && held.get(rel).hash !== hash) stop(`has other content in the lock (${held.get(rel).by} names it)`);
+    testFiles[rel] = hash;
+  }
+  return names.length ? { testFiles } : {};
+}
+
+/** `onus lock` and `--add`: stop before a check or a test runs when a new check names a test file that `namedTests` refuses. */
+export function testFileRules(root, sprint, add = null) {
+  const dir = join(root, sprintDir(sprint)), lockFile = join(dir, "LOCK.json");
+  if (!existsSync(dir) || (!add && existsSync(lockFile))) return;
+  const lock = add && existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, "utf8")) : null;
+  const fresh = add ? [add.split("/").pop()] : readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && /^\d+-/.test(e.name)).map((e) => e.name);
+  for (const f of fresh) namedTests(root, sprint, f, lock);
+}
+
+/** The tamper lines of `onus verify`: each test file that a live check names must be there, with the content of the lock. */
+export function testFileFaults(root, lock) {
+  return [...heldTests(lock)].flatMap(([path, { hash, by }]) => {
+    const now = existsSync(join(root, path)) ? sha256(readFileSync(join(root, path))) : null;
+    return now === hash ? [] : [`${now ? "changed" : "deleted"}: ${path} (the test file that ${by} names)`];
+  });
+}
+
+/** The line of the evidence with the test files that the lock holds, or no line. */
+export function testFileLines(lock) {
+  const held = [...heldTests(lock)];
+  return held.length ? [`Test files that the lock holds: ${held.map(([path, { by }]) => `\`${path}\` (${by})`).join(", ")}.`] : [];
+}
+
+/** For the line that `onus lock` prints: the named test files to commit with the sprint folder, or "". */
+export function withTests(root, sprint) {
+  const file = join(root, sprintDir(sprint), "LOCK.json");
+  const held = existsSync(file) ? [...heldTests(JSON.parse(readFileSync(file, "utf8"))).keys()] : [];
+  return held.length ? ` and ${held.join(", ")}` : "";
 }
