@@ -252,8 +252,8 @@ test("theme workspace: the seed, requirements and house rules only for none; gat
   const lock = JSON.parse(readFileSync(join(ws.dir, "acceptance/t1-hard/LOCK.json"), "utf8"));
   assert.equal(lock.checks.length, 12);
   assert.equal(lock.tests, "node --test");
-  for (const f of ["scripts/onus.mjs", "scripts/onus-more.mjs", ".claude/skills/onus/SKILL.md", ".claude/skills/onus/workflows/examine.md", "ledger.mjs", "test/ledger.test.mjs"]) assert.ok(existsSync(join(ws.dir, f)), f);
-  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")), ["onus"]);
+  for (const f of ["scripts/onus.mjs", "scripts/onus-more.mjs", ".claude/skills/onus/SKILL.md", ".claude/skills/lead/workflows/examine.md", "ledger.mjs", "test/ledger.test.mjs"]) assert.ok(existsSync(join(ws.dir, f)), f);
+  assert.deepEqual(readdirSync(join(ws.dir, ".agents/skills")).sort(), ["lead", "onus"]);
   const hook = JSON.parse(readFileSync(join(ws.dir, ".claude/settings.json"), "utf8")).hooks.Stop[0].hooks[0].command;
   assert.match(hook, /scripts\/onus\.mjs" verify --hook$/);
   assert.ok(ws.installed.addedBytes > 10_000);
