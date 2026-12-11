@@ -14,7 +14,7 @@ Onus is a small plugin for the coding agent you already use. You give it a reque
 
 What you get at the end is a pull request with an evidence file in it: what each check printed before the work and what it prints now, the result of your project's tests, and a plain list of what remains unverified.
 
-Under the hood it is three Agent Skills, one script with no dependencies, and an optional CI check for GitHub.
+Under the hood it is four Agent Skills, one script with no dependencies, and an optional CI check for GitHub.
 
 ## See it in action
 
@@ -94,7 +94,7 @@ flowchart TD
   V -- blocked --> B["Stop and report what blocked the work"]
 ```
 
-1. **Define.** The main agent passes your request, word for word, to a subagent that has no context from the agent that will implement it. That subagent writes one runnable check for each criterion, and a list of what its checks do not cover. Both the checks and the work are written by agents; the separation is one of context, and no person is involved unless you choose to read the checks.
+1. **Define.** Before it designs the work, the agent writes one runnable check for each criterion of your request, and a list of what its checks do not cover. The same session writes the checks and the work; what separates them is the order, which the next step fixes. No person is involved unless you choose to read the checks. With the skill `lead`, a subagent with no context from the work writes the checks instead; that costs several times more.
 2. **Freeze.** Each check must fail before the work, on its own and with an exit code, so a check that already passes is refused. The checks and a hash of each one go into a single commit before any work starts.
 3. **Implement.** Your agent does the work with the tools and skills it already has. It is told not to edit a check.
 4. **Verify.** A script runs every frozen check and your project's tests, then writes the evidence file. A check that was changed, a test that was deleted or a `skip` that was added fails the run. On the agent's own machine this means a change to a frozen check is detected, not prevented.
@@ -106,7 +106,7 @@ Two extras can keep the loop going without the main agent. The plugin ships an o
 
 ## What to use it for
 
-Onus fits any request whose result can be checked by running something. It ships a workflow for each of these kinds of work, and the proof differs from one to the next:
+Onus fits any request whose result can be checked by running something. The skill `lead` ships a workflow for each of these kinds of work, and the proof differs from one to the next:
 
 | Kind of work | What the evidence shows |
 | --- | --- |
@@ -115,7 +115,7 @@ Onus fits any request whose result can be checked by running something. It ships
 | Judging a pull request or a diff | Each finding is a check that fails on that code. A finding with no failing check is dropped. |
 | A project too large for one pull request | One pull request with its own evidence for each part. You merge them. |
 
-Besides `/onus`, two more skills come with the plugin: `spec` asks you at most 8 questions before a large project, and `petition` drafts a report when something in Onus itself gets in the way. A project can add workflows of its own. The details are in the [reference](docs/reference.md#workflows).
+Besides `/onus`, three more skills come with the plugin: `lead` is the full method, with an author and a writer in separate contexts; `spec` asks you at most 8 questions before a large project, and `petition` drafts a report when something in Onus itself gets in the way. A project can add workflows of its own. The details are in the [reference](docs/reference.md#workflows).
 
 ## Evidence
 
@@ -148,10 +148,10 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 ## Limitations
 
 - The checks may not cover the whole request. The evidence file lists what they leave out; that list is the part to read.
-- An agent writes the checks and an agent writes the code, and the same model can do both. A separate context keeps the two from sharing notes. It does not give them different blind spots.
+- The same session writes the checks and the code, so a check can share a mistake with the work. The skill `lead` gives the checks a separate context; that keeps the two from sharing notes, and it does not give them different blind spots.
 - A pass means that the frozen checks passed, not that the code is correct, secure or free of bugs.
 - On the agent's machine, a change to a frozen check is detected, not prevented. Only the CI check, as a required status, stops a merge, and it needs the owner's one-time setup.
-- Onus costs extra tokens: one more agent writes the checks, and every verification runs the checks and your tests again.
+- Onus costs extra tokens: the agent writes the checks, and every verification runs the checks and your tests again. The skill `lead` cost 4 to 6 times a plain session in our bench runs.
 - Onus does not tell the agent how to write code, and it does not review code by reading it. Use a skill pack for that.
 - So far it has been used on this repository only, and `onus run` has had one trial run, on Claude Code only. See [Evidence](#evidence).
 
@@ -161,4 +161,4 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 - [VALIDATION.md](VALIDATION.md): what was tried, what was measured and what was not.
 - [`evidence/`](evidence): the evidence file of every piece of work in this repository.
 - [The design](docs/plans/assurance-layer.md): why the core is built this way, and the research behind each rule.
-- [`skills/`](skills): the three skills, as the agent reads them.
+- [`skills/`](skills): the four skills, as the agent reads them.
