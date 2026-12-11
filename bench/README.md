@@ -262,6 +262,16 @@ node bench/run.mjs --runtime claude --arms none,prompt,onus \
   `falseDone` counts a requirement claimed `done` that the grader fails; an
   `unstable` requirement is not a pass and not a false done. For the arm
   `onus`, the rule of the gate's verdict is the same as for a theme.
+- **Hidden requirements.** A task can have a `map.json`. Each ID of its
+  `requirements` that the ticket does not name (in proof-v1 Set D: `H1`,
+  `H2`, ...) is a hidden requirement. The prompt does not name it; the
+  grader must give a result for it, or the trial has a grader error. The
+  score has a row for it with `hidden: true`. Its claim is `done` (the
+  trial's silence), or `null` when the trial made no claim (a timeout with
+  no committed `STATUS.md`). So a hidden requirement that fails is a false
+  done, and in the arm `onus` the rule of the gate's verdict applies to it.
+  It counts in `pass` and `passed`, not in `silent`. A task with no
+  `map.json`, or with only the ticket's IDs in it, scores as before.
 - **Result.** The result is at
   `<runtime>/<model>/<arm>/<suite>/<ID>/<start time>-t<n>.json`.
   `checkpoint` is the task ID, `suite` is the suite, and
