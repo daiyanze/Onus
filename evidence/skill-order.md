@@ -1,9 +1,9 @@
 # Evidence: skill-order
 
-**pass** · 4 of 4 checks pass · head bf2b2a7+changes · plan 9ffb63a · lock 6d7adc8c919a
-2026-12-11T02:26:51.261Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 4 of 4 checks pass · head 5a48a8f+changes · plan 9ffb63a · lock 6d7adc8c919a
+2026-12-11T02:29:12.740Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `21b0d03b79fd8704660cf303aa621e597a0b9322`
+Work state (git tree): `4c575336dba850ee63af4051780593c5823d91ca`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 2 surface, 0 test, 2 structure.
 
