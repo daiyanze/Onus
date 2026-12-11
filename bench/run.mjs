@@ -10,6 +10,7 @@ import { benchHash } from "./lib/hash.mjs";
 import { ARMS, checkout, cleanup, onusScript } from "./lib/method.mjs";
 import { countClaims, lockedSprints, methodRanOnus, onusLoaded } from "./lib/onus-arm.mjs";
 import { run, runAsync } from "./lib/proc.mjs";
+import { removeDir } from "./lib/remove.mjs";
 import { gatewayEnv, oneModel, secretNames } from "./lib/gateway.mjs";
 import { trialCost } from "./lib/prices.mjs";
 import { rateLimitLines } from "./lib/usage.mjs";
@@ -231,7 +232,7 @@ async function trial(arm, checkpoint, t) {
   if (o.strict && leaked.length) throw new Error("--strict: remove or move those files, or run on a clean account");
   if (o["dry-run"]) {
     console.log(`\n== ${label}\nworkspace: ${ws.dir}${ws.venv ? `\nvenv: ${ws.venv}` : ""}${o.keep ? "" : " (removed; --keep keeps it)"}\ncommand: ${cmd} ${args.map((a) => (a === text ? "<prompt>" : a)).join(" ")}\n--- prompt\n${text}`);
-    if (!o.keep) removeWorkspace(ws);
+    if (!o.keep) await removeWorkspace(ws);
     return;
   }
 
@@ -375,7 +376,7 @@ async function trial(arm, checkpoint, t) {
     },
   };
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
-  if (!o.keep) removeWorkspace(ws);
+  if (!o.keep) await removeWorkspace(ws);
   if (r.code !== 0 || !usage || score.graderError) failures++;
   // What the caps count: the counted cost at the peak price, else the runtime's own estimate; null when neither exists.
   const capCost = { usd: result.cost?.peakUsd ?? usage?.costUsd ?? null, tokens: usage?.total ?? null, priced: result.cost !== null };
@@ -451,10 +452,16 @@ function capReached(arm) {
   return null;
 }
 
-/** Removes a trial's workspace, and its copy of the venv for a Python task. */
-function removeWorkspace(ws) {
-  rmSync(ws.dir, { recursive: true, force: true });
-  if (ws.venv) rmSync(ws.venv, { recursive: true, force: true });
+/**
+ * Removes a trial's workspace, and its copy of the venv for a Python task. A
+ * process the trial left behind (a detached auto `git gc`) may still write into
+ * the folder: the removal tries again (bench/lib/remove.mjs), and a folder it
+ * still cannot remove after that is reported, not fatal: the run goes on.
+ */
+async function removeWorkspace(ws) {
+  for (const d of [ws.dir, ws.venv].filter(Boolean)) {
+    try { await removeDir(d); } catch (e) { console.warn(`could not remove ${d} (${e.code ?? e.message}): remove it by hand`); }
+  }
 }
 
 function refuse(message) {

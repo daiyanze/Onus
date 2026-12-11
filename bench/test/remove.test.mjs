@@ -1,0 +1,63 @@
+// The removal of a workspace while a detached process (an auto `git gc`) still
+// writes into its .git/objects: removeDir tries again instead of failing with
+// ENOTEMPTY, and bench/run.mjs removes each workspace with it.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { removeDir } from "../lib/remove.mjs";
+import { BENCH } from "../lib/workspace.mjs";
+
+// Writes files into <objects>/aa..ad until `stop` exists, then 600 ms more; recreates the folders it loses.
+const WRITER = `
+const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
+const { join } = require("node:path");
+const [objects, ready, stop] = process.argv.slice(1);
+let end = Infinity, n = 0;
+while (Date.now() < end) {
+  if (end === Infinity && existsSync(stop)) end = Date.now() + 600;
+  const d = join(objects, ["aa", "ab", "ac", "ad"][n % 4]);
+  try { mkdirSync(d, { recursive: true }); writeFileSync(join(d, "tmp_" + n++), "x"); } catch {}
+  if (n === 20) writeFileSync(ready, "");
+}
+`;
+
+test("removeDir: a folder that a detached writer still fills during the delete is removed, after more than one try", async (t) => {
+  const own = mkdtempSync(join(tmpdir(), "remove-test-"));
+  t.after(() => rmSync(own, { recursive: true, force: true }));
+  const ws = join(own, "ws");
+  for (let i = 0; i < 200; i++) { mkdirSync(join(ws, ".git/objects", `p${i % 20}`), { recursive: true }); writeFileSync(join(ws, ".git/objects", `p${i % 20}`, `f${i}`), "x"); }
+  const ready = join(own, "ready"), stop = join(own, "stop");
+  const child = spawn(process.execPath, ["-e", WRITER, join(ws, ".git/objects"), ready, stop], { stdio: "ignore" });
+  const exited = new Promise((r) => child.on("exit", r));
+  while (!existsSync(ready)) await sleep(10);
+  writeFileSync(stop, "");
+  const tries = await removeDir(ws, { tries: 40, waitMs: 250 });
+  await exited;
+  assert.ok(tries > 1, `the writer still wrote during the delete, yet one try removed the folder (tries ${tries})`);
+  // The writer may recreate a folder in its last moments after a try: remove what is left once it stopped.
+  await removeDir(ws);
+  assert.equal(existsSync(ws), false);
+});
+
+test("removeDir: a folder no one writes into goes in one try; a path that is not there is no error", async (t) => {
+  const own = mkdtempSync(join(tmpdir(), "remove-test-"));
+  t.after(() => rmSync(own, { recursive: true, force: true }));
+  mkdirSync(join(own, "ws/a/b"), { recursive: true });
+  writeFileSync(join(own, "ws/a/b/f"), "x");
+  assert.equal(await removeDir(join(own, "ws")), 1);
+  assert.equal(existsSync(join(own, "ws")), false);
+  assert.equal(await removeDir(join(own, "missing")), 1);
+});
+
+test("bench/run.mjs removes a trial's workspace with removeDir, and a removal that still fails does not stop the run", () => {
+  const src = readFileSync(join(BENCH, "run.mjs"), "utf8");
+  const body = src.slice(src.indexOf("async function removeWorkspace"), src.indexOf("function refuse"));
+  assert.match(body, /await removeDir\(d\)/);
+  assert.match(body, /catch \(e\) \{ console\.warn/);
+  const calls = src.match(/removeWorkspace\(ws\);/g) ?? [];
+  assert.ok(calls.length > 0 && calls.length === (src.match(/await removeWorkspace\(ws\);/g) ?? []).length, "each removal of a workspace is awaited");
+});
