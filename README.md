@@ -148,7 +148,7 @@ Onus brings no runtime of its own. It runs inside the agent you have.
 ## Limitations
 
 - The checks may not cover the whole request. The evidence file lists what they leave out; that list is the part to read.
-- The same session writes the checks and the code, so a check can share a mistake with the work. The skill `lead` gives the checks a separate context; that keeps the two from sharing notes, and it does not give them different blind spots.
+- The same session, and so the same model, writes the checks and the code, so a check can share a mistake with the work. The skill `lead` gives the checks a separate context; that keeps the two from sharing notes, and it does not give them different blind spots.
 - A pass means that the frozen checks passed, not that the code is correct, secure or free of bugs.
 - On the agent's machine, a change to a frozen check is detected, not prevented. Only the CI check, as a required status, stops a merge, and it needs the owner's one-time setup.
 - Onus costs extra tokens: the agent writes the checks, and every verification runs the checks and your tests again. The skill `lead` cost 4 to 6 times a plain session in our bench runs.
