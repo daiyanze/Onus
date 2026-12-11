@@ -72,6 +72,6 @@ The session that writes the checks also does the work, so a check can share a mi
 work. The lock proves that the checks came first and did not change; `onus ci` proves it again
 where the session cannot edit it.
 
-- `lead`: the full method. A subagent with no context from the work writes the checks, and a
-  writer subagent builds. It costs 4 to 6 times more. Use it only when a person asks for it.
+- `lead`: the full method. A subagent with no context from the work writes the checks, and
+  the lead does the work. With a writer subagent too, it cost 4 to 6 times more. Use it only when a person asks for it.
 - `spec`: the survey before a large project. `petition`: report a problem with Onus.

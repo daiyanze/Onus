@@ -115,7 +115,7 @@ Onus fits any request whose result can be checked by running something. The skil
 | Judging a pull request or a diff | Each finding is a check that fails on that code. A finding with no failing check is dropped. |
 | A project too large for one pull request | One pull request with its own evidence for each part. You merge them. |
 
-Besides `/onus`, three more skills come with the plugin: `lead` is the full method, with an author and a writer in separate contexts; `spec` asks you at most 8 questions before a large project, and `petition` drafts a report when something in Onus itself gets in the way. A project can add workflows of its own. The details are in the [reference](docs/reference.md#workflows).
+Besides `/onus`, three more skills come with the plugin: `lead` is the full method, with an author in a separate context; `spec` asks you at most 8 questions before a large project, and `petition` drafts a report when something in Onus itself gets in the way. A project can add workflows of its own. The details are in the [reference](docs/reference.md#workflows).
 
 ## Evidence
 
