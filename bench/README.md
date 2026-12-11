@@ -97,6 +97,15 @@ The arm `onus` (proof report, Part 1 of "Prompt S"):
   since the first that changes a file outside `acceptance/` and
   `evidence/`, on any branch), and `onus verify` ran one time or more (the
   run log, a command in a transcript, or `evidence/<sprint>.md`).
+  `planFirst` is false too when the lead did the work before the author:
+  a work commit on top of a plan commit that was authored before that plan
+  commit was committed, or whose patch is that of a commit that does not
+  descend from it (a cherry-pick of a fix made before the lock:
+  `cherryPicked`), or, in the lead's transcript (not `isSidechain`), an
+  Edit, Write, MultiEdit or NotebookEdit call or a Bash command that edits
+  a file in place (`sed -i`, `perl -i`, `tee`, a `>` redirection) on a file
+  outside `acceptance/`, `evidence/` and `STATUS.md`, before the first Task
+  or Agent call (`workBeforeAuthor`). `why` names each reason.
   `methodChecks` keeps each part.
 - **`methodSkipped`** is true when `methodRan` is false in the arm `onus`:
   the agent had the skill and did the work without its steps. The trial

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "sprint": "bench-order",
+  "request": "Two defects of the bench harness, found in the hard-set pilot. (A) `methodRanOnus` in bench/lib/onus-arm.mjs says the method ran when the lead did the work itself before the author: it only compares commits with the plan commit. It misses (A1) a fix that the lead committed before the lock on a side branch and then cherry-picked on top of the plan commit (trial I03 t2), and (A2) code that the lead edited before it started the author subagent but never committed before the lock (the transcript shows Edit/Write/MultiEdit tool calls, or Bash commands such as `sed -i`, on files outside `acceptance/`, `evidence/` and `STATUS.md`, before the first Task/Agent tool call). Fix: `methodRanOnus` gives `planFirst: false` (so `ran: false`) in both cases, and its result names the reason (for example `workBeforeAuthor` listing the files edited before the author, and the cherry-picked commits). A trial where the lead edited no code before the author and committed all work after the plan commit still gives `ran: true`. (B) `removeWorkspace` in bench/run.mjs crashed the run twice with ENOTEMPTY while deleting a Django workspace, because a background `git gc` (auto gc, detached) still wrote into `.git/objects` during `rmSync`. Fix: the removal of a workspace does not stop the run when a file appears in the folder during the delete; it tries again. Both fixes come with tests in bench/test/.",
+  "tests": "npm test && npm run test:bench",
+  "testsAtLock": {
+    "exit": "timeout",
+    "output": "  type: 'test'\n  ...\n# Subtest: --pilot refuses two bench hashes, and the gate needs 6 trials of gate\nok 101 - --pilot refuses two bench hashes, and the gate needs 6 trials of gate\n  ---\n  duration_ms: 85.3978\n  type: 'test'\n  ...\n# Subtest: --look: stop: futility when examine has no fewer false done than gate; else continue\nok 102 - --look: stop: futility when examine has no fewer false done than gate; else continue\n  ---\n  duration_ms: 103.03958\n  type: 'test'\n  ...\n# Subtest: a run stopped at N/2 on a futility look, with --n: kill (futility); a run that went to N, or no --n, is judged by the keep rule\nok 103 - a run stopped at N/2 on a futility look, with --n: kill (futility); a run that went to N, or no --n, is judged by the keep rule\n  ---\n  duration_ms: 243.608178\n  type: 'test'\n  ..."
+  },
+  "symptom": "ENOTEMPTY: directory not empty",
+  "files": {
+    "1-cherry-pick.mjs": "97b6a816b349c9bc765b7775e34d0f4e75fef2464a876f7db78bc6bebcd61fae",
+    "2-edit-before-author.mjs": "978a650cdb1addb7af506bfaf534124f5ac0eba62451a331a77c5d33a71d86c2",
+    "3-remove-retries.mjs": "0b68a3792c397a9c6bcaf74133184f65ac3fd1fa53966bf3c54c81627c2c38f0",
+    "4-tests-hold-bugs.mjs": "14e95d29398416b691e8864d5e6572bf1fdbe2369a98ca42835a34dc34113723",
+    "COVERAGE.md": "9f81c335af67152c82ce8641ba5fbe21877bfd9d8afad1de13ba2e63cce02ad8",
+    "REQUEST.md": "b4c1941a580e2507278ea854f9af0a315b3799a7aa3d430a2c76adeb63e10e1c",
+    "gc-writer.mjs": "ff79ec4091fe98c87a2ff796a82f1ce23827c6fbfcfce6f97370dd9569c90532",
+    "lib.mjs": "07f762f1d3c71bff2ab691ba058a66265b6b56b155b862efd2a60f6d25c882d0"
+  },
+  "checks": [
+    {
+      "file": "1-cherry-pick.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: a fix committed on a side branch before the lock and cherry-picked on top of the plan commit still counts as the method run: ran true, planFirst true ({\"ran\":true,\"sprints\":[\"greet\"],\"lock\":true,\"planFirst\":true,\"verifyRan\":true,\"verifyCalls\":0})"
+    },
+    {
+      "file": "2-edit-before-author.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: Edit on src/app.js before the first Task call, committed only after the plan commit, still counts as the method run: ran true, planFirst true ({\"ran\":true,\"sprints\":[\"greet\"],\"lock\":true,\"planFirst\":true,\"verifyRan\":true,\"verifyCalls\":1})"
+    },
+    {
+      "file": "3-remove-retries.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: a file written into .git/objects during the delete stops the run: run.mjs ended with exit 1: Error: ENOTEMPTY: directory not empty, rmdir '/tmp/bench-order-9ujjci/tmp/project-O2QtcU/.git/objects/e0'"
+    },
+    {
+      "file": "4-tests-hold-bugs.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: no test file of bench/test/ changed since acd27be: no test holds either bug"
+    }
+  ],
+  "added": []
+}
