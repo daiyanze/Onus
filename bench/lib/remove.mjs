@@ -12,12 +12,14 @@ const BUSY = new Set(["ENOTEMPTY", "EBUSY", "EPERM", "EEXIST"]);
 /**
  * Removes `dir` and all it holds; on ENOTEMPTY (or EBUSY, EPERM) it waits
  * `waitMs` and removes again, `tries` times in all. It resolves to the number
- * of tries it took, and throws the last error when every try failed.
+ * of tries it took, and throws the last error when every try failed; any
+ * other error it throws at once. `rm` is the removal (rmSync); a test passes
+ * its own to decide which tries fail.
  */
-export async function removeDir(dir, { tries = 40, waitMs = 250 } = {}) {
+export async function removeDir(dir, { tries = 40, waitMs = 250, rm = rmSync } = {}) {
   for (let i = 1; ; i++) {
     try {
-      rmSync(dir, { recursive: true, force: true });
+      rm(dir, { recursive: true, force: true });
       return i;
     } catch (e) {
       if (!BUSY.has(e.code) || i >= tries) throw e;
