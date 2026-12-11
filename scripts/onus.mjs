@@ -34,6 +34,38 @@ export const tail = (text) => text.trimEnd().split("\n").slice(-TAIL).join("\n")
 export const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
 export const tryGit = (root, ...args) => { try { return git(root, ...args); } catch { return null; } };
 export const lines = (text) => (text ? text.split("\n").filter(Boolean) : []);
+/** The entries of a NUL-separated git listing (-z): real paths, never quoted, whatever core.quotePath says. */
+export const entries = (text) => (text ? text.split("\0").filter(Boolean) : []);
+/** The file paths that a git command lists, as they are: `-z` goes right after the command (`ls-files`, `diff`, ...). */
+export const gitPaths = (root, command, ...args) => entries(git(root, command, "-z", ...args));
+/** As gitPaths; null when git fails. */
+export const tryPaths = (root, command, ...args) => { const out = tryGit(root, command, "-z", ...args); return out === null ? null : entries(out); };
+/** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
+export function statusPaths(root) {
+  const rows = tryPaths(root, "status", "--porcelain") ?? [];
+  const found = [];
+  for (let i = 0; i < rows.length; i++) {
+    found.push(rows[i].slice(3));
+    if (/[RC]/.test(rows[i].slice(0, 2))) found.push(rows[++i]);
+  }
+  return found.filter(Boolean);
+}
+/**
+ * A path as a diff header gives it (`+++ b/<path>`), as it is. With core.quotePath=false git still quotes a name
+ * with a double quote, a backslash or a control character, C style ("a\"b", octal bytes such as \342\212\227).
+ */
+export function unquote(name) {
+  if (!name.startsWith('"')) return name.replace(/\t$/, "");
+  const bytes = [];
+  const C = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+  for (let i = 1; i < name.length && name[i] !== '"'; i++) {
+    if (name[i] !== "\\") { bytes.push(...Buffer.from(name[i], "utf8")); continue; }
+    const c = name[++i];
+    if (/[0-7]/.test(c)) { bytes.push(parseInt(name.slice(i, i + 3), 8)); i += 2; }
+    else bytes.push(C[c] ?? c.charCodeAt(0));
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
 export const sprintDir = (sprint) => `acceptance/${sprint}`;
 const isCheck = (rel) => /^\d+-[^/]+$/.test(rel);
 
@@ -126,7 +158,7 @@ function tamper(root, sprint, current, { base, merged = base }) {
   if (!chain) return { plan: null, found: ["the lock is not in a commit"] };
   const { plan, first } = chain;
   found.push(...chain.found);
-  for (const f of lines(git(root, "show", "--name-only", "--format=", plan))) if (!f.startsWith("acceptance/") && f !== `.onus/workflows/${first.workflow}.md`) found.push(`the plan commit holds work: ${f}`);
+  for (const f of gitPaths(root, "show", "--name-only", "--format=", plan)) if (!f.startsWith("acceptance/") && f !== `.onus/workflows/${first.workflow}.md`) found.push(`the plan commit holds work: ${f}`);
   if (base) found.push(...earlyWork(root, base, plan)); // onus-more.mjs
   for (const [f, hash] of Object.entries(current.files)) {
     const path = join(root, dir, f);
@@ -137,11 +169,11 @@ function tamper(root, sprint, current, { base, merged = base }) {
   // The plan may say that a part goes away, tests and all: `lock --removes <path>`.
   const planned = (f) => (current.removes ?? []).some((p) => f === p || f.startsWith(p.endsWith("/") ? p : `${p}/`));
   const came = fromBase(root, merged, plan); // a change merged from the base, which the base holds as the head does (onus-more.mjs)
-  for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f) && !came(f)) found.push(`test file deleted: ${f}`);
+  for (const f of gitPaths(root, "ls-tree", "-r", "--name-only", plan).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f) && !came(f)) found.push(`test file deleted: ${f}`);
   // Lines added to test files since the plan commit. A moved or copied file has no added line (-M -C).
   let file = "";
-  for (const l of lines(tryGit(root, "diff", "-M", "-C", "-U0", plan))) {
-    if (l.startsWith("+++ ")) file = l.slice(6);
+  for (const l of lines(tryGit(root, "-c", "core.quotePath=false", "diff", "-M", "-C", "-U0", plan))) {
+    if (l.startsWith("+++ ")) file = unquote(l.slice(4)).replace(/^b\//, "");
     else if (isTest(file) && /^\+(?!\+\+)/.test(l) && TEST_MARK.test(l) && !came(file)) found.push(`test mark added: ${file} (${TEST_MARK.exec(l)[0]})`);
   }
   return { plan, found };
@@ -217,7 +249,7 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = 1
   result = log.result;
   const { note, stuck } = log;
   const open = coverage(root, sprint);
-  const dirty = lines(tryGit(root, "status", "--porcelain")).some((l) => !l.slice(3).startsWith("evidence/"));
+  const dirty = statusPaths(root).some((f) => !f.startsWith("evidence/"));
   const head = `${(tryGit(root, "rev-parse", "--short", "HEAD") ?? "none")}${dirty ? "+changes" : ""}`;
   if (write) {
     const meta = { when: new Date().toISOString(), onus: VERSION, runtime: process.env.ONUS_RUNTIME ?? "unknown", model: process.env.ONUS_MODEL ?? "unknown" };
@@ -225,7 +257,7 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = 1
     // The committed evidence stays when it says the same thing about the same work: only evidence/ changed since its head.
     const was = /^\*\*(.*?)\*\* · (\d+ of \d+) checks pass · head (\w+) · .* · lock (\w+)$/m.exec(committed ?? "");
     const same = was && !dirty && was[1] === `${result}${note ? `: ${note}` : ""}` && was[2] === `${passed} of ${rows.length}` && was[4] === id
-      && lines(tryGit(root, "diff", "--name-only", was[3], "HEAD") ?? "x").every((f) => f.startsWith("evidence/"));
+      && (tryPaths(root, "diff", "--name-only", was[3], "HEAD") ?? ["x"]).every((f) => f.startsWith("evidence/"));
     if (!same) {
       mkdirSync(join(root, "evidence"), { recursive: true });
       writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), size: sizeLine(diffSize(root, plan)), levels: levelLines(root, sprint, liveChecks(current).map((c) => c.file)), voided: voidLines(current), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "", state }));
@@ -294,7 +326,7 @@ async function main(argv) {
     for (let p; (p = flag(args, "--keep")); ) keep.push(p.split("/").pop());
     const approach = flag(args, "--approach"), workflow = flag(args, "--workflow"), noTests = flag(args, "--no-tests", false), [sprint] = args;
     if (!sprint) throw new Stop("usage: onus lock <sprint> [--tests \"<command>\"] [--approach <name>] [--workflow <name>] | --add <file> | --void <file> --reason \"<text>\" [--replace <file>]");
-    const hasTests = lines(git(root, "ls-files")).some((f) => TEST_FILE.test(f) && !/^(acceptance|evidence)\//.test(f));
+    const hasTests = gitPaths(root, "ls-files").some((f) => TEST_FILE.test(f) && !/^(acceptance|evidence)\//.test(f));
     if (voided) { const v = voidCheck(root, sprint, { file: voided.split("/").pop(), reason, replace: replace?.split("/").pop(), timeoutMs }); console.log(`voided: ${v.file}${v.replace ? `, replaced by ${v.replace}` : ""}, lock ${v.id}. Commit ${sprintDir(sprint)}/ alone.`); return 0; }
     if (!add && !tests && !noTests && hasTests) throw new Stop("this repository has test files. Give --tests \"<command>\" so that verify runs them, or --no-tests to lock with none.");
     lockRules(root, sprint, { approach, keep, add, workflow });
