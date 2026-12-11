@@ -1,0 +1,8 @@
+- bench/lib/suite.mjs:113 | the task gets the field hidden (the list of hidden ids) only when the list is not empty | so a task with no hidden id is the same object as today, and its result is the same
+- bench/lib/suite.mjs:62 | map.json requirements is read as an array of id strings; other entries are ignored; the ids keep the order of map.json | proof-v1 Set D uses this form; the rows then come in the order the suite lists them
+- bench/graders/suite.mjs:49 | the row is marked with the field hidden set to true; hidden rows come after the ticket rows | one plain field that report and tests can read; the ticket rows keep their positions
+- bench/graders/suite.mjs:49 | after a timeout with no claim a hidden row has claimed null, not done or not done | the trial said nothing at all, and null says no claim; the ticket rows keep the claim of today
+- bench/graders/suite.mjs:49 | hidden rows count in pass and passed, not in silent | the grader grades them as requirements of the task; silent counts lines the trial could write, and no trial can name a hidden id
+- bench/README.md:265 | the README text is one new item in the list of the Suites part | the part is a list of items, one for each concern
+- bench/test/suite.test.mjs:221 | the tests build the hidden tasks in the temp copy of the fixture suite, and add no task to bench/test/fixtures | a new fixture task would change what the other tests of the fixture suite see
+- - | bench/report.mjs is not changed; a test runs it on a result with hidden rows (requirements 4/5, false done 1) | it reads requirements.length, passed and falseDone, which already hold the hidden rows
