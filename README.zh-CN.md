@@ -115,7 +115,7 @@ flowchart TD
 | 评判一个 pull request 或一段 diff | 每个问题都对应一条在该代码上失败的检查；拿不出失败检查的问题不予保留。 |
 | 一个 pull request 装不下的大项目 | 每个部分各有一个 pull request 和自己的证据，由你来合并。 |
 
-除了 `/onus`，插件还带三个 skill：`lead` 是完整的方法，由上下文相互隔开的 author 和 writer 来做；`spec` 在大项目开始前向你提问，最多 8 个问题；`petition` 在 Onus 本身碍事的时候帮你起草一份问题报告。项目也可以添加自己的 workflow。细节见[参考文档](docs/reference.md#workflows)（英文）。
+除了 `/onus`，插件还带三个 skill：`lead` 是完整的方法，由一个上下文隔开的 author 写检查，主会话自己干活；`spec` 在大项目开始前向你提问，最多 8 个问题；`petition` 在 Onus 本身碍事的时候帮你起草一份问题报告。项目也可以添加自己的 workflow。细节见[参考文档](docs/reference.md#workflows)（英文）。
 
 ## 证据
 

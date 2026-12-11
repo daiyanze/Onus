@@ -30,9 +30,9 @@ session: the session writes the checks, locks them, does the work and verifies, 
 
 In `lead`, the author is a subagent with no context from the writer. It writes the checks in
 `acceptance/<sprint>/`, and `COVERAGE.md` for what no check proves. `onus lock` refuses a check that
-passes now. The checks and the lock go in one commit before any work: the plan commit. The lead (the
-main session) then starts one writer, with `skills/lead/writer.md` as its brief and paths only. The
-writer does not edit a check. A changed check, a deleted test, an added `skip` or a missing evidence
+passes now. The checks and the lock go in one commit before any work: the plan commit. The lead (the main session) then does the work itself, as the writer, with `skills/lead/writer.md`
+as its brief. It starts a writer subagent only when the person asks for one, or in a sprint of more
+than one request. The writer does not edit a check. A changed check, a deleted test, an added `skip` or a missing evidence
 file fails the run.
 
 ## Features
@@ -93,7 +93,7 @@ A project adds its own in `.onus/workflows/<name>.md`, from `TEMPLATE.md`.
 ## Skills
 
 - **`onus`**: the entry, and the core. One session writes the checks, locks them, does the work and verifies.
-- **`lead`** (optional): the full method. It starts the author and the writer, and follows a workflow. It costs several times more.
+- **`lead`** (optional): the full method. It starts the author, does the work, and follows a workflow. With a writer subagent too, it cost 4 to 6 times more.
 - **`spec`** (optional): the survey before a large project. At most 8 questions; the result is
   `acceptance/SPEC.md`.
 - **`petition`**: report a problem with Onus itself, as a local draft that you send or not.
@@ -107,7 +107,7 @@ In Claude Code:
 /plugin install onus@onus
 ```
 
-With the skill `lead`, start the author and the writer as a named subagent type (for example `general-purpose`), not as a
+With the skill `lead`, start the author (and a writer subagent, when there is one) as a named subagent type (for example `general-purpose`), not as a
 fork. A fork gets the lead's whole conversation (measured, W1). In Claude (Cowork), add
 `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (`npm run plugin`). For Codex, Pi
 or another runtime, copy `skills/`, `scripts/` and `hooks/` into the project.

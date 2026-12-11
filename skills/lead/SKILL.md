@@ -1,12 +1,13 @@
 ---
 name: lead
-description: Lead - the full method of Onus for one request. A subagent with no writer context writes the checks, `onus lock` locks them, a writer subagent builds, and `onus verify` writes the evidence. In the bench it cost 4 to 6 times a session with no method; the core is `/onus`. Use only when a person gives a request with `/lead`, or asks for checks from an agent that does not see the work.
+description: Lead - the full method of Onus for one request. A subagent with no context from the work writes the checks, `onus lock` locks them, the lead does the work, and `onus verify` writes the evidence. With a writer subagent too, it cost 4 to 6 times a session with no method in the bench; the core is `/onus`. Use only when a person gives a request with `/lead`, or asks for checks from an agent that does not see the work.
 ---
 
 # Lead: the full method
 
 The core is the skill `onus`: one session writes the checks, locks them and verifies. This skill adds an
-author and a writer with separate contexts. In 5 bench runs it cost 4 to 6 times a session with no method, with no gain in quality.
+author with a separate context: the author is a subagent, and you, the lead, do the work. With a writer subagent too, in 5 bench runs
+it cost 4 to 6 times a session with no method, with no gain in quality; thus a writer subagent is not the default.
 
 You do not say "done". A script runs each check and writes the evidence. No person takes part:
 make each open choice, and write it with its reason in the PR. Do every step, in order, for every
@@ -43,18 +44,18 @@ own context proves nothing), and work without the lock and `onus verify` is not 
    lock again. Commit `acceptance/<sprint>/` alone, or with the workflow
    file that step 2 made: the plan commit. A later criterion is a new check:
    the author writes it, and `onus lock <sprint> --add <file>` adds it.
-5. **Writer.** Start a subagent with `writer.md` beside this file as its
-   brief. Give it paths, not text: the request, `acceptance/<sprint>/`, the
-   workflow file, the approach file (or "no approach") and `writer.md`. One
-   writer at a time. Start it in the foreground, or start it and end the
-   turn: the runtime gives its report. Do not poll with `sleep`. With no
-   subagent tool, start it in a new session, as step 3 says. Only when
-   neither way works: follow `writer.md` yourself.
-6. **Verify.** When the writer reports, run `onus verify <sprint>` yourself.
-7. **Again.** `onus verify` does not pass: continue the same writer where the
-   runtime can; give it the result line and the evidence file's path. The writer was
-   interrupted, or a new request: start a new writer. A wrong check in BLOCKED.md: a
-   new author, no writer context, decides; the lead may `onus lock --void` it.
+5. **Work.** You are the writer: follow `writer.md` beside this file
+   yourself, from its step 1. Start a writer subagent only when the person
+   asks for one, or in a sprint of more than one request: give it paths,
+   not text (the request, `acceptance/<sprint>/`, the workflow file, the
+   approach file or "no approach", and `writer.md`). One writer subagent at
+   a time. Start it in the foreground, or start it and end the turn: the
+   runtime gives its report. Do not poll with `sleep`.
+6. **Verify.** Run `onus verify <sprint>` yourself, also after a writer subagent reports.
+7. **Again.** `onus verify` does not pass: correct the work and verify again. Continue a
+   writer subagent where the runtime can; give it the result line and the evidence file's
+   path. A wrong check: write `BLOCKED.md`; a new author, with no context
+   from the work, decides; then the lead may `onus lock --void` it.
 8. **Merge.** Merge when you have the right and each status on the head
    commit is green; with the gate, that includes `onus / verify`. Else leave
    the PR open. Report with the Reply part of the workflow.
