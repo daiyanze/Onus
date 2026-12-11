@@ -1,14 +1,14 @@
 # Evidence: lead-two
 
-**pass** · 3 of 3 checks pass · head 98823ef · plan 17a8a7a · lock 834ee235b060
-2026-12-11T23:22:18.255Z · onus 0.25.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 3 of 3 checks pass · head 5f28765 · plan 17a8a7a · lock 834ee235b060
+2026-12-11T23:23:39.402Z · onus 0.25.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `f2c273515480c00579adb25a944cd2ced65cdb21`
+Work state (git tree): `6652d7abbc50482f5669f5ce24e34868500623bd`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 0 surface, 0 test, 3 structure.
 Each check is a structure check: no check drives the real surface or runs a behaviour test.
 
-Size: 31 lines added, 29 removed, 6 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 34 lines added, 32 removed, 8 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
