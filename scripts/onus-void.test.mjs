@@ -103,6 +103,22 @@ test("--void --replace: a new check, of the same or a stronger level, that fails
   } finally { f.done(); }
 });
 
+test("--void --replace: a check that passes now is replaced, with the same rules for the replacement", () => {
+  const f = fixture();
+  try {
+    const at = (file) => ({ file: "2-hello.mjs", reason: "it depends on the clock", replace: file });
+    refused(f, { file: "2-hello.mjs", reason: "it depends on the clock" }, /passes now.*--replace/);
+    f.put("acceptance/s1/5-weak.mjs", body("structure", "hello"));
+    refused(f, at("5-weak.mjs"), /weaker than surface/);
+    f.put("acceptance/s1/7-pages.mjs", body("surface", "pages 25"));
+    const r = voidCheck(f.root, "s1", at("7-pages.mjs"));
+    assert.equal(r.replace, "7-pages.mjs");
+    const l = JSON.parse(f.lockText());
+    assert.deepEqual([l.voids[0].file, l.voids[0].replace, l.voids[0].voidExit], ["2-hello.mjs", "7-pages.mjs", 0], "the void keeps that the check passed");
+    assert.deepEqual(liveChecks(l).map((c) => c.file), ["1-pages.mjs", "3-colour.mjs", "7-pages.mjs"]);
+  } finally { f.done(); }
+});
+
 test("--void: the lock chain keeps each void; removing or changing one is tamper", () => {
   const f = fixture();
   try {
