@@ -12,4 +12,4 @@
 - skills/onus/SKILL.md:51 | The lead part goes in step 7 Again, after a writer stops with BLOCKED.md | that is where the lead reads the writer's report
 - skills/onus/SKILL.md:51 | Step 7 is wrapped at 84 characters, and the request line of the author's brief is one line | SKILL.md stays at 80 lines; steps 2 and 5 keep their words, because earlier checks (m1-words, p1-call, p2-uses, w1-writer) read them
 - skills/onus/writer.md:18 | The writer may write BLOCKED.md in the sprint folder | step 1 said no file there, and the new step 2 asks for BLOCKED.md
-- acceptance/RETIRED.md:- | The check m3-plan/1-revision-13.mjs is retired | it wants revision 13 to be the last part of the plan, and this request adds revision 14; the owner decides at the PR
+- acceptance/RETIRED.md:- | The check m3-plan/1-revision-13.mjs is retired | it wants revision 13 to be the last part of the plan, and this request adds revision 14; approved by the owner (chat, 2026-12-11)
