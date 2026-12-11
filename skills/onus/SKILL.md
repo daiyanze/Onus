@@ -5,13 +5,13 @@ description: Onus - take one request to a pull request with proof that it is don
 
 # Onus: proof of done
 
-You do not say "done". A script runs each check and writes the evidence.
-No person takes part: make each open choice, and write it with its reason
-in the PR. `onus` is `node <dir>/scripts/onus.mjs`: `<dir>` is the project
-root when the file is there, else the plugin folder, two folders up.
-Do every step, in order, for every request, a small one too: the author is
-a subagent even for a few lines (a check from the writer's own context
-proves nothing), and work without the lock and `onus verify` is not done.
+You do not say "done". A script runs each check and writes the evidence. No person takes part:
+make each open choice, and write it with its reason in the PR. Do every step, in order, for every
+request, a small one too: the author is a subagent even for a few lines (a check from the writer's
+own context proves nothing), and work without the lock and `onus verify` is not done.
+- `onus` is `node scripts/onus.mjs`, run from the project root: look there first. Run `ls scripts/onus.mjs` before you say that the file is absent. Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from this file.
+- Before the plan commit, change, stage or commit no file outside `acceptance/<sprint>/` and the workflow file of step 2. Do not do it to try a fix either.
+- Work that you made for this request before the lock is not the work of the method. Discard only that work (revert your own changes). Do not keep it on another branch, and do not cherry-pick it after the plan commit. Changes that were in the tree before the request are not yours: do not discard them; stop and ask.
 
 ## Steps
 
