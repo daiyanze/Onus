@@ -1,7 +1,7 @@
 - skills/lead/SKILL.md:1 | The skill of the full method has the name `lead` | the plan's first candidate; the owner agreed to the plan's recommendations
-- skills/lead/SKILL.md:74 | The author's brief stays whole in `lead`, and the core page has the same rules in "A check" | the author subagent gets its brief as text; one fact has two homes until the method is settled
+- skills/lead/SKILL.md:62 | The author's brief stays whole in `lead`, and the core page has the same rules in "A check" | the author subagent gets its brief as text; one fact has two homes until the method is settled
 - skills/lead/approaches/INDEX.md:1 | The approaches move with the method, as files of `lead`, not as skills of their own | one concern for this PR; the plan's part 3 is a later PR
 - scripts/onus.mjs:89 | `onus lock --approach`, `--workflow` and `--keep` stay in the core scripts | a lock of 0.23.0 must verify with no change; the flags move in a later PR
-- acceptance/RETIRED.md:33 | A sprint with half or more of its checks failing gets a sprint line (18 sprints, 104 check files); 20 more checks get a line each | the owner agreed to retire the sprints of the old wording and file places; the lines are not approved one by one
+- acceptance/RETIRED.md:62 | A sprint with half or more of its checks failing gets a sprint line (18 sprints, 104 check files); 20 more checks get a line each | the owner agreed to retire the sprints of the old wording and file places; the lines are not approved one by one
 - bench/lib/method.mjs:13 | The prompt of the bench arm `examine` keeps its words, with the path of before 0.24.0 | `acceptance/bench-cut/3` holds the prompt's hash; the arms change in the plan's step 6
 - README.md:97 | The READMEs say that one session writes the checks and the work | the page of the core has no subagent
