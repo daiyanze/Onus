@@ -13,7 +13,8 @@
     "3-docs.mjs": "8d4afa034e3f57c5e71f66cf894c470a56e14f2adb0a9a845c8ddc89e5168608",
     "COVERAGE.md": "79656314c3250bc2c4af4b979c1da9010f2fd47ba6b8a5af412cb36f985139de",
     "REQUEST.md": "688411d367d51d39b41bd7e708a51d65cdec6c635c1a815dd192c618aa12d31c",
-    "lib.mjs": "44e4fc92276f9e79590df9bd75041e85c66c5572939a5e2f501a0648bbea323e"
+    "lib.mjs": "44e4fc92276f9e79590df9bd75041e85c66c5572939a5e2f501a0648bbea323e",
+    "4-docs.mjs": "79e056478cde63c97d33dc96a92d8364bc84cc0a9240595053e22522667a7da0"
   },
   "checks": [
     {
@@ -32,5 +33,16 @@
       "failOutput": "not met: skills/onus/SKILL.md says that a writer subagent builds"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "3-docs.mjs",
+      "reason": "its rule for README.zh-CN.md reads the text after the first `lead` of the file, which is in another paragraph; the page is right",
+      "voidExit": 1,
+      "voidOutput": "not met: README.zh-CN.md does not name the author where it describes lead",
+      "replace": "4-docs.mjs",
+      "failExit": 1,
+      "failOutput": "not met: skills/onus/SKILL.md says that a writer subagent builds"
+    }
+  ]
 }
