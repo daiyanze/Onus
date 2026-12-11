@@ -1,9 +1,9 @@
 # Evidence: core-page
 
-**pass** · 5 of 5 checks pass · head ae0a9f0 · plan 29e0818 · lock 94fefb56aaf5
-2026-12-11T12:19:39.715Z · onus 0.24.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 5 of 5 checks pass · head e397f9c · plan 29e0818 · lock 94fefb56aaf5
+2026-12-11T12:37:09.960Z · onus 0.24.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `0f627b00bb7279ea123d6f97441c14b34fd6f013`
+Work state (git tree): `04f3f7a7337fb82abe283a3b70d13dec9ecbf178`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 3 surface, 0 test, 2 structure.
 
