@@ -4,6 +4,7 @@
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches, with no check on a line of acceptance/RETIRED.md (a check file, or a whole sprint); the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
+//   onus lock <sprint> --confirm | --confirmed "<words>"      the person sees the list of the checks one time and agrees, before the plan commit; verify and ci read the confirmation at the plan commit
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
@@ -197,7 +198,7 @@ function firstLock(root, sprint) {
   return chain ? { plan: chain.plan, rel: chain.rel, id: chain.versions[0].id } : null;
 }
 
-const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.checks, l.removes, l.approach, l.workflow]);
+const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.checks, l.removes, l.approach, l.workflow, l.confirm]);
 
 /**
  * The lock chain: each version of the lock (`lockVersions`), then `current` (the file in the work tree), must
@@ -227,6 +228,7 @@ export function chainFaults(root, sprint, current) {
     if ((now.dropped ?? 0) < (was.dropped ?? 0)) found.push("lock dropped is less than in an earlier version");
     if (JSON.stringify(voidsOf(now).slice(0, voidsOf(was).length)) !== JSON.stringify(voidsOf(was))) found.push("lock voids changed: a void of an earlier version is removed or changed");
   }
+  found.push(...confirmFaults(root, sprint, chain.plan, first)); // a lock made with `--confirm`: the plan commit holds the confirmation
   return { plan: chain.plan, first, found: [...new Set(found)] };
 }
 
@@ -1011,4 +1013,102 @@ export function withTests(root, sprint) {
   const file = join(root, sprintDir(sprint), "LOCK.json");
   const held = existsSync(file) ? [...heldTests(JSON.parse(readFileSync(file, "utf8"))).keys()] : [];
   return held.length ? ` and ${held.join(", ")}` : "";
+}
+
+// `onus lock <sprint> --confirm`, then `onus lock <sprint> --confirmed "<the person's words>"`: the person looks at the
+// list of the checks one time, before the plan commit. The lock states `confirm: true`; CONFIRMED.md names the id of
+// the lock. No script sees who wrote the words: the file, the evidence and the PR show them.
+export const CONFIRMED = "CONFIRMED.md";
+/** The words of the tamper line for a lock that wants a confirmation that the plan commit does not hold. */
+export const NOT_CONFIRMED = "the person did not confirm the checks before the work";
+const NO_SENTENCE = "(no comment line says what it proves)";
+/** The id of a lock: the first 12 characters of the sha256 of the bytes of LOCK.json. */
+const idOf = (bytes) => sha256(bytes).slice(0, 12);
+/** The bytes of a file at a commit, or null. */
+const blobAt = (root, rev, file) => { const r = spawnSync("git", ["show", `${rev}:${file}`], { cwd: root }); return r.status === 0 ? r.stdout : null; };
+
+/** What a check says that it proves: its first comment lines, as one line, with no head line (`level:`, `cwd:`, `env:`, `test:`) and no `#!` line; null when it has none. */
+export function checkSentence(text) {
+  const out = [];
+  for (const row of text.split("\n")) {
+    const m = /^\s*(?:#(?!!)|\/\/|--|;)\s*(.*?)\s*$/.exec(row);
+    if (m && /^(level|cwd|env|test):/i.test(m[1])) continue;
+    if (m && m[1]) out.push(m[1]);
+    else if (out.length || (row.trim() && !row.startsWith("#!"))) break;
+  }
+  return out.length ? out.join(" ") : null;
+}
+
+/** The fields of a CONFIRMED.md, `{ lock, date, words }`, or null. */
+export function confirmation(text) {
+  const field = (name) => new RegExp(`^- ${name}: (.+)$`, "m").exec(text ?? "")?.[1].trim();
+  const [lock, date, words] = ["lock", "date", "words"].map(field);
+  return lock && words ? { lock, date, words } : null;
+}
+
+/** The confirmation that the plan commit holds for its own lock, `{ id, wants, words }`: `words` is null when its CONFIRMED.md is not there or names another lock. */
+function confirmedAtPlan(root, sprint, plan) {
+  const bytes = plan ? blobAt(root, plan, `${sprintDir(sprint)}/LOCK.json`) : null;
+  if (!bytes) return { id: null, wants: false, words: null };
+  let wants = false;
+  try { wants = JSON.parse(bytes.toString("utf8")).confirm === true; } catch { /* not JSON: a fault of the chain */ }
+  const c = confirmation(blobAt(root, plan, `${sprintDir(sprint)}/${CONFIRMED}`)?.toString("utf8"));
+  return { id: idOf(bytes), wants, words: c && c.lock === idOf(bytes) ? c.words : null };
+}
+
+/** The tamper line of `onus verify` and `onus ci`: the first lock wants a confirmation, and the plan commit has no CONFIRMED.md that names its id. A CONFIRMED.md of a later commit does not count. */
+export function confirmFaults(root, sprint, plan, first) {
+  if (first?.confirm !== true) return [];
+  const at = confirmedAtPlan(root, sprint, plan);
+  return at.words ? [] : [`${NOT_CONFIRMED}: the plan commit ${plan.slice(0, 7)} has no ${CONFIRMED} that names its lock ${at.id} (\`onus lock ${sprint} --confirmed\` comes before the plan commit)`];
+}
+
+/** The line of the evidence with the person's words, or no line. */
+export function confirmLines(root, sprint, plan) {
+  const at = confirmedAtPlan(root, sprint, plan);
+  return at.wants && at.words ? [`The person confirmed the checks before the work: "${at.words}" (\`${sprintDir(sprint)}/${CONFIRMED}\` in the plan commit; no script sees who wrote the words).`] : [];
+}
+
+/** What `onus lock <sprint> --confirm` prints after the `locked:` line: the list for the person, and the instruction for the agent. A CONFIRMED.md that is there is for another lock: it goes. */
+export function confirmList(root, sprint) {
+  const dir = sprintDir(sprint), lock = JSON.parse(readFileSync(join(root, dir, "LOCK.json"), "utf8"));
+  rmSync(join(root, dir, CONFIRMED), { force: true });
+  const open = coverage(root, sprint).open;
+  return [
+    "The checks, for the person:",
+    ...liveChecks(lock).map((c) => `- ${c.file} (${levelOf(join(root, dir, c.file)) ?? "no level"}): ${checkSentence(readFileSync(join(root, dir, c.file), "utf8")) ?? NO_SENTENCE}`),
+    ...(open.length ? ["No check proves these (COVERAGE.md):", ...open] : ["COVERAGE.md has no line for a sentence that no check proves."]),
+    `Show this list to the person and stop: do not make the plan commit now. When the person agrees, run \`onus lock ${sprint} --confirmed "<the person's words>"\`, then make the plan commit. When the person wants a change, delete ${dir}/LOCK.json, correct the checks and lock again with --confirm.`,
+  ].join("\n");
+}
+
+/**
+ * The flags `--confirm` and `--confirmed` of `onus lock`. Returns null when the lock goes on (`--confirm` with a first
+ * lock). With `--confirmed "<words>"`: writes CONFIRMED.md for the lock of the work tree, and returns 0. Refused, with
+ * no file written: the two flags together, or one of them with `--add` or `--void`; words that are empty or not one
+ * line; no lock; a lock made with no `--confirm`; a lock that is in a commit (the plan commit is made).
+ */
+export function confirmStep(root, sprint, { confirm = false, words = null, other = false } = {}) {
+  const dir = sprintDir(sprint), path = join(root, dir, "LOCK.json");
+  if (other || (confirm && words !== null)) throw new Stop("--confirm and --confirmed go alone: --confirm with the first lock, then --confirmed \"<the person's words>\" before the plan commit. Not with --add or --void, and not together.");
+  if (words === null) return null;
+  const said = words.trim();
+  if (!said || /[\r\n]/.test(said)) throw new Stop("--confirmed needs the person's words: one line, not empty. No file is written.");
+  if (!existsSync(path)) throw new Stop(`${dir} is ${STATUS.open}: only a lock can be confirmed. Run \`onus lock ${sprint} --confirm\` first.`);
+  const bytes = readFileSync(path);
+  if (JSON.parse(bytes.toString("utf8")).confirm !== true) throw new Stop(`the lock of ${dir} wants no confirmation: it was made with no --confirm. No file is written.`);
+  if (lockVersions(root, sprint)) throw new Stop(`the lock of ${dir} is in a commit: the plan commit is made. The person confirms the checks before the plan commit. No file is written.`);
+  writeFileSync(join(root, dir, CONFIRMED), `# Confirmed\n\nThe person saw the list of the checks of this lock before the work, and agreed. The agent gave the words to \`onus lock ${sprint} --confirmed\`.\n\n- lock: ${idOf(bytes)}\n- date: ${new Date().toISOString().slice(0, 10)}\n- words: ${said}\n`);
+  console.log(`confirmed: lock ${idOf(bytes)}, in ${dir}/${CONFIRMED}. Commit ${dir}/${withTests(root, sprint)} alone, before any work.`);
+  return 0;
+}
+
+/** For the Stop hook: the lock wants a confirmation, it is in no commit, and no CONFIRMED.md names it. The agent stops there, to show the list to the person. */
+export function waitsForPerson(root, sprint) {
+  const dir = sprintDir(sprint), path = join(root, dir, "LOCK.json");
+  if (!existsSync(path) || lockVersions(root, sprint)) return false;
+  const bytes = readFileSync(path), file = join(root, dir, CONFIRMED);
+  let wants = false;
+  try { wants = JSON.parse(bytes.toString("utf8")).confirm === true; } catch { /* not JSON */ }
+  return wants && confirmation(existsSync(file) ? readFileSync(file, "utf8") : null)?.lock !== idOf(bytes);
 }

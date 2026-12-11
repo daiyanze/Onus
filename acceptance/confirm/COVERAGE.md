@@ -1,0 +1,8 @@
+- not covered: When there is none, the line says so. (No check has a check file with no such comment line; a test of `scripts/` holds it.)
+- not covered: It refuses words that are not one line. (Check 3 gives empty words only; a test of `scripts/` holds words of two lines.)
+- not covered: A lock of before this rule works as before; without `--confirm`, everything is as before: no new output, no new file, no new rule. (A check for it passes before the work, so it cannot be locked. The tests of `scripts/` and each locked check of this repository hold it.)
+- not covered: `--void`, `--add` and `--replace` after a confirmed plan commit work as before, and need no new confirmation. (A test of `scripts/` holds `--add` and `--void` after a confirmation.)
+- not covered: The tamper rules for the check files stay as they are. (Check 1 sees only that `CONFIRMED.md` is not tamper. The tests of `scripts/` and the locked checks of the other sprints hold the rules for the check files.)
+- not covered: `skills/lead/SKILL.md` does not change. (It is so before the work; the diff of the PR shows it.)
+- not verified: The script cannot prove that a person wrote the words; it records them, and the evidence and the PR show them. (No script can see who wrote the words. Check 4 sees only that `docs/reference.md` has the two flags.)
+- not verified: `skills/onus/SKILL.md`, `docs/reference.md`, `README.md` and `README.zh-CN.md` say when and how to use `--confirm`. (Check 4 sees the flags in the text; it cannot see that the sentences are right, or that the step "Lock" has 3 added lines at most.)
