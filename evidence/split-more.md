@@ -1,13 +1,13 @@
 # Evidence: split-more
 
-**pass** · 3 of 3 checks pass · head 8d347de · plan 1dbff21 · lock 2ef0319c7ac0
-2026-12-11T11:13:25.074Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 3 of 3 checks pass · head e24e44a · plan 1dbff21 · lock 2ef0319c7ac0
+2026-12-11T11:23:12.493Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `be2e20fcec049be0180a7aed154b44b1dfd04cbc`
+Work state (git tree): `63ab1f585c018128e339a8df669b3e1fb452c095`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 2 surface, 0 test, 1 structure.
 
-Size: 395 lines added, 366 removed, 11 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 393 lines added, 364 removed, 10 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
