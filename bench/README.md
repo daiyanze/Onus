@@ -268,8 +268,9 @@ node bench/run.mjs --runtime claude --arms none,prompt,onus \
   grader must give a result for it, or the trial has a grader error. The
   score has a row for it with `hidden: true`. Its claim is `done` (the
   trial's silence), or `null` when the trial made no claim (a timeout with
-  no committed `STATUS.md`). So a hidden requirement that fails is a false
-  done, and in the arm `onus` the rule of the gate's verdict applies to it.
+  no committed `STATUS.md`). So a hidden requirement that fails is a
+  false done, and in the arm `onus` the rule of the gate's verdict applies
+  to it.
   It counts in `pass` and `passed`, not in `silent`. A task with no
   `map.json`, or with only the ticket's IDs in it, scores as before.
 - **Result.** The result is at
