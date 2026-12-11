@@ -46,6 +46,7 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | One line for each request of the branch, then the next action | `onus status` |
 | An examiner with no writer context; a finding stays only as a failing check | `onus examine <sprint> --base <ref>` |
 | The levels: each check states `surface`, `test` or `structure`; the evidence counts them | `onus lock` and `onus verify` |
+| A wrong locked check is voided with a reason, and a replacement that fails at the plan commit; the lock chain keeps the void | `onus lock <sprint> --void <file>` |
 
 ## Commands
 
@@ -53,7 +54,7 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 
 | Command | What it does |
 | --- | --- |
-| `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code. A timeout, a signal, a check that cannot start, or exit 0 with no output is refused. `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`; the plan commit must hold it |
+| `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code. A timeout, a signal, a check that cannot start, or exit 0 with no output is refused. `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`; the plan commit must hold it. `--void <file> --reason "<text>" [--replace <file>]`: void one locked check that fails now; the reason is one line. The replacement is a new check file of the sprint: it must fail in a clean copy of the plan commit with the sprint folder of the work tree, and state the level of the voided check or a stronger one. The lock keeps the void; `onus verify` and `onus ci` do not run the voided check and run the replacement; the evidence and `onus brief` list each void. Only the lead runs it |
 | `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook. With `--base <ref>`, a test file deleted, or given a test mark, since the plan commit is not tamper when the base has the head's content for it (a deleted file: the base does not have it either) and the plan commit does not: a merge of the base brought the change |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
 | `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. A locked check on a line `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no step, is not a failure, and one line names it as retired. The base goes to the test-file rule of `onus verify --base` for each sprint, also when the pull request touches two sprints or more. `onus ci --setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository |

@@ -1632,3 +1632,38 @@ lines; `SKILL.md` at 80 lines; a workflow file of the skill at 40 lines;
 `writer.md` at 40 lines; no new skill; no new dependency.
 
 This revision changes only this plan. Sprint M3 builds it.
+
+## Revision 14 (owner, chat, 2026-12-10): the void of a locked check
+
+Reason:
+
+- In the proof-v1 pilot on 0.23.0, the 4 failures of the onus arm had one
+  cause: a wrong assertion in a locked check. An edit is tamper, and
+  `onus lock --add` refuses a corrected check because it passes at the
+  head. The writer wrote a false BLOCKED.md, or kept the bug.
+
+The change:
+
+1. `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`
+   voids one locked check. The reason is one line, not empty. Only a
+   locked check that fails now, and is not voided, can be voided.
+2. The replacement is a new check file of the sprint. It must fail in a
+   clean copy of the plan commit, with the sprint folder as the work tree
+   has it. It states the level of the voided check, or a stronger one
+   (`surface`, then `test`, then `structure`). A refusal does not change
+   the lock.
+3. The lock keeps `voids`: the file, the reason, the replacement. A later
+   lock that removes or changes a void is tamper. The voided file stays
+   in `files` with its hash.
+4. `onus verify` does not run or count a voided check, and runs the
+   replacement. The evidence has a part "Voided checks". `onus brief`
+   shows each void in "Look at these", so the page is never "passed, safe
+   to merge".
+5. `onus ci` runs no voided check, also not in the copy of the plan
+   commit. A replacement that passes there is tamper.
+6. The writer does not void. A wrong check stays, and the writer names it
+   in BLOCKED.md. A new author subagent with no writer context decides;
+   the lead runs `--void`.
+
+The limits stay: `scripts/onus.mjs` at 360 lines; `SKILL.md` at 80 lines;
+`writer.md` at 40 lines; no new skill; no new dependency.

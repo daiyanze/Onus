@@ -271,7 +271,8 @@ export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, 
   if (work.skipped) return work;
   const lock = JSON.parse(readFileSync(lockFile, "utf8"));
   const start = Date.now();
-  const timed = [...lock.checks, ...(lock.added ?? [])].map((c) => {
+  const voided = new Set((lock.voids ?? []).map((v) => v.file)); // `onus lock --void`: a voided check does not run; its replacement does
+  const timed = [...lock.checks, ...(lock.added ?? []), ...(lock.voids ?? []).filter((v) => v.replace).map((v) => ({ file: v.replace }))].filter((c) => !voided.has(c.file)).map((c) => {
     const t = Date.now();
     const r = runCheck(dir, `acceptance/${sprint}/${c.file}`, timeoutMs);
     return { file: c.file, pass: r.pass, ms: Date.now() - t };

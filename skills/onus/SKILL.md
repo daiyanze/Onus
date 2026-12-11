@@ -48,9 +48,10 @@ proves nothing), and work without the lock and `onus verify` is not done.
    subagent tool, start it in a new session, as step 3 says. Only when
    neither way works: follow `writer.md` yourself.
 6. **Verify.** When the writer reports, run `onus verify <sprint>` yourself.
-7. **Again.** `onus verify` does not pass: continue the same writer where
-   the runtime can; give it the result line and the evidence file's path.
-   The writer was interrupted, or a new request: start a new writer.
+7. **Again.** `onus verify` does not pass: continue the same writer where the
+   runtime can; give it the result line and the evidence file's path. The writer was
+   interrupted, or a new request: start a new writer. A wrong check in BLOCKED.md: a
+   new author, no writer context, decides; the lead may `onus lock --void` it.
 8. **Merge.** Merge when you have the right and each status on the head
    commit is green; with the gate, that includes `onus / verify`. Else leave
    the PR open. Report with the Reply part of the workflow.
@@ -58,8 +59,7 @@ proves nothing), and work without the lock and `onus verify` is not done.
 ## The author's brief
 
 - You write the acceptance checks for one request: no work, no `onus lock`.
-- Write only in `acceptance/<sprint>/`. Put the request, word for word,
-  in `REQUEST.md`.
+- Write only in `acceptance/<sprint>/`: the request, word for word, in `REQUEST.md`.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
   (`.mjs`, `.sh` or `.py`). A helper file's name starts with no digit.
 - A check runs from the root of the repository; it does not run the whole
