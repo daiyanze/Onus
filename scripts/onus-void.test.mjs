@@ -10,7 +10,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { lock, verify } from "./onus.mjs";
-import { brief, chainFaults, ci, levelFault, liveChecks, voidCheck, voidLines } from "./onus-more.mjs";
+import { chainFaults, ci, levelFault, liveChecks, voidCheck, voidLines } from "./onus-more.mjs";
+import { brief } from "./onus-lead.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !k.startsWith("ONUS_")));

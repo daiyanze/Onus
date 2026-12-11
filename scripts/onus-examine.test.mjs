@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { DROP_WORDS, dropFinding, examine, examinePrompt } from "./onus-more.mjs";
+import { DROP_WORDS, dropFinding, examine, examinePrompt } from "./onus-lead.mjs";
 import { lock, verify } from "./onus.mjs";
 
 const quiet = () => {};

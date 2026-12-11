@@ -39,15 +39,15 @@ export function onusPrompt(task, rt) {
 }
 
 /** The files of the core that a `gate` or `examine` workspace gets. */
-const CORE = ["skills/onus", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs"];
-/** A part of the core that a method of an older ref does not have (onus-probe.mjs came in N2). */
-const LATER = ["scripts/onus-probe.mjs"];
+const CORE = ["skills/onus", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "scripts/onus-lead.mjs"];
+/** A part of the core that a method of an older ref does not have (onus-probe.mjs came in N2, onus-lead.mjs with the split of the core). */
+const LATER = ["scripts/onus-probe.mjs", "scripts/onus-lead.mjs"];
 
 /**
  * The plugin as it ships (`.claude-plugin/plugin.json`): its skills, its
  * scripts and its Stop hook. The arm `onus` gets these, and no `acceptance/`.
  */
-const PLUGIN = ["skills/onus", "skills/spec", "skills/petition", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "hooks/hooks.json", ".claude-plugin/plugin.json"];
+const PLUGIN = ["skills/onus", "skills/spec", "skills/petition", "scripts/onus.mjs", "scripts/onus-more.mjs", "scripts/onus-probe.mjs", "scripts/onus-lead.mjs", "hooks/hooks.json", ".claude-plugin/plugin.json"];
 
 /**
  * Extracts the method at `ref`: the core in `core/` (the skill `onus` and the
