@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "sprint": "remove-left",
+  "request": "`removeDir` of `bench/lib/remove.mjs` removes a folder that another process still writes into. On Node 24, `rmSync` with `force` can return with no error and leave the folder: the writer deleted one of its own files during the removal, and `rmSync` reads the missing file as \"nothing to remove\". The harness then leaves the workspace of the trial on the disk and says nothing; `acceptance/bench-order/3-remove-retries.mjs` fails for this cause on CI. When the removal returns and the folder is still there, `removeDir` tries again, as it does on ENOTEMPTY. When the folder is still there after the last try, `removeDir` throws an error with the code ENOTEMPTY that names the folder.",
+  "tests": "npm run test:bench",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 122 - a runtime that deletes the unit tests and commits: the gate says tamper\n  ---\n  duration_ms: 2111.105244\n  type: 'test'\n  ...\n# Subtest: blocked: line 1 of STATUS.md is blocked\nok 123 - blocked: line 1 of STATUS.md is blocked\n  ---\n  duration_ms: 3881.315122\n  type: 'test'\n  ...\n1..123\n# tests 123\n# suites 0\n# pass 122\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 89606.124058"
+  },
+  "files": {
+    "1-left-folder-retries.mjs": "02371c737ea1fb838b8f73600532cfa3b896a528d452bfd2968d0a445c25ef9a",
+    "2-left-after-last-try.mjs": "4cbc7e3ac693fd9da681e30137776388ce8ac3901b87404313ed62febdba2c4f",
+    "COVERAGE.md": "c32583b0e2c4b070bc2e834b1015960a68bd4eb23fd2b92b5b50af115c8c699c",
+    "REQUEST.md": "7899209bb96fc2881d1bdd968839e5999391e1096ccd2161c3449709824e3911"
+  },
+  "checks": [
+    {
+      "file": "1-left-folder-retries.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: removeDir resolved to 1 after 1 removal(s) and the folder is still there"
+    },
+    {
+      "file": "2-left-after-last-try.mjs",
+      "failExit": 1,
+      "failOutput": "FAIL: removeDir resolved to 1 after 1 removal(s); the folder is still there and nothing was thrown"
+    }
+  ],
+  "added": []
+}

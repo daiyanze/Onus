@@ -56,6 +56,18 @@ test("removeDir: when each of the `tries` tries fails, the error of the last try
   assert.equal(calls.length, 4);
 });
 
+test("removeDir: a removal that returns and leaves the folder is tried again; after the last try it is an ENOTEMPTY error", async (t) => {
+  const own = mkdtempSync(join(tmpdir(), "remove-test-"));
+  t.after(() => rmSync(own, { recursive: true, force: true }));
+  const ws = join(own, "ws");
+  mkdirSync(ws);
+  let calls = 0;
+  assert.equal(await removeDir(ws, { tries: 5, waitMs: 0, rm: (d, o) => { if (++calls >= 3) rmSync(d, o); } }), 3);
+  assert.equal(existsSync(ws), false);
+  mkdirSync(ws);
+  await assert.rejects(removeDir(ws, { tries: 4, waitMs: 0, rm: () => {} }), { code: "ENOTEMPTY", message: new RegExp("ws is still there") });
+});
+
 // The real race: whether the writer wins a try depends on the machine, so only the end state is asserted.
 test("removeDir: a folder that a detached writer still fills during the delete is removed, in one or more tries", async (t) => {
   const own = mkdtempSync(join(tmpdir(), "remove-test-"));
