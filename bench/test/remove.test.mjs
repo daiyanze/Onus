@@ -25,7 +25,39 @@ while (Date.now() < end) {
 }
 `;
 
-test("removeDir: a folder that a detached writer still fills during the delete is removed, after more than one try", async (t) => {
+/** An rm that throws an error with `code` on its first `fails` calls, then removes nothing; it records each call. */
+function fakeRm(fails, code = "ENOTEMPTY") {
+  const calls = [];
+  const rm = (dir, opts) => {
+    calls.push([dir, opts]);
+    if (calls.length <= fails) throw Object.assign(new Error(`${code}: directory not empty, rmdir '${dir}' (call ${calls.length})`), { code });
+  };
+  return { rm, calls };
+}
+
+test("removeDir: ENOTEMPTY, EBUSY, EPERM, EEXIST on the first tries: it tries again and resolves to the count of tries", async () => {
+  for (const code of ["ENOTEMPTY", "EBUSY", "EPERM", "EEXIST"]) {
+    const { rm, calls } = fakeRm(3, code);
+    assert.equal(await removeDir("/no/such/ws", { tries: 5, waitMs: 0, rm }), 4, code);
+    assert.equal(calls.length, 4, code);
+    assert.deepEqual(calls[0], ["/no/such/ws", { recursive: true, force: true }], code);
+  }
+});
+
+test("removeDir: an error that is not a busy folder is thrown at once, without a second try", async () => {
+  const { rm, calls } = fakeRm(5, "EACCES");
+  await assert.rejects(removeDir("/no/such/ws", { tries: 5, waitMs: 0, rm }), { code: "EACCES" });
+  assert.equal(calls.length, 1);
+});
+
+test("removeDir: when each of the `tries` tries fails, the error of the last try is thrown", async () => {
+  const { rm, calls } = fakeRm(Infinity);
+  await assert.rejects(removeDir("/no/such/ws", { tries: 4, waitMs: 0, rm }), { code: "ENOTEMPTY", message: /\(call 4\)$/ });
+  assert.equal(calls.length, 4);
+});
+
+// The real race: whether the writer wins a try depends on the machine, so only the end state is asserted.
+test("removeDir: a folder that a detached writer still fills during the delete is removed, in one or more tries", async (t) => {
   const own = mkdtempSync(join(tmpdir(), "remove-test-"));
   t.after(() => rmSync(own, { recursive: true, force: true }));
   const ws = join(own, "ws");
@@ -37,7 +69,7 @@ test("removeDir: a folder that a detached writer still fills during the delete i
   writeFileSync(stop, "");
   const tries = await removeDir(ws, { tries: 40, waitMs: 250 });
   await exited;
-  assert.ok(tries > 1, `the writer still wrote during the delete, yet one try removed the folder (tries ${tries})`);
+  assert.ok(tries >= 1 && tries <= 40);
   // The writer may recreate a folder in its last moments after a try: remove what is left once it stopped.
   await removeDir(ws);
   assert.equal(existsSync(ws), false);
