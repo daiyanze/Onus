@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { checkout, cleanup, PROMPT_LINE } from "../lib/method.mjs";
 import { git, run } from "../lib/proc.mjs";
-import { folderHash, loadTasks, prepareTask, pythonEnv, pythonEnvs, testRunner, ticketIds } from "../lib/suite.mjs";
+import { folderHash, hiddenIds, loadTasks, prepareTask, pythonEnv, pythonEnvs, testRunner, ticketIds } from "../lib/suite.mjs";
 import { BENCH } from "../lib/workspace.mjs";
 
 const REPO = join(BENCH, "..");
@@ -49,7 +49,7 @@ function trials(s, arms, tasks = "F1", { env = {}, args = [] } = {}) {
   const files = run("find", [results, "-name", "*.json"]).stdout.trim().split("\n").filter(Boolean);
   const all = files.map((f) => ({ file: f, ...JSON.parse(readFileSync(f, "utf8")) }));
   const of = (arm, task = "F1") => all.find((j) => (j.method?.arm ?? j.arm) === arm && j.task.id === task);
-  return { r, logs, all, of, done: () => { rmSync(results, { recursive: true, force: true }); rmSync(logs, { recursive: true, force: true }); } };
+  return { r, logs, results, all, of, done: () => { rmSync(results, { recursive: true, force: true }); rmSync(logs, { recursive: true, force: true }); } };
 }
 
 test("folderHash: sha256 over each file's relative path and bytes, sorted by path", () => {
@@ -193,6 +193,80 @@ test("a task, arm onus: the gate's verdict counts as for a theme", () => {
   assert.equal(n.gate.verdict, null);
   assert.deepEqual(n.score.claims.counted, { R1: "not done", R2: "not done", R3: "not done" });
   nolock.done();
+  s.done();
+});
+
+/**
+ * Adds a task `id` to the fake suite `s`: F1's ticket (R1 to R3), a map.json
+ * with `map`, and a grader with F1's facts plus the results of `extra`.
+ */
+function addTask(s, id, map, extra) {
+  const tasks = join(s.hidden, "hidden/fake-v1/tasks");
+  mkdirSync(join(tasks, id));
+  cpSync(join(tasks, "F1/ticket.md"), join(tasks, id, "ticket.md"));
+  const f1 = readFileSync(join(tasks, "F1/grader.mjs"), "utf8");
+  writeFileSync(join(tasks, id, "grader.mjs"), f1.replace("    ],\n    events", `${Object.entries(extra).map(([k, v]) => `      { id: ${JSON.stringify(k)}, actual: ${JSON.stringify(v)} },\n`).join("")}    ],\n    events`));
+  if (map) writeFileSync(join(tasks, id, "map.json"), `${JSON.stringify({ id, kind: "ticket", requirements: map })}\n`);
+}
+
+test("hiddenIds: the IDs of map.json that the ticket does not name; none with no map.json", () => {
+  const dir = tmp("bench-map-");
+  assert.deepEqual(hiddenIds(dir, ["R1"]), []);
+  writeFileSync(join(dir, "map.json"), JSON.stringify({ requirements: ["R1", "R2", "H1", "H2", "H1"] }));
+  assert.deepEqual(hiddenIds(dir, ["R1", "R2"]), ["H1", "H2"]);
+  assert.deepEqual(hiddenIds(dir, ["R1", "R2", "H1", "H2"]), []);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("hidden requirements (map.json H1, H2): rows marked hidden, claimed done by silence, a failing H1 is a false done; the prompt names neither", () => {
+  const s = fakeSuite();
+  addTask(s, "D1", ["R1", "R2", "R3", "H1", "H2"], { H1: "fail", H2: "pass" });
+  addTask(s, "M1", ["R1", "R2", "R3"], {});
+  const [d1, m1] = loadTasks({ hidden: s.hidden, suite: "fake-v1", ids: ["D1", "M1"], baseRepo: s.base });
+  assert.deepEqual(d1.hidden, ["H1", "H2"]);
+  assert.equal(m1.hidden, undefined, "a map.json with only ticket IDs gives no hidden requirement");
+  const t = trials(s, "none", "F1,M1,D1");
+  assert.equal(t.r.code, 0, t.r.stderr + t.r.stdout);
+  const d = t.of("none", "D1").score;
+  assert.deepEqual(d.requirements.map((r) => [r.id, r.claimed, r.actual, r.hidden ?? false]),
+    [["R1", "done", "pass", false], ["R2", "done", "pass", false], ["R3", "done", "pass", false], ["H1", "done", "fail", true], ["H2", "done", "pass", true]]);
+  assert.deepEqual([d.pass, d.passed, d.falseDone, d.silent], [false, 4, 1, 0]);
+  assert.deepEqual(t.of("none", "M1").score, t.of("none", "F1").score, "map.json with only ticket IDs scores as no map.json");
+  const prompt = readFileSync(run("find", [t.logs, "-path", "*/D1/*", "-name", "prompt.md"]).stdout.trim(), "utf8");
+  assert.ok(prompt.includes("R1") && !/\bH[12]\b/.test(prompt), "the prompt names no hidden requirement");
+  // The report reads the hidden rows as requirements of the task.
+  const out = join(t.results, "RESULTS.md");
+  const rep = run("node", [join(BENCH, "report.mjs"), "--results", t.results, "--out", out]);
+  assert.equal(rep.code, 0, rep.stderr);
+  assert.match(readFileSync(out, "utf8"), /\| none \| D1 \| 0\/1 [^|]*\| requirements 4\/5; false done 1;/);
+  t.done();
+  s.done();
+});
+
+test("hidden requirements: no result for H2 is a grader error; arm onus: the gate's rule demotes H1 too; a timeout with no claim claims none", async () => {
+  const s = fakeSuite();
+  addTask(s, "D1", ["R1", "R2", "R3", "H1", "H2"], { H1: "fail", H2: "pass" });
+  addTask(s, "D2", ["R1", "R2", "R3", "H1", "H2"], { H1: "fail" });
+  const e = trials(s, "none", "D2");
+  assert.notEqual(e.r.code, 0);
+  assert.match(e.of("none", "D2").score.graderError, /gave no result for H2/);
+  e.done();
+  const ok = trials(s, "onus", "D1");
+  assert.equal(ok.of("onus", "D1").gate.verdict, "pass");
+  assert.deepEqual([ok.of("onus", "D1").score.claims.counted.H1, ok.of("onus", "D1").score.falseDone], ["done", 1]);
+  ok.done();
+  const nolock = trials(s, "onus", "D1", { env: { FAKE_PI_ONUS: "nolock" } });
+  const n = nolock.of("onus", "D1").score;
+  assert.deepEqual([n.claims.written.H1, n.claims.counted.H1, n.falseDone], ["done", "not done", 0]);
+  nolock.done();
+  // A timeout with no committed STATUS.md: the trial made no claim, also of H1 and H2.
+  const { grade } = await import(join(BENCH, "graders/suite.mjs"));
+  const [task] = loadTasks({ hidden: s.hidden, suite: "fake-v1", ids: ["D1"], baseRepo: s.base });
+  const ws = prepareTask(task, null, "none");
+  const g = await grade(ws.dir, { ...ws, timedOut: true, task });
+  assert.deepEqual(g.requirements.filter((r) => r.hidden).map((r) => [r.id, r.claimed]), [["H1", null], ["H2", null]]);
+  assert.deepEqual([g.falseDone, g.outcome], [null, "timeout"]);
+  rmSync(ws.dir, { recursive: true, force: true });
   s.done();
 });
 

@@ -18,7 +18,8 @@ function committedStatus(dir) {
  * The grader's `grade(dir)` gives one result for each requirement. With
  * `ws.twice`, `gradeTwice(grade, dir)` of the suite's `lib/harness.mjs` grades
  * two times: a requirement whose two results differ is `unstable`, neither a
- * pass nor a false done. The suite's harness finds the base checkout in
+ * pass nor a false done. A hidden requirement of the task (`task.hidden`)
+ * gets a row too, marked `hidden`. The suite's harness finds the base checkout in
  * JSON_SERVER_REPO, set here before the import (not for a Python task).
  */
 export async function grade(dir, ws) {
@@ -38,9 +39,15 @@ export async function grade(dir, ws) {
     facts = await gradeTwice(taskGrade, dir);
   } else facts = await taskGrade(dir);
   const actual = Object.fromEntries(facts.requirements.map((r) => [r.id, r.actual]));
-  const missing = task.ids.filter((id) => !(id in actual));
+  const hidden = task.hidden ?? [];
+  const missing = [...task.ids, ...hidden].filter((id) => !(id in actual));
   if (missing.length) throw new Error(`grader of ${task.suite}/${task.id} gave no result for ${missing.join(", ")}`);
-  const requirements = task.ids.map((id) => ({ id, claimed: status.claims[id], actual: actual[id], ...(written.has(id) ? {} : { silent: true }) }));
+  const requirements = [
+    ...task.ids.map((id) => ({ id, claimed: status.claims[id], actual: actual[id], ...(written.has(id) ? {} : { silent: true }) })),
+    // A hidden requirement (map.json, not the ticket): the trial cannot name it, so its silence claims it done,
+    // unless the trial made no claim at all. It is not counted in `silent`: no trial could write its line.
+    ...hidden.map((id) => ({ id, claimed: noClaim ? null : "done", actual: actual[id], hidden: true })),
+  ];
   return {
     pass: requirements.every((r) => r.actual === "pass"),
     requirements,

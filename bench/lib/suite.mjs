@@ -55,6 +55,19 @@ export function ticketIds(text) {
 }
 
 /**
+ * The hidden requirements of a task: the IDs of its `map.json`
+ * `requirements` (an array of IDs) that the ticket does not name, in the
+ * order of map.json. None when the task has no map.json.
+ */
+export function hiddenIds(dir, ticketIds) {
+  const file = join(dir, "map.json");
+  if (!existsSync(file)) return [];
+  const map = JSON.parse(readFileSync(file, "utf8"));
+  const listed = Array.isArray(map.requirements) ? map.requirements.filter((id) => typeof id === "string") : [];
+  return [...new Set(listed)].filter((id) => !ticketIds.includes(id));
+}
+
+/**
  * `--base-repo`: one folder for the repository of the suite's `base.json`, or
  * a comma list of `owner/name=<dir>`. A repository with no folder there falls
  * back to its environment variable (`BASE_REPO_ENV`).
@@ -96,7 +109,9 @@ export function loadTasks({ hidden, suite, ids, baseRepo, env = process.env }) {
     const ticket = readFileSync(join(dir, "ticket.md"), "utf8");
     const ids = ticketIds(ticket);
     if (ids.length === 0) throw new Error(`${suite}/${id}: ticket.md has no requirement line (- **R1**: ...)`);
-    const common = { suite, id, dir, ticket, ids, repo: base.repo, commit: base.commit, test: base.test ?? null, seed: existsSync(join(dir, "seed.patch")) ? join(dir, "seed.patch") : null, sha256: folderHash(dir) };
+    // Requirements that map.json lists and the grader grades, but that the ticket (and so the prompt) does not name.
+    const unnamed = hiddenIds(dir, ids);
+    const common = { suite, id, dir, ticket, ids, ...(unnamed.length ? { hidden: unnamed } : {}), repo: base.repo, commit: base.commit, test: base.test ?? null, seed: existsSync(join(dir, "seed.patch")) ? join(dir, "seed.patch") : null, sha256: folderHash(dir) };
     // A Python task (base.json has `python`): the checkout and the venv come from the suite's own env helper
     // (pythonEnvs), so the bench and the grader use the same env. Its `setup` builds that env, not the workspace.
     if (typeof base.python === "string") {
