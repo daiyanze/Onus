@@ -13,7 +13,8 @@
     "3-docs.mjs": "f05d8dcf10f10a4e6e38527dfc76402d53abf48342f7c6be1da7bae370005040",
     "COVERAGE.md": "718538272a114edde7dfde8d603f0a5c5419e4eae7db6065b8d139a466afb1db",
     "REQUEST.md": "78515274b031eedb093a48b33991af64a10457e6d5bf37bd956e85910e53d34e",
-    "lib.mjs": "5104117d040f9bfcb1709aaa1350a3f3dbf031370abe3d3ae56206fca8fb326e"
+    "lib.mjs": "5104117d040f9bfcb1709aaa1350a3f3dbf031370abe3d3ae56206fca8fb326e",
+    "4-replace-passing.mjs": "1490970e203c79b1576006405cca2da77acc28cde49cd2f2a8f5cc1ca8305175"
   },
   "checks": [
     {
@@ -32,5 +33,16 @@
       "failOutput": "not met: the row of `onus lock` in docs/reference.md has no sentence with \"passes\" and `--replace`: a check that passes can be replaced"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "2-replace-passing.mjs",
+      "reason": "its fixture leaves the two refused replacement files in the sprint folder, so onus verify says tamper for files that are not locked",
+      "voidExit": 1,
+      "voidOutput": "not met: onus verify after the replacement: exit 2: verify: tamper, 0 of 0 checks pass. Evidence: evidence/s1.md\ntamper: not locked: 5-early.mjs (add a check with --add)\ntamper: not locked: 6-weak.mjs (add a check with --add)",
+      "replace": "4-replace-passing.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus lock s1 --void 2-hello.mjs --reason ... --replace 7-greeting.mjs, for a check that passes: exit 1: onus: 2-hello.mjs passes now. A check that passes needs no void."
+    }
+  ]
 }
