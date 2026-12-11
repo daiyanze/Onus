@@ -1,9 +1,9 @@
 # Evidence: replace-passing
 
-**pass** · 3 of 3 checks pass · head 8c14c3e · plan c4112e3 · lock 50b522edafc3
-2026-12-11T13:16:45.384Z · onus 0.24.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 3 of 3 checks pass · head da8990b · plan c4112e3 · lock 50b522edafc3
+2026-12-11T13:23:36.468Z · onus 0.24.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `0c5f5336e82e2744e7d69d0f0fba3ab8fa41a5f3`
+Work state (git tree): `ecc6a43f9bb8d1510c0e7d108f6ec7df24a7e5a4`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 2 surface, 0 test, 1 structure.
 
