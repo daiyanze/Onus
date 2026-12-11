@@ -1,33 +1,44 @@
 # Plan: two entries, `/onus` and `/onus omni` (sprint M4)
 
-Status: **draft**, 2026-12-08. Asked by the owner in chat (2026-12-08).
-Not built. Sprint M4 comes after sprint M3 and ships as 0.24.0. When it
-starts, it writes this plan into `assurance-layer.md` as revision 14
-(revision 12 is M1 and M2; M3 writes revision 13).
-Source: `main` at `88dfa61`, v0.20.0. "Where acceptance is forced": `main` at
-`59f97e7`, v0.21.0.
+Status: **draft**, 2026-12-08, changed 2026-12-11. Asked by the owner in
+chat (2026-12-08). Not built. Sprint M4 comes after sprint M3 and ships as
+0.24.0. When it starts, it writes this plan into `assurance-layer.md` as
+revision 15 (revision 12 is M1 and M2, revision 13 is M3, revision 14 is
+the void of a locked check, PR #408).
+Source: `main` at `acd27be`, v0.23.0 (M3 and the void are in `main`).
 
 ## The change
 
 | Entry | What it does | Who does the work |
 | --- | --- | --- |
-| `/onus "<request>"` | Acceptance only: the branch, the author's checks, `onus lock`, the plan commit. Then the turn ends. It sets a rule for the session: each later task is accepted in the same way, and ends with `onus verify` and a report | Another skill (for example pstack) or `/goal`, in a later turn or beside `/onus` |
+| `/onus "<request>"` | Acceptance only: the branch, the author's checks, `onus lock`, the plan commit. Then the session goes on with the work, and the Stop hook keeps it on the work until `onus verify` passes or the work is `blocked`. It sets a rule for the session: each later task is accepted in the same way, and ends with `onus verify` and a report | The session itself, or the skill the person names (for example pstack). Onus starts no writer |
 | `/onus omni "<request>"` | All that `/onus` does today: the above, and the lead and writer, the continue of the writer, the merge | The writer subagent of Onus |
 
-`/onus` says what "done" is and proves it. It works with other skills
-and does no work itself. `/onus omni` also does the work.
+`/onus` says what "done" is and proves it. It works with other skills.
+Onus does no work itself: it starts no writer, it has no lead and it does
+not merge. The session that ran `/onus` does the work, with the skill the
+person names, under the Stop hook. `/onus omni` also gives the work to
+the writer of Onus.
 
-With `/goal`: a person who gives `/goal` and `/onus` together wants the
-work to go on. `/onus` locks the checks, and the goal keeps the session
-on the work until `onus verify` passes. The loop comes from `/goal`, not
-from Onus.
+The loop: in Claude Code the Stop hook keeps the session on the work
+(owner, chat, 2026-12-11: "交给 hook 接着推"). `/goal` is not needed for
+that. A runtime with no Stop hook (Codex, Pi) has only the words of
+"Hand over": they say the same thing as the hook, so the session goes on
+there too.
 
 ## Why it can work
 
 - The Stop hook acts only on a branch `onus/<sprint>`
   (`hooks/hooks.json`) **[F]**. When `/onus` makes the branch and locks
   the checks, the session cannot stop while a check fails, whoever does
-  the work.
+  the work. With a lock it ends with exit 2 at each stop, also when
+  `stop_hook_active` is true (`scripts/onus.mjs`, `verify --hook`)
+  **[F]**. So a turn that ends right after the lock is not possible: the
+  checks fail at the lock. This is why `/onus` goes on with the work.
+- The hook lets the session stop at `pass` or `blocked` **[F]**. After 5
+  runs with the same state, `onus verify` gives `blocked` ("no
+  progress", `NO_PROGRESS`) **[F]**, so the hook cannot hold a session
+  for ever.
 - `onus verify`, the tamper rules and the gate do not need the writer
   **[F]**.
 - So the change is in the skill's text and its files. Two small changes
@@ -37,14 +48,23 @@ from Onus.
 
 1. `skills/onus/SKILL.md` keeps steps 1 to 4 (branch, workflow, author,
    lock) and the part "The author's brief". A new step, "Hand over":
-   - Do not start the work. Say the branch, the checks and the command
-     that proves done, then end the turn. When a goal (`/goal`) is set
-     in the session, go on with the work under the goal.
+   - Start no writer. Say the branch, the checks and the command that
+     proves done. Then go on with the work, yourself or with the skill
+     the person named, until `onus verify <sprint>` prints `pass`, or
+     write `acceptance/<sprint>/BLOCKED.md`. The Stop hook holds you to
+     this; with no hook, these words do.
    - The rule for the rest of the session: the work is on a branch that
      holds the plan commit (`onus/<sprint>`, or a branch or a worktree
-     that another skill makes from it); nobody changes
+     that another skill makes from it); the work does not change
      `acceptance/<sprint>/`; the work is done only when
      `onus verify <sprint>` prints `pass`.
+   - A check that is wrong: whoever does the work never voids it and
+     never edits it. Write BLOCKED.md that names it (the hook then lets
+     the session stop). A new author subagent, with no context of the
+     work, reads the check and BLOCKED.md and decides. Only when it says
+     the check is wrong does the session run `onus lock <sprint> --void`
+     with its reason and its replacement (revision 14). This and
+     `onus lock --add` are the only changes of `acceptance/<sprint>/`.
    - Each later task in the session is accepted in the same way: steps
      1 to 4 for it first (its own `<sprint>`), then the work, then
      `onus verify`.
@@ -52,8 +72,9 @@ from Onus.
      the path of the evidence, and the page of `onus brief` first in the
      PR body.
 2. A new file `skills/onus/omni.md`, beside `SKILL.md` as `writer.md` is.
-   It holds steps 5 to 8 of today (writer, verify, again, merge), with
-   no change of meaning. `SKILL.md` says: when the request starts with
+   It holds steps 5 to 8 of `SKILL.md` as they are in `main` at the start
+   of M4 (writer, verify, again, merge; step 7 holds the void words of
+   revision 14), with no change of meaning. `SKILL.md` says: when the request starts with
    the word `omni`, do steps 1 to 4, then follow `omni.md` in the place
    of "Hand over".
 3. No new skill: one skill, two entries by the first word.
@@ -63,7 +84,12 @@ from Onus.
    that names `/onus`, the two READMEs, `docs/reference.md` and the
    skill's description. Each names both entries and says that `/onus`
    changed in 0.24.0.
-6. Limits as before: `SKILL.md` 80 lines; `omni.md`, `writer.md` and a
+6. The text of the scripts that names the writer, so that it is true
+   for both entries: the message `UNSTARTED` of the Stop hook
+   (`scripts/onus-more.mjs`) lists "the writer" as a step, and the next
+   step of `onus status` says "continue the writer of …". Each says the
+   writer only for `/onus omni`. These are words, not rules of a script.
+7. Limits as before: `SKILL.md` 80 lines; `omni.md`, `writer.md` and a
    workflow file 40 lines; `scripts/onus.mjs` 360 lines.
 
 ## Where acceptance is forced
@@ -99,11 +125,20 @@ Two changes in the scripts, for both entries:
 
 1. The Stop hook (`onus verify --hook`, `scripts/onus.mjs`) finds its
    sprint in this order: `$ONUS_SPRINT`; the branch `onus/<sprint>`;
-   then each lock in the tree of the head that the trunk does not have
-   and that has no evidence with `pass`. So the hook also holds on a
-   branch or a worktree that another skill makes from the plan commit.
-   Measured in a fixture: today the hook ends with exit 0 on such a
-   branch **[F]**. `hooks/hooks.json` says the new rule.
+   then each lock in the tree of the head that the trunk does not have,
+   that has no evidence with `pass`, and that this session locked. So the
+   hook also holds on a branch or a worktree that another skill makes
+   from the plan commit. Measured in a fixture: today the hook ends with
+   exit 0 on such a branch **[F]**. `hooks/hooks.json` says the new rule.
+   - "This session locked": the hook's input names the transcript of
+     the session, as it does today for `UNSTARTED` **[F]**. A sprint
+     counts when the transcript holds the command `onus lock <sprint>`.
+     With no transcript, the hook reads only `$ONUS_SPRINT` and the
+     branch. Why: a sprint that a person left on a branch, with no
+     `pass`, must not hold every later session on that branch, also a
+     session that does not use Onus.
+   - More than one such lock: the hook verifies each, and gives the
+     result of the first that does not pass or is not `blocked`.
 2. `onus ci --require-sprint`, when it fails because there is no sprint,
    prints why and how to repair it (today it prints only
    `ci: fail, 0 sprints` **[F]**). The repair needs no new work: make a branch
@@ -136,21 +171,27 @@ Each place that measures or builds with the full flow must say
   other reason gets a line marked "not approved", named first in the
   sprint note.
 
-- **`/onus` does not do the work** (owner, chat, 2026-12-08). It gives
-  the acceptance to other skills. Only `/onus omni` goes on with the
-  work. With `/goal` and `/onus` together, the goal goes on with it.
-  Each later task in the session is accepted in the same way and ends
-  with a report.
+- **The Stop hook keeps `/onus` on the work** (owner, chat,
+  2026-12-11: "交给 hook 接着推"). This takes the place of "the turn ends
+  after the lock" (owner, chat, 2026-12-08), which the hook does not
+  allow. `/onus` gives the acceptance to other skills and starts no
+  writer; the session does the work under the hook. Only `/onus omni`
+  starts the writer of Onus. `/goal` is not needed for the loop. Each
+  later task in the session is accepted in the same way and ends with a
+  report.
 
 ## Rules, written now
 
 | What | Result | Then |
 | --- | --- | --- |
 | A fixture run of `/onus` | A writer subagent starts | M4 is not done |
-| `omni.md` against steps 5 to 8 of today, line by line | A line changes its meaning | Put the old words back |
+| `omni.md` against steps 5 to 8 of `main` at the start of M4, line by line | A line changes its meaning | Put the old words back |
 | A real run: `/onus`, then a session that writes no code | The Stop hook lets it stop | Fix this first; build nothing more |
+| A real run: `/onus` in Claude Code | The words of "Hand over" tell the session to stop while the hook holds it | The words and the hook must say the same; fix the words |
+| A fixture: a run of `/onus` meets a wrong locked check | The session voids or edits the check with no new author | "Hand over" fails; fix it first |
+| A fixture: a branch that is not `onus/<sprint>`, with a lock that fails, which this session did not lock | `onus verify --hook` ends with exit 2 | M4 is not done |
 | A real run: `/onus`, then a second task in the same session | The second task has no lock or no report | The words of "Hand over" fail; fix them first |
-| A fixture: a branch that is not `onus/<sprint>`, made from the plan commit, with a locked check that fails | `onus verify --hook` ends with exit 0 | M4 is not done |
+| A fixture: a branch that is not `onus/<sprint>`, made from the plan commit, with a locked check that fails, locked in this session | `onus verify --hook` ends with exit 0 | M4 is not done |
 | A fixture: `onus ci --require-sprint` on work with no sprint | No line says how to repair it | M4 is not done |
 
 What no script proves, with `require-sprint` off: that a later task of
@@ -166,6 +207,13 @@ What no script can stop, in each case:
 - Work that does not go through git, for example a deploy from the
   session.
 - A repository with no required status check.
+
+## Other text to bring in line
+
+- `docs/plans/roadmap.md`, "M4 — Ready for outside users", item 28 is
+  "One entry, `/onus`". That M4 is not this sprint M4, and item 28 is
+  the opposite of this plan. The roadmap says that item 28 is replaced
+  by this plan, or its milestone gets another name.
 
 ## Not in M4
 
