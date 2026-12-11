@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { LEVELS, levelLines, statedLevel } from "./onus-more.mjs";
+import { LEVELS, checkPlace, levelLines, statedLevel } from "./onus-more.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !k.startsWith("ONUS_") && !k.startsWith("NODE_TEST")));
@@ -180,4 +180,16 @@ test("level: when each check is a structure check, the first part of the evidenc
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("checkPlace: the cwd and the env that a check states in its first 5 lines; a cwd out of the repository is a fault", () => {
+  const root = mkdtempSync(join(tmpdir(), "onus-place-"));
+  try {
+    const put = (text) => { writeFileSync(join(root, "c.sh"), text); return checkPlace(root, "c.sh"); };
+    assert.deepEqual(put("echo hi\n"), { cwd: root, env: {}, fault: null });
+    assert.deepEqual(put("# level: surface\n# cwd: lib\n# env: A=1\n#  ENV: B=$ONUS_ROOT/x y \n"), { cwd: join(root, "lib"), env: { A: "1", B: `${root}/x y` }, fault: null });
+    assert.deepEqual(put("// cwd: .\n// env: no value\n"), { cwd: root, env: {}, fault: null });
+    assert.equal(put("a\nb\nc\nd\ne\n# cwd: lib\n").cwd, root);
+    for (const out of ["..", "lib/../..", "/tmp"]) assert.match(put(`# cwd: ${out}\n`).fault, /is not in the repository/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

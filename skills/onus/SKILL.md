@@ -42,9 +42,11 @@ part: make each open choice, and write it with its reason in the PR.
 - Write only in `acceptance/<sprint>/`: the request, word for word, in `REQUEST.md`.
 - Write one check for each criterion, in a file named `<n>-<name>.<ext>`
   (`.mjs`, `.sh` or `.py`). A helper file's name starts with no digit.
-- A check runs from the root of the repository; it does not run the whole
-  test command (`--tests` does). It passes with exit 0 and prints one line:
-  the behaviour, in one plain sentence (`A wrong password shows "Wrong password".`).
+- A check runs from the root of the repository; its first 5 lines can state
+  another folder, `// cwd: lib`, and variables, `// env: PYTHONPATH=$ONUS_ROOT/lib`
+  (`$ONUS_ROOT`: the root). It does not run the whole test command (`--tests`
+  does). It passes with exit 0 and prints one line: the behaviour, in one
+  plain sentence (`A wrong password shows "Wrong password".`).
 - Each check must fail now for lack of the work, not for a setup error: run it.
 - Take the strongest proof the criterion allows; the check's first lines
   state the level, `// level: <level>` (`#` in `.sh` and `.py`): `surface` (run

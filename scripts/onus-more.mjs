@@ -119,6 +119,7 @@ export function session(root, sprint) {
 export function refusal(r) {
   if (r.exit === "timeout") return "timeout";
   if (r.exit === "error") return "cannot start";
+  if (r.exit === "cwd") return r.output;
   if (typeof r.exit === "string" && r.exit.startsWith("SIG")) return "signal";
   return r.exit === "no result" ? "no output" : null;
 }
@@ -337,6 +338,25 @@ export function statedLevel(text) {
     if (m) return m[1].toLowerCase();
   }
   return null;
+}
+
+/**
+ * Where and with what a check runs, from its first lines: `// cwd: <folder>` (a folder of the repository, relative to
+ * its root) and `// env: NAME=value` (one line for each variable; `$ONUS_ROOT` in a value is the root). `fault`: the
+ * cwd is not in the repository.
+ */
+export function checkPlace(root, file) {
+  const place = { cwd: root, env: {}, fault: null };
+  const rows = existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8").split("\n").slice(0, LEVEL_LINES) : [];
+  for (const row of rows) {
+    const m = /^\s*(?:#|\/\/|--|;)\s*(cwd|env):\s*(.*?)\s*$/i.exec(row);
+    if (!m) continue;
+    const env = /^([A-Za-z_]\w*)=(.*)$/.exec(m[2]);
+    if (m[1].toLowerCase() === "env") { if (env) place.env[env[1]] = env[2].replaceAll("$ONUS_ROOT", root); continue; }
+    place.cwd = resolve(root, m[2]);
+    if (place.cwd !== root && !place.cwd.startsWith(`${root}/`)) place.fault = `the cwd ${m[2]} is not in the repository`;
+  }
+  return place;
 }
 
 /** The word that a check file states as its level, or null. */

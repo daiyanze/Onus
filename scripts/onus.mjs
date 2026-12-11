@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, liveChecks, voidCheck, voidLines, coverage, diffSize, earlyWork, fromBase, levelLines, statusPaths, unquote, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, checkPlace, liveChecks, voidCheck, voidLines, coverage, diffSize, earlyWork, fromBase, levelLines, statusPaths, unquote, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
@@ -58,11 +58,12 @@ function walk(root, dir, prefix = "") {
   return out.sort();
 }
 
-/** Run one check. It passes only with exit 0 and some output: silence proves nothing. `ms`: the time it took. */
+/** Run one check, from its stated cwd and with its stated env (`checkPlace`). It passes only with exit 0 and some output: silence proves nothing. `ms`: the time it took. */
 export function runCheck(root, file, timeoutMs, pictures = "") {
   const runner = RUNNERS[extname(file)] ?? [];
-  const [cmd, ...args] = [...runner, runner.length ? file : `./${file}`];
-  const start = Date.now(), r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } }), ms = Date.now() - start;
+  const place = checkPlace(root, file), [cmd, ...args] = [...runner, place.cwd === root ? (runner.length ? file : `./${file}`) : join(root, file)];
+  if (place.fault) return { exit: "cwd", output: place.fault, pass: false, ms: 0 };
+  const start = Date.now(), r = spawnSync(cmd, args, { cwd: place.cwd, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ...place.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } }), ms = Date.now() - start;
   const output = tail(`${r.stdout ?? ""}${r.stderr ?? ""}`);
   const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
   const silent = exit === 0 && output.trim() === "";
