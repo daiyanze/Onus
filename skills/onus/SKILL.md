@@ -21,7 +21,10 @@ part: make each open choice, and write it with its reason in the PR.
 3. **Lock.** Run `onus lock <sprint> --tests "<test command>"`, or `--no-tests` when the project
    has none. When it refuses a check, correct the check and lock again. Commit
    `acceptance/<sprint>/` alone: the plan commit. A later criterion is a new check:
-   `onus lock <sprint> --add <file>` adds it.
+   `onus lock <sprint> --add <file>` adds it. Add `--confirm` to the lock when the person asked to
+   see the checks first, or when the request is large or not clear: show the list that it prints
+   to the person and stop. After the person's answer, run
+   `onus lock <sprint> --confirmed "<the person's words>"`, then make the plan commit.
 4. **Work.** Do the work in small commits after the plan commit. Do not edit a locked check.
 5. **Verify.** Commit the work, then run `onus verify <sprint>`. Correct the work and run it again,
    until it passes. Then commit `evidence/<sprint>.md`.

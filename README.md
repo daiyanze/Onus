@@ -94,7 +94,7 @@ flowchart TD
   V -- blocked --> B["Stop and report what blocked the work"]
 ```
 
-1. **Define.** Before it designs the work, the agent writes one runnable check for each criterion of your request, and a list of what its checks do not cover. The same session writes the checks and the work; what separates them is the order, which the next step fixes. No person is involved unless you choose to read the checks. With the skill `lead`, a subagent with no context from the work writes the checks instead; that costs several times more.
+1. **Define.** Before it designs the work, the agent writes one runnable check for each criterion of your request, and a list of what its checks do not cover. The same session writes the checks and the work; what separates them is the order, which the next step fixes. No person is involved unless you choose to read the checks. To see them before the work starts, ask for it: the agent freezes them with `onus lock --confirm`, shows you the list, and waits for your answer. With the skill `lead`, a subagent with no context from the work writes the checks instead; that costs several times more.
 2. **Freeze.** Each check must fail before the work, on its own and with an exit code, so a check that already passes is refused. The checks and a hash of each one go into a single commit before any work starts.
 3. **Implement.** Your agent does the work with the tools and skills it already has. It is told not to edit a check.
 4. **Verify.** A script runs every frozen check and your project's tests, then writes the evidence file. A check that was changed, a test that was deleted or a `skip` that was added fails the run. On the agent's own machine this means a change to a frozen check is detected, not prevented.
