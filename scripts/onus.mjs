@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Onus core: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
 //   onus lock <sprint> --tests "<command>" | --no-tests [--symptom "<text>"] [--removes <path>] [--approach <name>] [--keep <file>] [--workflow <name>]   each check must fail now; a kept one (refactor) must pass
-//   onus lock <sprint> --add <file>            add one check; it must fail now
-//   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]
-//   onus verify --hook                         for a Stop hook: the sprint is $ONUS_SPRINT or the branch onus/<sprint>
+//   onus lock <sprint> --add <file>            add one check; it must fail now. --void <file> --reason "<text>" [--replace <file>]: onus-more.mjs
+//   onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence] [--fresh]   a state that passed before runs nothing again; --fresh runs all
+//   onus verify --hook                         for a Stop hook: the sprint is $ONUS_SPRINT or the branch onus/<sprint>;
+//                                              with no lock, it stops once a turn that /onus started
 //   onus run <sprint> --start "<command>" --continue "<command>" [--prompt <file>] [--max <n>]
 // The gate of a pull request (`onus ci`) and the additions are in onus-more.mjs.
 // A sprint lives in acceptance/<sprint>/: REQUEST.md (the owner's words), checks named <n>-<name>.<ext>, helper files,
@@ -13,14 +14,14 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, coverage, diffSize, levelLines, lockRules, sizeLine, planWorkflowFaults, STATUS, refuse, runLog, runTests, session, workState } from "./onus-more.mjs";
+import { fileURLToPath } from "node:url"; import { atLockLine, chainFaults, checkPlace, liveChecks, namedPaths, namedTests, testFileFaults, testFileLines, withTests, voidCheck, voidLines, coverage, diffSize, earlyWork, fromBase, levelLines, statusPaths, unquote, lockRules, sizeLine, passedBefore, planWorkflowFaults, SAME_STATE, stateLine, STATUS, refuse, runLog, runTests, runTimes, session, unstarted, workState } from "./onus-more.mjs";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
 /** Lines of output kept for each run of a check. */
 const TAIL = 20;
 /** Runs in a row with the same failing set before the run stops. */
 export const NO_PROGRESS = 5;
-const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
+export const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
 /** A line that switches tests off or narrows the run. */
 const TEST_MARK = /\.(skip|only|todo)\b|\bx(it|describe)\(|@pytest\.mark\.skip|\bt\.Skip\(/;
@@ -33,6 +34,12 @@ export const tail = (text) => text.trimEnd().split("\n").slice(-TAIL).join("\n")
 export const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
 export const tryGit = (root, ...args) => { try { return git(root, ...args); } catch { return null; } };
 export const lines = (text) => (text ? text.split("\n").filter(Boolean) : []);
+/** The entries of a NUL-separated git listing (-z): real paths, never quoted, whatever core.quotePath says. */
+export const entries = (text) => (text ? text.split("\0").filter(Boolean) : []);
+/** The file paths that a git command lists, as they are: `-z` goes right after the command (`ls-files`, `diff`, ...). */
+export const gitPaths = (root, command, ...args) => entries(git(root, command, "-z", ...args));
+/** As gitPaths; null when git fails. */
+export const tryPaths = (root, command, ...args) => { const out = tryGit(root, command, "-z", ...args); return out === null ? null : entries(out); };
 export const sprintDir = (sprint) => `acceptance/${sprint}`;
 const isCheck = (rel) => /^\d+-[^/]+$/.test(rel);
 
@@ -51,15 +58,16 @@ function walk(root, dir, prefix = "") {
   return out.sort();
 }
 
-/** Run one check. It passes only with exit 0 and some output: silence proves nothing. */
+/** Run one check, from its stated cwd and with its stated env (`checkPlace`). It passes only with exit 0 and some output: silence proves nothing. `ms`: the time it took. */
 export function runCheck(root, file, timeoutMs, pictures = "") {
   const runner = RUNNERS[extname(file)] ?? [];
-  const [cmd, ...args] = [...runner, runner.length ? file : `./${file}`];
-  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } });
+  const place = checkPlace(root, file), [cmd, ...args] = [...runner, place.cwd === root ? (runner.length ? file : `./${file}`) : join(root, file)];
+  if (place.fault) return { exit: "cwd", output: place.fault, pass: false, ms: 0 };
+  const start = Date.now(), r = spawnSync(cmd, args, { cwd: place.cwd, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, ...place.env, ONUS_ROOT: root, ONUS_PICTURES: pictures } }), ms = Date.now() - start;
   const output = tail(`${r.stdout ?? ""}${r.stderr ?? ""}`);
   const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
   const silent = exit === 0 && output.trim() === "";
-  return { exit: silent ? "no result" : exit, output, pass: exit === 0 && !silent };
+  return { exit: silent ? "no result" : exit, output, pass: exit === 0 && !silent, ms };
 }
 
 function readLock(root, sprint) {
@@ -79,7 +87,7 @@ export function lock(root, sprint, { tests = null, symptom = null, removes = [],
   const dir = sprintDir(sprint);
   if (!existsSync(join(root, dir, "REQUEST.md"))) throw new Stop(`no ${dir}/REQUEST.md: the owner's request, word for word`);
   if (readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again.`);
-  if (approach && ![join(root, ".onus", "approaches"), join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "approaches")].some((d) => existsSync(join(d, `${approach}.md`)))) throw new Stop(`no approach ${approach} in .onus/approaches/ or in the shipped approaches`);
+  if (approach && ![join(root, ".onus", "approaches"), join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "lead", "approaches")].some((d) => existsSync(join(d, `${approach}.md`)))) throw new Stop(`no approach ${approach} in .onus/approaches/ or in the shipped approaches`);
   const names = walk(root, dir).filter((f) => !UNLOCKED.has(f));
   const checkFiles = names.filter(isCheck);
   if (!checkFiles.length) throw new Stop(`no check in ${dir}: name each one <n>-<name>.<ext>`);
@@ -87,7 +95,7 @@ export function lock(root, sprint, { tests = null, symptom = null, removes = [],
     const r = refuse(file, runCheck(root, `${dir}/${file}`, timeoutMs));
     // A kept check (`--keep`, the approach refactor) is the one that must pass now; the rules are in onus-more.mjs.
     if (r.pass !== keep.includes(file)) throw new Stop(r.pass ? `${file} passes before the work. A check must fail now.` : `${file} fails now. A kept check must pass before the work.`);
-    return { file, ...(r.pass ? { keep: true } : {}), failExit: r.exit, failOutput: r.output };
+    return { file, ...(r.pass ? { keep: true } : {}), failExit: r.exit, failOutput: r.output, ...namedTests(root, sprint, file) };
   });
   // A bug's check must fail with the reported symptom, not with a setup error.
   if (symptom && !checks.some((c) => c.failOutput.includes(symptom))) throw new Stop(`no check fails with the symptom "${symptom}". A check must show the bug itself.`);
@@ -112,12 +120,12 @@ export function addCheck(root, sprint, file, { timeoutMs = 120_000 } = {}) {
     throw new Stop(`${file} passes now. A new check must fail at the current work. Dropped.`);
   }
   current.files[file] = sha(readFileSync(join(root, dir, file)));
-  current.added.push({ file, failExit: r.exit, failOutput: r.output });
+  current.added.push({ file, failExit: r.exit, failOutput: r.output, ...namedTests(root, sprint, file, current) });
   return { id: writeLock(root, sprint, current), checks: current.checks.length + current.added.length };
 }
 
 /** Everything that shows the checks, the lock or the tests were changed. */
-function tamper(root, sprint, current, { base }) {
+function tamper(root, sprint, current, { base, merged = base }) {
   const dir = sprintDir(sprint);
   const found = [];
   // The lock chain (onus-more.mjs): each version of the lock since the plan commit, then this one, continues the one before it.
@@ -125,12 +133,8 @@ function tamper(root, sprint, current, { base }) {
   if (!chain) return { plan: null, found: ["the lock is not in a commit"] };
   const { plan, first } = chain;
   found.push(...chain.found);
-  for (const f of lines(git(root, "show", "--name-only", "--format=", plan))) if (!f.startsWith("acceptance/") && f !== `.onus/workflows/${first.workflow}.md`) found.push(`the plan commit holds work: ${f}`);
-  if (base) {
-    const from = tryGit(root, "merge-base", base, plan);
-    if (!from) found.push(`no common commit with ${base}`);
-    else for (const f of lines(git(root, "diff", "--name-only", from, `${plan}~1`))) if (!f.startsWith("acceptance/")) found.push(`work before the plan commit: ${f}`);
-  }
+  for (const f of gitPaths(root, "show", "--name-only", "--format=", plan)) if (!f.startsWith("acceptance/") && f !== `.onus/workflows/${first.workflow}.md` && !namedPaths(first).includes(f)) found.push(`the plan commit holds work: ${f}`);
+  found.push(...(base ? earlyWork(root, base, plan, namedPaths(first)) : []), ...testFileFaults(root, current)); // onus-more.mjs: the work before the plan commit; the test files that a check names (`// test: <path>`)
   for (const [f, hash] of Object.entries(current.files)) {
     const path = join(root, dir, f);
     if (!existsSync(path)) found.push(`deleted: ${f}`);
@@ -139,12 +143,13 @@ function tamper(root, sprint, current, { base }) {
   for (const f of walk(root, dir)) if (!UNLOCKED.has(f) && !current.files[f]) found.push(`${STATUS.open}: ${f} (add a check with --add)`);
   // The plan may say that a part goes away, tests and all: `lock --removes <path>`.
   const planned = (f) => (current.removes ?? []).some((p) => f === p || f.startsWith(p.endsWith("/") ? p : `${p}/`));
-  for (const f of lines(git(root, "ls-tree", "-r", "--name-only", plan)).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f)) found.push(`test file deleted: ${f}`);
+  const came = fromBase(root, merged, plan); // a change merged from the base, which the base holds as the head does (onus-more.mjs)
+  for (const f of gitPaths(root, "ls-tree", "-r", "--name-only", plan).filter(isTest)) if (!existsSync(join(root, f)) && !planned(f) && !came(f)) found.push(`test file deleted: ${f}`);
   // Lines added to test files since the plan commit. A moved or copied file has no added line (-M -C).
   let file = "";
-  for (const l of lines(tryGit(root, "diff", "-M", "-C", "-U0", plan))) {
-    if (l.startsWith("+++ ")) file = l.slice(6);
-    else if (isTest(file) && /^\+(?!\+\+)/.test(l) && TEST_MARK.test(l)) found.push(`test mark added: ${file} (${TEST_MARK.exec(l)[0]})`);
+  for (const l of lines(tryGit(root, "-c", "core.quotePath=false", "diff", "-M", "-C", "-U0", plan))) {
+    if (l.startsWith("+++ ")) file = unquote(l.slice(4)).replace(/^b\//, "");
+    else if (isTest(file) && /^\+(?!\+\+)/.test(l) && TEST_MARK.test(l) && !came(file)) found.push(`test mark added: ${file} (${TEST_MARK.exec(l)[0]})`);
   }
   return { plan, found };
 }
@@ -160,15 +165,15 @@ function blockedNote(root, sprint) {
 
 const fence = (text) => `\`\`\`\n${text.trim() || "(no output)"}\n\`\`\``;
 
-function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom, findings, removes, approach, workflow, flowFaults, size, levels = [] }) {
+function evidence({ sprint, result, note, head, plan, id, request, found, rows, tests, meta, open, symptom, findings, removes, approach, workflow, flowFaults, size, levels = [], state, voided = [] }) {
   const passed = rows.filter((r) => r.pass).length;
   const show = (r) => [`### ${r.file}: ${r.pass ? "pass" : `FAIL (${r.exit})`}`, "", `Before, at the lock (${r.keep ? "kept: it passed, " : ""}${r.failExit}):`, fence(r.failOutput), `Now (${r.exit}):`, fence(r.output), ...(r.pictures ?? []).map((f) => `![${f}](${sprint}/${r.file}/${f})`), ""].join("\n");
   const notPassed = rows.filter((r) => !r.pass);
   return [
     `# Evidence: ${sprint}`, "",
     `**${result}${note ? `: ${note}` : ""}** · ${passed} of ${rows.length} checks pass · head ${head} · plan ${plan ?? "none"} · lock ${id}`,
-    `${meta.when} · onus ${meta.onus} · node ${process.version} · runtime ${meta.runtime} · model ${meta.model}`, "", ...(levels.length ? [...levels, ""] : []), ...(size ? [size, ""] : []),
-    ...(open.length ? ["## No check proves these", "", ...open, ""] : []),
+    `${meta.when} · onus ${meta.onus} · node ${process.version} · runtime ${meta.runtime} · model ${meta.model}`, "", stateLine(state), "", ...(levels.length ? [...levels, ""] : []), ...(size ? [size, ""] : []),
+    ...(open.length ? ["## No check proves these", "", ...open, ""] : []), ...voided,
     ...(approach ? [`Approach: \`${approach}\``, ""] : []), ...(workflow ? [`Workflow: \`.onus/workflows/${workflow}.md\`${flowFaults ? `. FAIL: ${flowFaults}` : ""}`, ""] : []),
     ...(removes?.length ? [`The plan removes: ${removes.map((p) => `\`${p}\``).join(", ")}`, ""] : []),
     ...(findings ? [`Findings: ${findings}`, ""] : []),
@@ -183,12 +188,14 @@ function evidence({ sprint, result, note, head, plan, id, request, found, rows, 
 }
 
 /** Verify a sprint and write evidence/<sprint>.md. Returns { result, exit, failing, found, state }. */
-export function verify(root, sprint, { base = null, timeoutMs = 120_000, requireEvidence = false, write = true } = {}) {
+export function verify(root, sprint, { base = null, merged = base, timeoutMs = 120_000, requireEvidence = false, write = true, fresh = false, skip = [] } = {}) {
   const current = readLock(root, sprint);
   const state = workState(root); // before the checks run: a check may write files
   if (!current) return { result: "tamper", exit: EXIT.tamper, failing: [], found: [`${sprintDir(sprint)} is ${STATUS.open}`], state };
   const id = lockId(root, sprint);
-  const { plan, found } = tamper(root, sprint, current, { base });
+  const { plan, found } = tamper(root, sprint, current, { base, merged });
+  // The same state that passed before: the tamper rules ran; no check and no test runs, and no file is written.
+  if (!fresh && !requireEvidence && !found.length && passedBefore(root, sprint, { state, id }) && !planWorkflowFaults(root, plan, current.workflow).length) return { result: "pass", note: SAME_STATE, exit: EXIT.pass, failing: [], found, rows: null, tests: null, open: coverage(root, sprint).text, state };
   const committed = tryGit(root, "show", `HEAD:evidence/${sprint}.md`);
   const rows = [];
   let tests = null;
@@ -197,7 +204,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
       tests = runTests(root, current.tests, timeoutMs);
       tests.atLock = atLockLine(current.testsAtLock, tests);
     }
-    for (const c of [...current.checks, ...current.added]) {
+    for (const c of liveChecks(current).filter((x) => !skip.includes(x.file))) { // skip: retired checks (`onus ci`, acceptance/RETIRED.md); no voided check (onus-more.mjs)
       // A check may save pictures in $ONUS_PICTURES. They are listed in the evidence; they are never a result.
       const dir = write ? join(root, "evidence", sprint, c.file) : mkdtempSync(join(tmpdir(), "onus-pictures-"));
       mkdirSync(dir, { recursive: true });
@@ -217,7 +224,7 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
   result = log.result;
   const { note, stuck } = log;
   const open = coverage(root, sprint);
-  const dirty = lines(tryGit(root, "status", "--porcelain")).some((l) => !l.slice(3).startsWith("evidence/"));
+  const dirty = statusPaths(root).some((f) => !f.startsWith("evidence/"));
   const head = `${(tryGit(root, "rev-parse", "--short", "HEAD") ?? "none")}${dirty ? "+changes" : ""}`;
   if (write) {
     const meta = { when: new Date().toISOString(), onus: VERSION, runtime: process.env.ONUS_RUNTIME ?? "unknown", model: process.env.ONUS_MODEL ?? "unknown" };
@@ -225,12 +232,12 @@ export function verify(root, sprint, { base = null, timeoutMs = 120_000, require
     // The committed evidence stays when it says the same thing about the same work: only evidence/ changed since its head.
     const was = /^\*\*(.*?)\*\* · (\d+ of \d+) checks pass · head (\w+) · .* · lock (\w+)$/m.exec(committed ?? "");
     const same = was && !dirty && was[1] === `${result}${note ? `: ${note}` : ""}` && was[2] === `${passed} of ${rows.length}` && was[4] === id
-      && lines(tryGit(root, "diff", "--name-only", was[3], "HEAD") ?? "x").every((f) => f.startsWith("evidence/"));
+      && (tryPaths(root, "diff", "--name-only", was[3], "HEAD") ?? ["x"]).every((f) => f.startsWith("evidence/"));
     if (!same) {
       mkdirSync(join(root, "evidence"), { recursive: true });
-      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), size: sizeLine(diffSize(root, plan)), levels: levelLines(root, sprint, [...current.checks, ...current.added].map((c) => c.file)), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "" }));
+      writeFileSync(join(root, "evidence", `${sprint}.md`), evidence({ sprint, result, note, head, plan: plan?.slice(0, 7), id, request: current.request, found, rows, tests, meta, open: open.open, symptom: current.symptom, removes: current.removes, approach: current.approach, workflow: current.workflow, flowFaults: flowFaults.join("; "), size: sizeLine(diffSize(root, plan)), levels: [...levelLines(root, sprint, liveChecks(current).map((c) => c.file)), ...testFileLines(current)], voided: voidLines(current), findings: current.added.length || current.dropped ? `${current.added.length} kept as checks, ${current.dropped ?? 0} dropped (the check passed)` : "", state }));
     }
-    if (!log.repeat) appendFileSync(log.path, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck, state, note })}\n`);
+    if (!log.repeat) appendFileSync(log.path, `${JSON.stringify({ when: meta.when, sprint, head, lock: id, result, failing, found, stuck, state, note, ...runTimes(rows, tests) })}\n`);
   }
   return { result, note, exit: EXIT[result], failing, found, rows, tests, open: open.text, state };
 }
@@ -269,7 +276,7 @@ export function run(root, sprint, { start, resume, prompt, max = 20, verifyOptio
 }
 
 /** Commands that live beside this file, in onus-more.mjs: the gate and the additions. */
-const MORE = ["status", "ci", "probe", "examine", "note", "tokens", "spec", "workflow"];
+const MORE = ["status", "ci", "probe", "examine", "note", "tokens", "spec", "workflow", "brief"];
 
 let VERSION = "unknown"; try { VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version; } catch { /* a copy with no package.json */ }
 
@@ -289,40 +296,41 @@ async function main(argv) {
   const timeout = flag(args, "--timeout");
   const timeoutMs = timeout ? Number(timeout) * 1000 : 120_000;
   if (command === "lock") {
-    const add = flag(args, "--add"), tests = flag(args, "--tests"), symptom = flag(args, "--symptom"), removes = [], keep = [];
+    const add = flag(args, "--add"), voided = flag(args, "--void"), reason = flag(args, "--reason"), replace = flag(args, "--replace"), tests = flag(args, "--tests"), symptom = flag(args, "--symptom"), removes = [], keep = [];
     for (let p; (p = flag(args, "--removes")); ) removes.push(p);
     for (let p; (p = flag(args, "--keep")); ) keep.push(p.split("/").pop());
     const approach = flag(args, "--approach"), workflow = flag(args, "--workflow"), noTests = flag(args, "--no-tests", false), [sprint] = args;
-    if (!sprint) throw new Stop("usage: onus lock <sprint> [--tests \"<command>\"] [--approach <name>] [--workflow <name>] | --add <file>");
-    const hasTests = lines(git(root, "ls-files")).some((f) => TEST_FILE.test(f) && !/^(acceptance|evidence)\//.test(f));
+    if (!sprint) throw new Stop("usage: onus lock <sprint> [--tests \"<command>\"] [--approach <name>] [--workflow <name>] | --add <file> | --void <file> --reason \"<text>\" [--replace <file>]");
+    const hasTests = gitPaths(root, "ls-files").some((f) => TEST_FILE.test(f) && !/^(acceptance|evidence)\//.test(f));
+    if (voided) { const v = voidCheck(root, sprint, { file: voided.split("/").pop(), reason, replace: replace?.split("/").pop(), timeoutMs }); console.log(`voided: ${v.file}${v.replace ? `, replaced by ${v.replace}` : ""}, lock ${v.id}. Commit ${sprintDir(sprint)}/${withTests(root, sprint)} alone.`); return 0; }
     if (!add && !tests && !noTests && hasTests) throw new Stop("this repository has test files. Give --tests \"<command>\" so that verify runs them, or --no-tests to lock with none.");
     lockRules(root, sprint, { approach, keep, add, workflow });
     const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, symptom, removes, approach, keep, workflow, timeoutMs });
-    console.log(`locked: ${r.checks} checks, lock ${r.id}. Commit ${sprintDir(sprint)}/ alone, before any work.`);
+    console.log(`locked: ${r.checks} checks, lock ${r.id}. Commit ${sprintDir(sprint)}/${withTests(root, sprint)} alone, before any work.`);
     if (r.testsAtLock && r.testsAtLock.exit !== 0) console.error(`warning: the tests fail before the work (\`${tests}\`, ${r.testsAtLock.exit}). onus verify cannot pass until they pass.`);
     return 0;
   }
   if (command === "verify") {
     const base = flag(args, "--base");
-    const requireEvidence = flag(args, "--require-evidence", false);
+    const requireEvidence = flag(args, "--require-evidence", false), fresh = flag(args, "--fresh", false);
     if (flag(args, "--hook", false)) {
       // For a Stop hook: silent and exit 0 outside an Onus run; exit 2 with the reason while the work is not done.
       const hooked = process.env.ONUS_SPRINT || /^onus\/(.+)$/.exec(tryGit(root, "rev-parse", "--abbrev-ref", "HEAD") ?? "")?.[1];
-      if (!hooked || !readLock(root, hooked)) return 0;
+      if (!hooked || !readLock(root, hooked)) return unstarted(); // no lock: stop once a turn that /onus started (onus-more.mjs)
       const r = verify(root, hooked, { timeoutMs });
       if (r.result === "pass" || r.result === "blocked") return 0;
       console.error(nextPrompt(hooked, r));
       return 2;
     }
     const [sprint] = args;
-    if (!sprint) throw new Stop("usage: onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence]");
-    const r = verify(root, sprint, { base, timeoutMs, requireEvidence });
+    if (!sprint) throw new Stop("usage: onus verify <sprint> [--base <ref>] [--timeout <seconds>] [--require-evidence] [--fresh]");
+    const r = verify(root, sprint, { base, timeoutMs, requireEvidence, fresh });
     for (const f of r.found) console.error(`tamper: ${f}`);
     for (const row of (r.rows ?? []).filter((x) => !x.pass)) console.error(`FAIL ${row.file} (${row.exit})\n${row.output}`);
     if (r.tests && !r.tests.pass) console.error(`FAIL project tests (${r.tests.exit})\n${r.tests.output}`);
     for (const f of r.failing.filter((x) => /^(evidence\/|workflow )/.test(x))) console.error(`FAIL ${f}`);
     const total = r.rows?.length ?? 0;
-    console.log(`verify: ${r.result}${r.note ? ` (${r.note})` : ""}, ${total - (r.rows ?? []).filter((x) => !x.pass).length} of ${total} checks pass${r.open ?? ""}. Evidence: evidence/${sprint}.md`);
+    console.log(`verify: ${r.result}${r.note ? ` (${r.note})` : ""}${r.rows === null ? "" : `, ${total - (r.rows ?? []).filter((x) => !x.pass).length} of ${total} checks pass`}${r.open ?? ""}. Evidence: evidence/${sprint}.md`);
     return r.exit;
   }
   if (command === "run") {
@@ -334,11 +342,12 @@ async function main(argv) {
     if (!sprint || !start || !resume) throw new Stop("usage: onus run <sprint> --start \"<command>\" --continue \"<command>\" [--prompt <file>] [--max <n>]");
     const prompt = promptFile ? readFileSync(promptFile, "utf8") : `Do the work of acceptance/${sprint}/REQUEST.md. \`onus verify ${sprint}\` decides when it is done.`;
     const r = run(root, sprint, { start, resume, prompt, max, verifyOptions: { timeoutMs } });
-    console.log(`onus run: ${r.result}${r.note ? ` (${r.note})` : ""} after ${r.attempts} starts. Evidence: evidence/${sprint}.md`);
+    const same = r.note === SAME_STATE; // the note of a state that passed before goes after "starts.", so the words before it stay
+    console.log(`onus run: ${r.result}${r.note && !same ? ` (${r.note})` : ""} after ${r.attempts} starts.${same ? ` (${r.note})` : ""} Evidence: evidence/${sprint}.md`);
     return r.exit;
   }
   if (MORE.includes(command)) return import("./onus-more.mjs").then((more) => more.main(command, args, root, timeoutMs));
-  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref>");
+  throw new Stop("usage: onus lock <sprint> | onus verify <sprint> | onus run <sprint> | onus status [--all] | onus ci --base <ref> | onus examine <sprint> --base <ref> | onus brief <sprint> | onus brief --sprint [--base <ref>]");
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {

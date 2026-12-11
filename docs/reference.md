@@ -25,10 +25,13 @@ flowchart LR
   PR --> CI["onus ci: one status, onus / verify"]
 ```
 
-The author is a subagent with no context from the writer. It writes the checks in
+This is the skill `lead`, the full method. The core, the skill `onus`, has the same steps in one
+session: the session writes the checks, locks them, does the work and verifies, with no subagent.
+
+In `lead`, the author is a subagent with no context from the writer. It writes the checks in
 `acceptance/<sprint>/`, and `COVERAGE.md` for what no check proves. `onus lock` refuses a check that
 passes now. The checks and the lock go in one commit before any work: the plan commit. The lead (the
-main session) then starts one writer, with `skills/onus/writer.md` as its brief and paths only. The
+main session) then starts one writer, with `skills/lead/writer.md` as its brief and paths only. The
 writer does not edit a check. A changed check, a deleted test, an added `skip` or a missing evidence
 file fails the run.
 
@@ -46,6 +49,9 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | One line for each request of the branch, then the next action | `onus status` |
 | An examiner with no writer context; a finding stays only as a failing check | `onus examine <sprint> --base <ref>` |
 | The levels: each check states `surface`, `test` or `structure`; the evidence counts them | `onus lock` and `onus verify` |
+| A check states its folder and its variables in its first 5 lines: `// cwd: <folder>` (a folder of the repository, relative to the root) and `// env: NAME=value` (one line for each; `$ONUS_ROOT` in a value is the root). `onus lock` refuses a cwd that is not in the repository | `onus lock`, `onus verify` and `onus ci` |
+| A check names the test files that it runs in its first 5 lines: `// test: <path>` (a file of the repository, relative to the root, not in `acceptance/`). The lock holds the content of each file, and the plan commit can hold the file. A change to the file after the lock, or its removal, is tamper. A voided check releases its files | `onus lock`, `onus verify` and `onus ci` |
+| A wrong locked check is voided with a reason, and a replacement that fails at the plan commit; the lock chain keeps the void | `onus lock <sprint> --void <file>` |
 
 ## Commands
 
@@ -53,22 +59,27 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 
 | Command | What it does |
 | --- | --- |
-| `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code. A timeout, a signal, a check that cannot start, or exit 0 with no output is refused. `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`; the plan commit must hold it |
-| `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook |
+| `onus lock <sprint>` | Lock the checks; each must fail now, by itself, with an exit code. A timeout, a signal, a check that cannot start, or exit 0 with no output is refused. `--tests` runs the tests one time and keeps the result in the lock (`testsAtLock`). `--no-tests`, `--add`, `--symptom`, `--removes`, `--approach`. `--keep <file>`: a behaviour check that passes now, for the approach `refactor` only. `--workflow <name>`: the project's own `.onus/workflows/<name>.md`; the plan commit must hold it. `--void <file> --reason "<text>" [--replace <file>]`: void one locked check that fails now; the reason is one line. A check that passes now is voided only with `--replace`: for a check that depends on time or on the machine. The replacement is a new check file of the sprint: it must fail in a clean copy of the plan commit with the sprint folder of the work tree, and state the level of the voided check or a stronger one. The lock keeps the void; `onus verify` and `onus ci` do not run the voided check and run the replacement; the evidence and `onus brief` list each void. In the skill `lead`, only the lead runs it |
+| `onus verify <sprint>` | Run the checks, write the evidence. Exit 0 pass, 1 fail, 2 tamper, 3 blocked. `--hook` for a Stop hook. With `--base <ref>`, a test file deleted, or given a test mark, since the plan commit is not tamper when the base has the head's content for it (a deleted file: the base does not have it either) and the plan commit does not: a merge of the base brought the change |
 | `onus run <sprint>` | The loop outside the agent: start, verify, continue until pass or blocked |
-| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. `onus ci --setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository |
+| `onus ci --base <ref>` | The gate of a pull request: each sprint it touches, the plan commit, the sprint note. A locked check on a line `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no step, is not a failure, and one line names it as retired. A line `- acceptance/<sprint>/:` retires each locked check of that sprint. The base goes to the test-file rule of `onus verify --base` for each sprint, also when the pull request touches two sprints or more. `onus ci --setup "<command>"` runs the command in each clean copy, with `ONUS_ROOT` set to the repository |
 | `onus probe <sprint>` or `onus probe --base <ref>` | A report, not a gate: the files of the work that no check depends on. `--blocks` also gives the paragraphs of added lines. In `scripts/onus-probe.mjs`. Exit 0 |
 | `onus status [--all]` | One line for each request of the branch, then the next action. `--all`: each sprint with a lock |
 | `onus examine <sprint> --base <ref>` | The examiner on the diff: `$ONUS_EXAMINER`, else a subagent. It writes `evidence/<sprint>/examine.md` |
-| `onus tokens <sprint> <files>` | What each part cost and what it bought (Claude Code transcripts) |
+| `onus tokens <sprint> <files>` | What each part cost (weighted tokens, raw tokens, model calls) and what it bought, from Claude Code transcripts. Below the table: the rework and the waits |
 | `onus note <file>` | Check a sprint note: 40 lines, its parts, its evidence |
 | `onus spec` | Check `acceptance/SPEC.md`, the result of the spec survey |
 | `onus workflow <file>` | Check a workflow file: five parts, a proof that can fail, a `Reply` of 6 lines at most |
 
+A cloud session (Claude Code on the web) keeps only the transcript of the main session, not the
+subagent transcripts. Thus `onus tokens` on it gives only the lead: all the tokens are in the row
+`Writer`, and `Author` and `Cross-examination` show 0. These zeros do not mean that the subagents
+cost nothing.
+
 ## Workflows
 
 A workflow is an opinion about one kind of work. The steps are the same; the proof differs. Each is
-a file of 40 lines at most in [`skills/onus/workflows/`](../skills/onus/workflows).
+a file of 40 lines at most in [`skills/lead/workflows/`](../skills/lead/workflows). The skill `lead` uses them.
 
 | Workflow | When | Proof |
 | --- | --- | --- |
@@ -81,7 +92,8 @@ A project adds its own in `.onus/workflows/<name>.md`, from `TEMPLATE.md`.
 
 ## Skills
 
-- **`onus`**: the entry. It takes the request, starts the author, and follows a workflow.
+- **`onus`**: the entry, and the core. One session writes the checks, locks them, does the work and verifies.
+- **`lead`** (optional): the full method. It starts the author and the writer, and follows a workflow. It costs several times more.
 - **`spec`** (optional): the survey before a large project. At most 8 questions; the result is
   `acceptance/SPEC.md`.
 - **`petition`**: report a problem with Onus itself, as a local draft that you send or not.
@@ -95,7 +107,7 @@ In Claude Code:
 /plugin install onus@onus
 ```
 
-Start the author and the writer as a named subagent type (for example `general-purpose`), not as a
+With the skill `lead`, start the author and the writer as a named subagent type (for example `general-purpose`), not as a
 fork. A fork gets the lead's whole conversation (measured, W1). In Claude (Cowork), add
 `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (`npm run plugin`). For Codex, Pi
 or another runtime, copy `skills/`, `scripts/` and `hooks/` into the project.
@@ -159,9 +171,9 @@ For a run with no screen, Claude Code needs `--permission-mode acceptEdits` and 
 ## The old method
 
 Before version 0.6, Onus was a larger method: a charter, a long-run skill, an independent reviewer,
-a planning skill. The bench showed its cost and no gain ([VALIDATION.md](../VALIDATION.md)), so the
-product kept one thing, the proof. The old skills are in `bench/legacy/skills/`, for the bench only;
-the plugin does not ship them.
+a planning skill. The bench showed its cost and no gain ([VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md)), so the
+product kept one thing, the proof. The old skills were removed on 2026-12-08; they are in the git
+history, and the plugin does not ship them.
 
 ## Versions
 

@@ -1,21 +1,46 @@
 // Onus, beside the core: the gate of a pull request and the additions.
-// scripts/onus.mjs hands the command line to `main` here.
+// scripts/onus.mjs hands the command line to `main` here. `onus examine`, `onus tokens` and `onus brief` are in
+// onus-lead.mjs: `main` loads that file only for these commands.
 //
-//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
+//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches, with no check on a line of acceptance/RETIRED.md (a check file, or a whole sprint); the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
-//   onus examine <sprint> --base <ref> [--setup "<command>"]  the examiner on the diff from <ref>: $ONUS_EXAMINER (a shell command, the prompt in $ONUS_PROMPT), else a subagent
-//   onus tokens <sprint> <transcript.jsonl>...                 what each part of a sprint cost and bought; how often each skill file was opened
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
 //   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
 //   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EXIT, NO_PROGRESS, Stop, flag, git, isTest, lines, runCheck, sprintDir, tail, tryGit, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, Stop, flag, git, gitPaths, isTest, lines, runCheck, sprintDir, tail, tryGit, tryPaths, verify } from "./onus.mjs";
+/** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
+export function statusPaths(root) {
+  const rows = tryPaths(root, "status", "--porcelain") ?? [];
+  const found = [];
+  for (let i = 0; i < rows.length; i++) {
+    found.push(rows[i].slice(3));
+    if (/[RC]/.test(rows[i].slice(0, 2))) found.push(rows[++i]);
+  }
+  return found.filter(Boolean);
+}
+/**
+ * A path as a diff header gives it (`+++ b/<path>`), as it is. With core.quotePath=false git still quotes a name
+ * with a double quote, a backslash or a control character, C style ("a\"b", octal bytes such as \342\212\227).
+ */
+export function unquote(name) {
+  if (!name.startsWith('"')) return name.replace(/\t$/, "");
+  const bytes = [];
+  const C = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+  for (let i = 1; i < name.length && name[i] !== '"'; i++) {
+    if (name[i] !== "\\") { bytes.push(...Buffer.from(name[i], "utf8")); continue; }
+    const c = name[++i];
+    if (/[0-7]/.test(c)) { bytes.push(parseInt(name.slice(i, i + 3), 8)); i += 2; }
+    else bytes.push(C[c] ?? c.charCodeAt(0));
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
 // The setup in each clean copy (`onus ci --setup`). A copy of onus.mjs and this file alone still runs `onus ci` with no setup.
 const probe = await import("./onus-probe.mjs").catch((e) => { if (e.code === "ERR_MODULE_NOT_FOUND") return null; throw e; });
 const NO_PROBE = "--setup needs scripts/onus-probe.mjs beside scripts/onus.mjs";
@@ -55,6 +80,25 @@ export function runLog(root, sprint, { state, result, failing, found, blocked })
   return { path, repeat: false, result, note: "", stuck: key };
 }
 
+/** The words of the verify line when a state that passed before runs nothing again. */
+export const SAME_STATE = "this state passed before: no check or test ran again";
+
+/**
+ * The same state (`onus verify`, not `--fresh`, not `onus ci`): the last line of the sprint in the run log has this
+ * state, this lock id and the result pass, and evidence/<sprint>.md is there with this state on its state line. Then
+ * no check and no test runs again. The caller runs the tamper rules first, each time.
+ */
+export function passedBefore(root, sprint, { state, id }) {
+  if (!state) return false;
+  const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
+  const last = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint).at(-1) : null;
+  const ev = join(root, "evidence", `${sprint}.md`);
+  return last?.state === state && last.lock === id && last.result === "pass" && existsSync(ev) && readFileSync(ev, "utf8").split("\n").includes(stateLine(state));
+}
+
+/** The line of the evidence with the state of the work (the git tree id, as in the run log). */
+export const stateLine = (state) => `Work state (git tree): \`${state ?? "none"}\``;
+
 /**
  * The session id of a sprint for `onus run` ($ONUS_SESSION): a UUID in `onus-session-<sprint>` of the git folder, where
  * no commit takes it. With no id there, one is made now (`fresh`: the start command); with one, the continue command.
@@ -75,6 +119,7 @@ export function session(root, sprint) {
 export function refusal(r) {
   if (r.exit === "timeout") return "timeout";
   if (r.exit === "error") return "cannot start";
+  if (r.exit === "cwd") return r.output;
   if (typeof r.exit === "string" && r.exit.startsWith("SIG")) return "signal";
   return r.exit === "no result" ? "no output" : null;
 }
@@ -88,9 +133,36 @@ export function refuse(file, r) {
 
 /** Run the project's test command, with the timeout of the checks: its exit and its last lines. */
 export function runTests(root, command, timeoutMs) {
-  const r = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8", timeout: timeoutMs });
+  const start = Date.now(), r = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8", timeout: timeoutMs }), ms = Date.now() - start;
   const exit = r.error?.code === "ETIMEDOUT" ? "timeout" : r.status ?? r.signal ?? "error";
-  return { command, exit, output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 && !r.error };
+  return { command, exit, output: tail(`${r.stdout ?? ""}${r.stderr ?? ""}`), pass: r.status === 0 && !r.error, ms };
+}
+
+/**
+ * The times of one verify for its run log line: `ms.checks` (check file -> milliseconds) and `ms.tests` (the test
+ * command; a tamper runs neither, so its checks are {}. An old line has no `ms`; each reader takes it as it is.
+ */
+export function runTimes(rows, tests) {
+  return { ms: { checks: Object.fromEntries(rows.map((r) => [r.file, r.ms])), ...(tests ? { tests: tests.ms } : {}) } };
+}
+
+const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+
+/**
+ * The time lines of `onus tokens`, from the run log lines of a sprint: the count of runs and their seconds (each
+ * run: its checks and its test command), then the three slowest checks by their mean time in a run. A line with no
+ * times (an old line) counts as a run with no seconds.
+ */
+export function runTimeLines(runs) {
+  const timed = runs.filter((r) => r.ms && typeof r.ms === "object");
+  const each = timed.map((r) => Object.values(r.ms.checks ?? {}).reduce((t, ms) => t + ms, 0) + (r.ms.tests ?? 0));
+  const all = each.reduce((t, ms) => t + ms, 0);
+  const count = `Verify runs in the run log: ${runs.length}${timed.length === runs.length ? "" : `, ${timed.length} with times`}`;
+  const by = new Map();
+  for (const r of timed) for (const [file, ms] of Object.entries(r.ms.checks ?? {})) by.set(file, [...(by.get(file) ?? []), ms]);
+  const slow = [...by].map(([file, t]) => [file, t.reduce((a, b) => a + b, 0) / t.length]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return [timed.length ? `${count}; ${secs(all)} in all (${each.map(secs).join(", ")})` : count,
+    `Slowest checks (mean time in one verify): ${slow.length ? slow.map(([f, ms]) => `${f} ${secs(ms)}`).join(", ") : "none with times"}`];
 }
 
 /**
@@ -130,7 +202,7 @@ const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.
 /**
  * The lock chain: each version of the lock (`lockVersions`), then `current` (the file in the work tree), must
  * continue the one before it. The fixed fields are the same, each entry of `files` stays with its hash, `added`
- * starts with the earlier `added`, and `dropped` is not less. Returns null when the lock is in no commit, else the
+ * starts with the earlier `added`, `voids` starts with the earlier `voids` (`onus lock --void`), and `dropped` is not less. Returns null when the lock is in no commit, else the
  * plan commit, the first lock and the faults.
  */
 export function chainFaults(root, sprint, current) {
@@ -153,6 +225,7 @@ export function chainFaults(root, sprint, current) {
     const before = was.added ?? [];
     if (JSON.stringify((now.added ?? []).slice(0, before.length)) !== JSON.stringify(before)) found.push("lock added changed: it does not start with the added of an earlier version");
     if ((now.dropped ?? 0) < (was.dropped ?? 0)) found.push("lock dropped is less than in an earlier version");
+    if (JSON.stringify(voidsOf(now).slice(0, voidsOf(was).length)) !== JSON.stringify(voidsOf(was))) found.push("lock voids changed: a void of an earlier version is removed or changed");
   }
   return { plan: chain.plan, first, found: [...new Set(found)] };
 }
@@ -171,24 +244,37 @@ function foreignLock(memory, sprint, chain) {
 }
 
 /**
- * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there.
+ * Guarantee 1, proved again: each check of the first lock, run in a clean copy of the plan commit, must fail there,
+ * and so must each replacement of a void (`onus lock --void --replace`); a voided check does not run.
  * The setup (`onus ci --setup`, onus-probe.mjs) runs in the copy first; when it fails, no check runs and `setup` names the copy.
  */
-function provePlan(root, sprint, first, timeoutMs, setup = null) {
-  const dir = mkdtempSync(join(tmpdir(), "onus-plan-"));
+function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
+  // The real path: a line that names the copy gives the path that `pwd` gives there (macOS: /var is a link).
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "onus-plan-")));
   try {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
     const fault = setup ? (probe ? probe.setupFault(dir, root, setup, timeoutMs) : NO_PROBE) : null;
-    if (fault) return { faults: [], setup: fault };
+    if (fault) return { faults: [], refused: [], setup: fault };
     const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
-    // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there.
-    const wrong = checks.filter((c) => runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs).pass !== Boolean(c.keep));
-    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `passes at the plan commit: ${c.file}`))], setup: null };
+    // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there. A run that
+    // `refusal` names proves nothing, kept or not: it is not tamper and not a proof, and the sprint is fail.
+    // A voided check (`lock --void`) runs here neither. Each replacement must fail here too, with the sprint folder as the work tree has it.
+    const head = JSON.parse(readFileSync(join(root, first.rel), "utf8")), voided = voidsOf(head).map((v) => v.file);
+    const runs = checks.filter((c) => !skip.includes(c.file) && !voided.includes(c.file)).map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
+    const replacements = voidsOf(head).map((v) => v.replace).filter((f) => f && !skip.includes(f) && !voided.includes(f));
+    if (replacements.length) sprintAsWorkTree(root, dir, sprint, voidsOf(head).filter((v) => replacements.includes(v.replace)).flatMap((v) => Object.keys(v.testFiles ?? {})));
+    runs.push(...replacements.map((file) => ({ file, replacement: true, run: runCheck(dir, `${sprintDir(sprint)}/${file}`, timeoutMs) })));
+    const refused = runs.filter((c) => refusal(c.run)).map((c) => `${REFUSED_AT_PLAN}: ${c.file} (${refusal(c.run)})`);
+    const wrong = runs.filter((c) => !refusal(c.run) && c.run.pass !== Boolean(c.keep));
+    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `${c.replacement ? "a replacement " : ""}passes at the plan commit: ${c.file}`))], refused, setup: null };
   } finally {
     tryGit(root, "worktree", "remove", "--force", dir);
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/** The words of the line of `onus ci` for a check whose run in the copy of the plan commit proves nothing. */
+export const REFUSED_AT_PLAN = "proves nothing at the plan commit";
 
 /** The approach whose behaviour checks pass before the work. No other approach takes `--keep`. */
 export const KEEP_APPROACH = "refactor";
@@ -238,6 +324,7 @@ export function lockRules(root, sprint, { approach = null, keep = [], add = null
   if (keep.length) keepRules(root, sprint, { approach, keep, add });
   if (workflow) workflowRules(root, workflow, add);
   levelRules(root, sprint, add);
+  testFileRules(root, sprint, add);
 }
 
 /** The three levels of a check: the three proofs of the author's brief. The level is a claim of the author, locked with the check. */
@@ -252,6 +339,25 @@ export function statedLevel(text) {
     if (m) return m[1].toLowerCase();
   }
   return null;
+}
+
+/**
+ * Where and with what a check runs, from its first lines: `// cwd: <folder>` (a folder of the repository, relative to
+ * its root) and `// env: NAME=value` (one line for each variable; `$ONUS_ROOT` in a value is the root). `fault`: the
+ * cwd is not in the repository.
+ */
+export function checkPlace(root, file) {
+  const place = { cwd: root, env: {}, fault: null };
+  const rows = existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8").split("\n").slice(0, LEVEL_LINES) : [];
+  for (const row of rows) {
+    const m = /^\s*(?:#|\/\/|--|;)\s*(cwd|env):\s*(.*?)\s*$/i.exec(row);
+    if (!m) continue;
+    const env = /^([A-Za-z_]\w*)=(.*)$/.exec(m[2]);
+    if (m[1].toLowerCase() === "env") { if (env) place.env[env[1]] = env[2].replaceAll("$ONUS_ROOT", root); continue; }
+    place.cwd = resolve(root, m[2]);
+    if (place.cwd !== root && !place.cwd.startsWith(`${root}/`)) place.fault = `the cwd ${m[2]} is not in the repository`;
+  }
+  return place;
 }
 
 /** The word that a check file states as its level, or null. */
@@ -306,11 +412,59 @@ export function planWorkflowFaults(root, plan, name) {
   return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
 }
 
+/**
+ * The work before the plan commit (`onus verify --base`): each file outside acceptance/ that differs from the common
+ * commit with `base` to the commit before the plan commit. A file counts only when its content there is not its
+ * content at `base` (an earlier sprint merged into the base as one commit). Nothing when the plan commit is in the base.
+ * `named`: the test files that the first lock names (`namedPaths`); the lock holds their content, so they are not work.
+ */
+export function earlyWork(root, base, plan, named = []) {
+  if (isAncestor(root, plan, base)) return [];
+  const from = tryGit(root, "merge-base", base, plan);
+  if (!from) return [`no common commit with ${base}`];
+  const differs = new Set(gitPaths(root, "diff", "--name-only", base, `${plan}~1`));
+  return gitPaths(root, "diff", "--name-only", from, `${plan}~1`).filter((f) => !f.startsWith("acceptance/") && differs.has(f) && !named.includes(f)).map((f) => `work before the plan commit: ${f}`);
+}
+
+/**
+ * A test file deleted, or given a test mark, since the plan commit, when the change came from the base
+ * (`onus verify --base`, `onus ci --base`): the base has the work tree's content for the file (a deleted file: the
+ * base does not have it either), and the plan commit does not. Without a base, nothing came from it.
+ */
+export function fromBase(root, base, plan) {
+  if (!base) return () => false;
+  const blob = (ref, f) => tryGit(root, "rev-parse", "--verify", "-q", `${ref}:${f}`);
+  return (f) => {
+    const path = join(root, f);
+    const head = existsSync(path) ? tryGit(root, "hash-object", "--", f) : null;
+    return blob(base, f) === head && blob(plan, f) !== head;
+  };
+}
+
+/**
+ * The file of the retired checks. A check is retired only when its path is on a line `- acceptance/<sprint>/<file>:`,
+ * or its sprint is on a line `- acceptance/<sprint>/:` (each locked check of the sprint).
+ */
+export const RETIRED = "acceptance/RETIRED.md";
+
+/** The locked checks of a sprint that RETIRED.md in the work tree names: none when the file or the lock is not there. */
+export function retiredChecks(root, sprint) {
+  const file = join(root, RETIRED);
+  const lockFile = join(root, sprintDir(sprint), "LOCK.json");
+  if (!existsSync(file) || !existsSync(lockFile)) return [];
+  const { checks = [], added = [] } = JSON.parse(readFileSync(lockFile, "utf8"));
+  const locked = [...checks, ...added].map((c) => c.file);
+  const prefix = `- ${sprintDir(sprint)}/`;
+  const rests = readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length));
+  if (rests.some((rest) => rest.startsWith(":"))) return locked; // the sprint line: `- acceptance/<sprint>/: <reason>`
+  return rests.filter((rest) => /^[^\s/:]+:/.test(rest)).map((rest) => rest.slice(0, rest.indexOf(":"))).filter((f) => locked.includes(f));
+}
+
 /** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
 export function touched(root, base) {
   const from = tryGit(root, "merge-base", base, "HEAD");
   if (!from) throw new Stop(`no common commit with ${base}`);
-  const changed = lines(git(root, "diff", "--name-only", from, "HEAD"));
+  const changed = gitPaths(root, "diff", "--name-only", from, "HEAD");
   const names = changed.map((f) => /^acceptance\/([^/]+)\/|^evidence\/([^/]+)\.md$/.exec(f)).filter(Boolean).map((m) => m[1] ?? m[2]);
   return { changed, sprints: [...new Set(names)].sort() };
 }
@@ -332,11 +486,15 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     // Each lock id that the memory holds for the sprint must be a version of the lock in this history.
     const chain = memory ? lockVersions(root, sprint) : null;
     const foreign = memory ? foreignLock(memory, sprint, chain) : false;
-    const r = verify(root, sprint, { timeoutMs, requireEvidence: true, write: false });
-    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup) : { faults: [], setup: null };
+    // The base goes to verify only for a pull request that touches one sprint: with two or more, the work of one is before the plan commit of the next.
+    // A retired check (acceptance/RETIRED.md) runs at no step: not at the head, not in the plan proof. It is not a failure.
+    const skip = retiredChecks(root, sprint);
+    // A test file deleted or marked since the plan commit, as the base has it, came from the base: that rule uses the base for each sprint (`merged`).
+    const r = verify(root, sprint, { base: sprints.length === 1 ? base : null, merged: base, timeoutMs, requireEvidence: true, write: false, fresh: true, skip }); // onus ci runs all, always: a log in the git folder decides nothing here
+    const proof = first && r.result !== "tamper" ? provePlan(root, sprint, first, timeoutMs, setup, skip) : { faults: [], refused: [], setup: null };
     const early = proof.faults;
-    // A setup that fails proves nothing about the plan commit: the sprint is fail, not tamper.
-    let result = forged || foreign || early.length ? "tamper" : proof.setup ? "fail" : r.result;
+    // A setup that fails, or a check whose run `refusal` names, proves nothing about the plan commit: fail, not tamper.
+    let result = forged || foreign || early.length ? "tamper" : proof.setup || proof.refused.length ? "fail" : r.result;
     // The changed test files (onus-probe.mjs): for a sprint that passes, whose lock has a test command whose tests
     // passed at the lock (no testsAtLock: passed), a test file of the plan commit that the work changed must fail before the work.
     const planLock = first && result === "pass" && probe ? JSON.parse(git(root, "show", `${first.plan}:${first.rel}`)) : null;
@@ -347,7 +505,8 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     const head = chain && result !== "tamper" ? tryGit(root, "rev-parse", "--verify", "-q", `HEAD:${chain.rel}`) : null;
     if (head) { mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, `${sprint}.${head}`), ""); }
     say(`ci: ${sprint}: ${result}${forged ? " (the first lock is not the one of the first run)" : ""}`);
-    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
+    if (skip.length) say(`  retired, not run (${RETIRED}): ${skip.map((f) => `${sprintDir(sprint)}/${f}`).join(", ")}`);
+    for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, ...proof.refused, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
     return result;
   });
   // A sprint note that the pull request changes must be a good note.
@@ -393,63 +552,6 @@ export function noteFaults(root, text) {
   return faults;
 }
 
-/**
- * The token report of one sprint, from Claude Code transcripts: a row for each part, with its weighted tokens,
- * its share, and what it bought. A part with tokens and nothing bought is marked `waste?`.
- */
-export async function tokens(root, sprint, files) {
-  const { auditFiles } = await import("../bench/lib/token-audit.mjs");
-  const a = auditFiles(files);
-  const lockPath = join(root, sprintDir(sprint), "LOCK.json");
-  const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, "utf8")) : { checks: [], added: [] };
-  const logPath = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
-  const runs = existsSync(logPath) ? lines(readFileSync(logPath, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
-  const of = (role) => Math.round(a.byRole[role]?.weighted ?? 0);
-  const total = of("lead") + of("writer") + of("checks") + of("reviewer") || 1;
-  const checks = lock.checks.length + lock.added.length;
-  const stops = runs.filter((r) => r.result === "fail" || r.result === "blocked").length;
-  const tamper = runs.filter((r) => r.result === "tamper").length;
-  const rows = [
-    // A Lead row only when the lead has tokens: with no writer subagent, the main session is the writer.
-    ...(of("lead") > 0 ? [["Lead", of("lead"), "the branch, the lock, the writer's start and verify", true]] : []),
-    ["Writer", of("writer"), "the delivery", true],
-    ["Author", of("checks"), `${checks} checks, each failing before the work`, checks > 0],
-    ["Cross-examination", of("reviewer"), `${lock.added.length} findings kept as checks, ${lock.dropped ?? 0} dropped`, lock.added.length > 0],
-    ["Gate", 0, `${stops} stops where verify did not pass, ${tamper} tamper refusals`, true],
-    ["Rework (in the writer's tokens)", Math.round(a.tokensAfterFirstFailedFix), "the fixes after the first failed fix", true],
-  ];
-  return ["| Part | Tokens | Share | What it bought |", "| --- | ---: | ---: | --- |",
-    ...rows.map(([part, n, bought, worth]) => `| ${part} | ${n} | ${Math.round((n / total) * 100)}% | ${bought}${n > 0 && !worth ? " `waste?`" : ""} |`)].join("\n");
-}
-
-/** The `.md` files under `dir`, as paths relative to `base`. */
-const mdFiles = (base, dir) => !existsSync(join(base, dir)) ? [] : readdirSync(join(base, dir), { recursive: true }).map(String).filter((f) => f.endsWith(".md")).map((f) => relative(base, join(base, dir, f)).split("\\").join("/"));
-
-/**
- * How often agents opened each skill file and each approach: the project's `skills/` (else the plugin's, two folders
- * above this file) and its `.onus/approaches/`. One open is a `Read` of the file, a `Skill` call that loads the
- * SKILL.md, or a Bash command that names its path. Each tool call counts once, across all the transcripts.
- */
-export function opened(root, files) {
-  const plugin = existsSync(join(root, "skills")) ? root : join(dirname(fileURLToPath(import.meta.url)), "..");
-  const known = [...mdFiles(plugin, "skills"), ...mdFiles(root, ".onus/approaches")].sort();
-  const counts = new Map(known.map((f) => [f, 0]));
-  const seen = new Set();
-  for (const file of files) for (const row of lines(readFileSync(file, "utf8"))) {
-    let e; try { e = JSON.parse(row); } catch { continue; }
-    for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
-      if (b.type !== "tool_use" || seen.has(b.id)) continue;
-      seen.add(b.id);
-      const path = `/${String(b.input?.file_path ?? "").split("\\").join("/")}`;
-      const hit = (f) => (b.name === "Read" && path.endsWith(`/${f}`)) || (b.name === "Skill" && f === `skills/${String(b.input?.skill ?? "").split(":").pop()}/SKILL.md`)
-        || (b.name === "Bash" && String(b.input?.command ?? "").includes(f));
-      for (const f of known) if (hit(f)) counts.set(f, counts.get(f) + 1);
-    }
-  }
-  // A list, not a table: a reader of the token table finds its rows by their first cell.
-  return ["Opened, each skill file and approach:", ...known.map((f) => `- ${f}${/(^|\/)approaches\/(?!INDEX\.md)/.test(f) ? " (approach)" : ""}: ${counts.get(f)}`)].join("\n");
-}
-
 const SPEC_PARTS = ["Direction", "Core problems", "Non-goals", "Done looks like", "Areas"];
 const STATES = ["decided", "left to the model", "later"];
 
@@ -472,7 +574,7 @@ export function specFaults(root, text) {
 
 const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note", "Reply"];
 
-/** The faults of a workflow file (`skills/onus/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
+/** The faults of a workflow file (`skills/lead/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
 export function workflowFaults(text) {
   const rows = text.split("\n");
   const at = WORKFLOW_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
@@ -492,7 +594,7 @@ const APPROACH_PARTS = ["When", "Steps", "Proof", "Do not", "Source"];
 /** A file is an approach when it is in an `approaches/` folder or its title says so. INDEX.md is not one. */
 export const isApproach = (file, text) => (/(^|\/)approaches\/[^/]+\.md$/.test(file) && !/(^|\/)INDEX\.md$/.test(file)) || /^# Approach\b/m.test(text);
 
-/** The faults of an approach file (`skills/onus/approaches/<name>.md`, or a project's `.onus/approaches/<name>.md`). */
+/** The faults of an approach file (`skills/lead/approaches/<name>.md`, or a project's `.onus/approaches/<name>.md`). */
 export function approachFaults(text) {
   const rows = text.split("\n");
   const at = APPROACH_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
@@ -503,7 +605,7 @@ export function approachFaults(text) {
   return faults;
 }
 
-const SHIPPED_APPROACHES = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "approaches");
+const SHIPPED_APPROACHES = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "lead", "approaches");
 /** The names on each `Uses:` line of an approach file; one array for each such line. */
 const usesLines = (text) => text.split("\n").filter((r) => /^Uses:/.test(r)).map((r) => r.slice(5).split(",").map((n) => n.trim().replace(/^`|`$/g, "")).filter(Boolean));
 
@@ -542,16 +644,30 @@ export function coverage(root, sprint) {
  * no plan commit. The size is a fact in the evidence: it changes no result.
  */
 export function diffSize(root, plan) {
-  const out = plan && tryGit(root, "diff", "--numstat", "-M", plan, "HEAD", "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
+  const out = plan && tryGit(root, "diff", "--numstat", "-z", "-M", plan, "HEAD", "--", ".", ":(exclude)acceptance", ":(exclude)evidence");
   if (out === null || out === undefined) return null;
   const size = { added: 0, removed: 0, files: 0 };
-  for (const l of lines(out)) {
-    const [a, r] = l.split("\t");
+  for (const { a, r } of numstat(out)) {
     size.added += Number(a) || 0;
     size.removed += Number(r) || 0;
     size.files++;
   }
   return size;
+}
+/**
+ * The rows { a, r, path } of `git diff --numstat -z`: `<a>\t<r>\t<path>\0`, or for a move `<a>\t<r>\t\0<from>\0<to>\0`
+ * (path: the new path). The paths are real, never quoted.
+ */
+export function numstat(out) {
+  const rows = [];
+  const parts = (out ?? "").split("\0");
+  for (let i = 0; i < parts.length; i++) {
+    const m = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/.exec(parts[i]);
+    if (!m) continue;
+    const path = m[3] || ((i += 2), parts[i]);
+    rows.push({ a: m[1], r: m[2], path });
+  }
+  return rows;
 }
 /** The size line of the evidence, or null. */
 export const sizeLine = (s) => s && `Size: ${s.added} lines added, ${s.removed} removed, ${s.files} files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)`;
@@ -566,7 +682,7 @@ function trunk(root) {
   return [head, "main", "master"].find((b) => b && tryGit(root, "rev-parse", "-q", "--verify", `${b}^{commit}`)) ?? null;
 }
 /** The sprints with a LOCK.json in the tree of `rev`. */
-const lockedIn = (root, rev) => lines(tryGit(root, "ls-tree", "-r", "--name-only", rev, "--", "acceptance") ?? "").map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
+const lockedIn = (root, rev) => (tryPaths(root, "ls-tree", "-r", "--name-only", rev, "--", "acceptance") ?? []).map((f) => /^acceptance\/([^/]+)\/LOCK\.json$/.exec(f)?.[1]).filter(Boolean);
 /** The result line of an evidence file, with no `**`, up to the head part. Null when there is none. */
 export function resultLine(text) {
   const m = /^\*\*(.*?)\*\* · (\d+ of \d+ checks pass) · (head \w+)/m.exec(text ?? "");
@@ -587,7 +703,7 @@ function requestState(root, sprint, ref, into) {
   if (show(root, ref, `${sprintDir(sprint)}/LOCK.json`) === null) return STATUS.open;
   const evidence = `evidence/${sprint}.md`;
   const at = tryGit(root, "log", "-1", "--format=%H", ref, "--", evidence);
-  const later = at ? lines(tryGit(root, "diff", "--name-only", at, ref) ?? "").filter((f) => !f.startsWith("evidence/")) : null;
+  const later = at ? (tryPaths(root, "diff", "--name-only", at, ref) ?? []).filter((f) => !f.startsWith("evidence/")) : null;
   const pass = /^pass\b/.test(resultLine(show(root, ref, evidence)) ?? "");
   return pass && later && !later.length ? STATUS.verified : STATUS.locked;
 }
@@ -650,72 +766,15 @@ export function statusAll(root) {
   });
 }
 
-/**
- * The prompt of the examiner (`onus examine`): the request, the evidence, the diff that the caller names (from the
- * common commit with `base` to HEAD: one request, or a whole sprint branch), the report of `onus probe` first when
- * there is one, and the rules of a finding. Returns { prompt, from, head, files, next }.
- */
-export function examinePrompt(root, sprint, { base, report = [] }) {
-  const dir = sprintDir(sprint);
-  if (!existsSync(join(root, dir, "LOCK.json"))) throw new Stop(`${dir} is ${STATUS.open}: a finding is added to a locked request`);
-  const from = tryGit(root, "merge-base", base, "HEAD");
-  if (!from) throw new Stop(`no common commit with ${base}`);
-  const head = git(root, "rev-parse", "HEAD");
-  const files = lines(git(root, "diff", "--name-only", from, head));
-  const next = 1 + Math.max(0, ...readdirSync(join(root, dir)).map((f) => Number(/^(\d+)-/.exec(f)?.[1] ?? 0)));
-  const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "onus", "SKILL.md");
-  const brief = existsSync(skill) ? /^## The author's brief\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readFileSync(skill, "utf8"))?.[1].replace(/^\s*Give this text[^\n]*\n/, "").trim() : null;
-  const ev = existsSync(join(root, "evidence", `${sprint}.md`)) ? resultLine(readFileSync(join(root, "evidence", `${sprint}.md`), "utf8")) : null;
-  const prompt = [
-    `You are the examiner of the request ${sprint}. You have no writer context. Judge the work; fix nothing.`, "",
-    "## The report of onus probe (read it first)", "",
-    ...(report.length ? report : ["(no report: onus probe did not run)"]),
-    "A file or a paragraph that no check depends on is the first place to look.", "",
-    `## The diff: \`git diff ${from.slice(0, 12)} ${head.slice(0, 12)}\` (from ${base} to HEAD)`, "",
-    ...(files.length ? files.map((f) => `- ${f}`) : ["(no file changes)"]), "",
-    "## The request and the evidence", "",
-    `- The request: ${dir}/REQUEST.md. The locked checks: ${dir}/.`,
-    `- The evidence: evidence/${sprint}.md${ev ? ` (${ev})` : " (not there)"}.`, "",
-    "## A finding", "",
-    "- Look first for behaviour that no check covers, then at the code.",
-    `- Each finding is one check in ${dir}/, named <n>-<name>.<ext> with <n> from ${next} (.mjs, .sh or .py), as "The author's brief" of the skill says: it states its level, and it must fail at HEAD now, because of the finding.`,
-    "- Write no other file, and do not run onus lock. Then stop, and report each finding in one line with its check file.",
-    ...(brief ? ["", "## The author's brief (its rules of a check; REQUEST.md and COVERAGE.md are there already)", "", brief] : []),
-  ].join("\n");
-  return { prompt, from, head, files, next };
-}
-
-/**
- * `onus examine <sprint> --base <ref>`: the report of `onus probe` on the sprints of the diff, then the prompt. With
- * `command` ($ONUS_EXAMINER), a shell command starts the examiner with the prompt in $ONUS_PROMPT; else the prompt is
- * printed for a subagent. Each run adds to evidence/<sprint>/examine.md how the examiner was started. The new check
- * files are listed, for `onus lock <sprint> --add <file>`. Onus names no model.
- */
-export function examine(root, sprint, { base, command = null, setup = null, timeoutMs = 120_000, say = console.log } = {}) {
-  const report = [];
-  if (probe) probe.probe(root, touched(root, base).sprints, { runCheck, setup, timeoutMs, say: (l) => report.push(l) });
-  const p = examinePrompt(root, sprint, { base, report });
-  const dir = join(root, sprintDir(sprint));
-  const before = new Set(readdirSync(dir));
-  let exit = null;
-  if (command) exit = spawnSync("sh", ["-c", command], { cwd: root, stdio: "inherit", env: { ...process.env, ONUS_PROMPT: p.prompt, ONUS_SPRINT: sprint } }).status;
-  else say(p.prompt);
-  const written = readdirSync(dir).filter((f) => !before.has(f) && /^\d+-/.test(f)).sort();
-  const how = command ? `the command \`${command}\` (ONUS_EXAMINER), exit ${exit}` : "a subagent (ONUS_EXAMINER is not set; onus examine printed the prompt)";
-  const file = join(root, "evidence", sprint, "examine.md");
-  mkdirSync(dirname(file), { recursive: true });
-  const was = existsSync(file) ? readFileSync(file, "utf8") : `# Examine: ${sprint}\n`;
-  writeFileSync(file, `${was}\n## ${new Date().toISOString()}\n\n- The examiner: ${how}\n- The diff: from ${base} (${p.from.slice(0, 7)}) to ${p.head.slice(0, 7)}, ${p.files.length} files\n- The report of onus probe: ${report.length ? "in the prompt" : "none"}\n- Check files written: ${written.join(", ") || "none"}\n`);
-  say(`examine: the examiner was ${how}. Evidence: evidence/${sprint}/examine.md`);
-  for (const f of written) say(`  new check: ${sprintDir(sprint)}/${f}: onus lock ${sprint} --add ${f}`);
-  return { ...p, report, command, exit, written, ok: !command || exit === 0 };
-}
+/** Commands of the method and the long tail: in onus-lead.mjs, beside this file. The gate works with no such file. */
+export const LEAD = ["examine", "tokens", "brief"];
 
 export function main(command, args, root, timeoutMs) {
-  if (command === "examine") {
-    const base = flag(args, "--base"), setup = flag(args, "--setup"), [sprint] = args;
-    if (!base || !sprint) throw new Stop("usage: onus examine <sprint> --base <ref> [--setup \"<command>\"]   the examiner is $ONUS_EXAMINER, else a subagent");
-    return examine(root, sprint, { base, command: process.env.ONUS_EXAMINER || null, setup, timeoutMs }).ok ? 0 : 1;
+  if (LEAD.includes(command)) {
+    return import("./onus-lead.mjs").then((lead) => lead.main(command, args, root, timeoutMs), (e) => {
+      if (e.code === "ERR_MODULE_NOT_FOUND") throw new Stop(`onus ${command} needs scripts/onus-lead.mjs beside scripts/onus.mjs`);
+      throw e;
+    });
   }
   if (command === "status") {
     const all = flag(args, "--all", false);
@@ -739,11 +798,6 @@ export function main(command, args, root, timeoutMs) {
     if (!base === !sprint) throw new Stop("usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>] [--blocks]");
     probe.probe(root, base ? touched(root, base).sprints : [sprint], { runCheck, setup, timeoutMs, blocks });
     return 0;
-  }
-  if (command === "tokens") {
-    const [sprint, ...files] = args;
-    if (!sprint || !files.length || !files.every((f) => existsSync(f))) throw new Stop("usage: onus tokens <sprint> <transcript.jsonl>...  Give the transcript files of the sprint's session and of its subagents.");
-    return tokens(root, sprint, files).then((table) => { console.log(`${table}\n\n${opened(root, files)}`); return 0; });
   }
   if (command === "spec") {
     const file = join(root, "acceptance", "SPEC.md");
@@ -772,4 +826,189 @@ export function main(command, args, root, timeoutMs) {
     return faults.length ? 1 : 0;
   }
   throw new Stop(`no command ${command}`);
+}
+
+// The Stop hook (`onus verify --hook`) with no lock.
+/** The Stop hook's message when a turn that /onus or /lead started stops with no lock. */
+export const UNSTARTED = "You started /onus or /lead, and there is no lock on a branch onus/<sprint>. Do the steps of the skill in order: the branch, the checks, onus lock, the plan commit, the work, onus verify. A small request is no reason to skip them: without the lock and onus verify, the work is not done. If a step cannot be done, report which and why.";
+
+/**
+ * Whether the Stop hook's input (JSON on stdin) shows a turn that /onus
+ * started (its last prompt is the command onus, or onus:onus), for the first
+ * stop of that turn. `stop_hook_active` is true when the turn goes on
+ * because of this hook: then the agent may stop, so that it can report a
+ * step it cannot do.
+ */
+export function onusTurnUnlocked(input = readHookInput()) {
+  if (!input || input.stop_hook_active || !input.transcript_path || !existsSync(input.transcript_path)) return false;
+  let last = null;
+  for (const line of readFileSync(input.transcript_path, "utf8").split("\n")) {
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e?.type !== "user" || e.isMeta || e.isSidechain) continue;
+    const c = e.message?.content;
+    const text = typeof c === "string" ? c : Array.isArray(c) && !c.some((x) => x?.type === "tool_result") ? c.map((x) => x?.text ?? "").join("\n") : null;
+    if (text !== null) last = text;
+  }
+  return last !== null && /<command-name>\/(?:onus:)?(?:onus|lead)<\/command-name>/.test(last);
+}
+
+function readHookInput() {
+  if (process.stdin.isTTY) return null;
+  try { return JSON.parse(readFileSync(0, "utf8")); } catch { return null; }
+}
+
+/** For the Stop hook with no lock: exit 2 once, with UNSTARTED, for a turn that /onus started; else 0. */
+export function unstarted() {
+  if (!onusTurnUnlocked()) return 0;
+  console.error(UNSTARTED);
+  return 2;
+}
+
+// `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`: a locked check with a wrong assertion goes
+// out of the run. In the skill `lead`, the lead runs it, after a new author subagent with no writer context decides; in the core, the session runs it.
+/** The voids of a lock, `{ file, reason, replace? }`, in order; [] for a lock of before the rule. */
+export const voidsOf = (lock) => lock?.voids ?? [];
+
+/** The checks that run, in order: the checks, the added checks and each replacement, with no voided check. */
+export function liveChecks(lock) {
+  const voided = new Set(voidsOf(lock).map((v) => v.file));
+  const replacements = voidsOf(lock).filter((v) => v.replace).map((v) => ({ file: v.replace, failExit: v.failExit, failOutput: v.failOutput, ...(v.testFiles ? { testFiles: v.testFiles } : {}) }));
+  return [...lock.checks, ...(lock.added ?? []), ...replacements].filter((c) => !voided.has(c.file));
+}
+
+/** The part "Voided checks" of the evidence: one line for each void, or no line. `onus brief` shows its lines in "Look at these". */
+export function voidLines(lock) {
+  const all = voidsOf(lock);
+  return all.length ? ["## Voided checks", "", ...all.map((v) => `- voided ${v.file}: ${v.replace ? `replaced by ${v.replace}` : "no check replaces it"}; reason: ${v.reason}`), ""] : [];
+}
+
+/** Why a replacement of level `now` cannot replace a voided check of level `was`, or null. LEVELS starts with the strongest. */
+export function levelFault(was, now) {
+  if (!LEVELS.includes(was)) return null;
+  if (!LEVELS.includes(now)) return `it states no level, and the voided check states ${was}`;
+  return LEVELS.indexOf(now) > LEVELS.indexOf(was) ? `its level ${now} is weaker than ${was}, the level of the voided check` : null;
+}
+
+/** In the clean copy `dir` of the plan commit: the sprint folder as the work tree of `root` has it, and each of `files` (the test files that a replacement names). */
+function sprintAsWorkTree(root, dir, sprint, files = []) {
+  rmSync(join(dir, sprintDir(sprint)), { recursive: true, force: true });
+  for (const f of [sprintDir(sprint), ...files]) if (existsSync(join(root, f))) cpSync(join(root, f), join(dir, f), { recursive: true });
+}
+
+/**
+ * `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]`. Refused, with no change to the lock: a
+ * reason that is empty or not one line; a file that is not a locked check, or is voided already; a check that passes
+ * now, with no replacement (with one, a check that passes is replaced: for a check that depends on time or on the
+ * machine); a replacement that is not a new check file of the sprint, that states a weaker level than the voided check,
+ * or that passes in a clean copy of the plan commit with the sprint folder as the work tree has it.
+ */
+export function voidCheck(root, sprint, { file, reason, replace = null, timeoutMs = 120_000 }) {
+  const dir = sprintDir(sprint), path = join(root, dir, "LOCK.json");
+  if (!existsSync(path)) throw new Stop(`${dir} is ${STATUS.open}: only a locked check can be voided`);
+  const lock = JSON.parse(readFileSync(path, "utf8"));
+  const why = typeof reason === "string" ? reason.trim() : "";
+  if (!why || /[\r\n]/.test(why)) throw new Stop("--void needs --reason \"<text>\": one line, not empty. The lock did not change.");
+  if (voidsOf(lock).some((v) => v.file === file)) throw new Stop(`${file} is voided already`);
+  if (!liveChecks(lock).some((c) => c.file === file)) throw new Stop(`${file} is not a locked check of ${dir}`);
+  const now = runCheck(root, `${dir}/${file}`, timeoutMs);
+  if (now.pass && !replace) throw new Stop(`${file} passes now. A check that passes needs no void; to replace it, give --replace <new file>.`);
+  const entry = { file, reason: why, voidExit: now.exit, voidOutput: now.output };
+  if (replace) {
+    if (!/^\d+-[^/]+$/.test(replace) || !existsSync(join(root, dir, replace))) throw new Stop(`--replace ${replace}: not a check file in ${dir} (<n>-<name>.<ext>)`);
+    if (lock.files[replace]) throw new Stop(`--replace ${replace}: it is locked already. The replacement is a new check.`);
+    const weak = levelFault(levelOf(join(root, dir, file)), levelOf(join(root, dir, replace)));
+    if (weak) throw new Stop(`--replace ${replace} is refused: ${weak}`);
+    const named = namedTests(root, sprint, replace, lock, file); // the voided check releases its files; another live check does not
+    const chain = lockVersions(root, sprint);
+    if (!chain) throw new Stop(`the lock of ${dir} is in no commit: make the plan commit first`);
+    const copy = realpathSync(mkdtempSync(join(tmpdir(), "onus-void-")));
+    let run;
+    try {
+      git(root, "worktree", "add", "--detach", "--force", copy, chain.plan);
+      sprintAsWorkTree(root, copy, sprint, Object.keys(named.testFiles ?? {}));
+      run = refuse(replace, runCheck(copy, `${dir}/${replace}`, timeoutMs));
+    } finally {
+      tryGit(root, "worktree", "remove", "--force", copy);
+      rmSync(copy, { recursive: true, force: true });
+    }
+    if (run.pass) throw new Stop(`--replace ${replace} passes at the plan commit. A replacement must fail before the work.`);
+    lock.files[replace] = createHash("sha256").update(readFileSync(join(root, dir, replace))).digest("hex");
+    Object.assign(entry, { replace, failExit: run.exit, failOutput: run.output, ...named });
+  }
+  lock.voids = [...voidsOf(lock), entry];
+  writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`);
+  return { file, replace, id: createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12) };
+}
+
+// A check names the test files that it runs: `// test: <path>` in its first lines. The lock holds the content of each.
+const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+
+/** The paths on the lines `// test: <path>` (or `# test: <path>`) in the first lines of a check, in order. */
+export function testNames(text) {
+  return text.split("\n").slice(0, LEVEL_LINES).map((row) => /^\s*(?:#|\/\/|--|;)\s*test:\s*(.*?)\s*$/i.exec(row)?.[1]).filter((name) => name !== undefined);
+}
+
+/** The test files that the live checks of a lock name: path -> { hash, by: the first check that names it }. `without`: a check that does not count (the one that a void takes out). */
+export function heldTests(lock, without = null) {
+  const held = new Map();
+  for (const c of lock ? liveChecks(lock) : []) if (c.file !== without) for (const [path, hash] of Object.entries(c.testFiles ?? {})) if (!held.has(path)) held.set(path, { hash, by: c.file });
+  return held;
+}
+
+/** Each test file that an entry of the lock names, live or voided. */
+export const namedPaths = (lock) => [...new Set([...(lock?.checks ?? []), ...(lock?.added ?? []), ...voidsOf(lock)].flatMap((c) => Object.keys(c.testFiles ?? {})))];
+
+/**
+ * The part of a check's lock entry for the test files it names: `{ testFiles: { "<path>": "<sha256 of the content>" } }`,
+ * with each path relative to the root; {} for a check with no `test:` line. A Stop names the check and the path when
+ * the file is not in the repository, is in acceptance/, is not there, or is held by a live check of `lock` (not
+ * `without`) with other content.
+ */
+export function namedTests(root, sprint, file, lock = null, without = null) {
+  const check = join(root, sprintDir(sprint), file);
+  const names = existsSync(check) ? testNames(readFileSync(check, "utf8")) : [];
+  const held = heldTests(lock, without), testFiles = {};
+  for (const name of names) {
+    const stop = (why) => { throw new Stop(`${file} is refused: its test file ${name || "(no path)"} ${why}. A line \`test: <path>\` names a file of the repository that is not in acceptance/; the path is relative to the root.`); };
+    const path = resolve(root, name), rel = relative(root, path).split(sep).join("/");
+    if (!name || !rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) stop("is not in the repository");
+    if (rel.startsWith("acceptance/")) stop("is in acceptance/");
+    if (!existsSync(path) || !statSync(path).isFile()) stop("is not there");
+    if (/^\.\.(\/|$)/.test(relative(realpathSync(root), realpathSync(path)).split(sep).join("/"))) stop("is not in the repository"); // a link that leaves it
+    const hash = sha256(readFileSync(path));
+    if (held.has(rel) && held.get(rel).hash !== hash) stop(`has other content in the lock (${held.get(rel).by} names it)`);
+    testFiles[rel] = hash;
+  }
+  return names.length ? { testFiles } : {};
+}
+
+/** `onus lock` and `--add`: stop before a check or a test runs when a new check names a test file that `namedTests` refuses. */
+export function testFileRules(root, sprint, add = null) {
+  const dir = join(root, sprintDir(sprint)), lockFile = join(dir, "LOCK.json");
+  if (!existsSync(dir) || (!add && existsSync(lockFile))) return;
+  const lock = add && existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, "utf8")) : null;
+  const fresh = add ? [add.split("/").pop()] : readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && /^\d+-/.test(e.name)).map((e) => e.name);
+  for (const f of fresh) namedTests(root, sprint, f, lock);
+}
+
+/** The tamper lines of `onus verify`: each test file that a live check names must be there, with the content of the lock. */
+export function testFileFaults(root, lock) {
+  return [...heldTests(lock)].flatMap(([path, { hash, by }]) => {
+    const now = existsSync(join(root, path)) ? sha256(readFileSync(join(root, path))) : null;
+    return now === hash ? [] : [`${now ? "changed" : "deleted"}: ${path} (the test file that ${by} names)`];
+  });
+}
+
+/** The line of the evidence with the test files that the lock holds, or no line. */
+export function testFileLines(lock) {
+  const held = [...heldTests(lock)];
+  return held.length ? [`Test files that the lock holds: ${held.map(([path, { by }]) => `\`${path}\` (${by})`).join(", ")}.`] : [];
+}
+
+/** For the line that `onus lock` prints: the named test files to commit with the sprint folder, or "". */
+export function withTests(root, sprint) {
+  const file = join(root, sprintDir(sprint), "LOCK.json");
+  const held = existsSync(file) ? [...heldTests(JSON.parse(readFileSync(file, "utf8"))).keys()] : [];
+  return held.length ? ` and ${held.join(", ")}` : "";
 }

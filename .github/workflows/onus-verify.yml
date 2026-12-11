@@ -5,8 +5,24 @@ name: onus-verify
 # that the pull request touches. For each one it runs
 # `onus verify <sprint> --require-evidence` and the plan proof (each check
 # of the first lock fails in a clean copy of the plan commit; the `setup`
-# input runs there too, as `onus ci --setup`). The result
+# input runs there too, as `onus ci --setup`). A locked check on a line
+# `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no
+# step and is not a failure; one line names it as retired. A line
+# `- acceptance/<sprint>/:` retires each locked check of the sprint. The result
 # of the job is the one status.
+#
+# Base: when the pull request touches one sprint and no more, `onus ci`
+# gives its base to `onus verify`, so "work before the plan commit" holds
+# in the gate. It says nothing when the plan commit is in the base, or for
+# a pull request that touches two sprints or more. A file counts only when
+# its content before the plan commit is not its content at the base (an
+# earlier sprint merged as one commit).
+#
+# Test files: for each sprint, also with two sprints or more, a test file
+# deleted or given a test mark since the plan commit is not tamper when
+# the base has the head's content for it (a deleted file: the base does not
+# have it either) and the plan commit does not. A merge of the base brought
+# that change. A change that the base does not hold stays tamper.
 #
 # Call it from a workflow that runs on pull_request_target, on the default
 # branch. GitHub takes the caller from the default branch for each pull

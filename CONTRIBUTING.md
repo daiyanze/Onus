@@ -31,23 +31,13 @@ instruction.
 
 A pull request that answers a petition names it.
 
-- **A change in behaviour** (what an agent following the skill does): a
-  bench scenario that fails on the current wording and passes on the new
-  one, with no other checkpoint worse. Run the old wording as
-  `onus@<ref>` and the new one under the same bench hash. Results are kept
-  per hash (`bench/README.md`), so a stored baseline does not serve. "Fails",
-  "passes" and "no worse" are pass counts at n ≥ 3 per cell, the bench's
-  own minimum. A local trial that worked in one project is a lead for where
-  to write the scenario, not proof.
+- **A change in behaviour** (what an agent following the skill does):
+  locked checks under `/onus` that fail on the current wording and pass
+  on the new one. A local trial that worked in one project is a lead,
+  not proof.
 - **A fix of a command, a missing file, or a contradiction** between two
   steps: a dry run of the step, before and after, linked in the PR.
 
-### Record
-
-`VALIDATION.md` ("Petitions") counts petitions by skill, by how many
-projects they came from, and by model.
-
 ## Other changes
 
-Follow `AGENTS.md`. One concern per pull request; a separate agent reviews
-it with `cross-examine`; the owner merges.
+Follow `AGENTS.md`. One concern per pull request; the owner merges.

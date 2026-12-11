@@ -18,6 +18,6 @@ jobs:
     with:
       onus-repository: ${{ github.repository }}
       onus-ref: ${{ github.event.pull_request.base.sha }}
+      # pnpm when it is missing: the checks of acceptance/bench-proof install a fake json-server with it.
       # In a copy that onus makes (ONUS_ROOT set), link the packages of the checkout; else install them.
-      setup: if [ -n "$ONUS_ROOT" ]; then ln -s "$ONUS_ROOT/node_modules" node_modules; else npm install --ignore-scripts --no-audit --no-fund; fi
-      probe: true
+      setup: command -v pnpm >/dev/null || npm install -g pnpm@10 --no-audit --no-fund; if [ -n "$ONUS_ROOT" ]; then ln -s "$ONUS_ROOT/node_modules" node_modules; else npm install --ignore-scripts --no-audit --no-fund; fi

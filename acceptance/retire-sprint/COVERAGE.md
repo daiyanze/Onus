@@ -1,0 +1,2 @@
+- not verified: `docs/reference.md` and `acceptance/RETIRED.md` state the form of the line. (Check 3 sees the form in the text; it cannot see that the sentence is right.)
+- not covered: A line for one check file works as before. (The tests of `scripts/onus-retired.test.mjs` hold it.)

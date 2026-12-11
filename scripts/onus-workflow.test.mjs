@@ -1,7 +1,7 @@
 // The gate workflow and its caller: the job probe is apart from the gate, and the caller's setup links or installs.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -48,15 +48,18 @@ test("onus-verify.yml: the probe step gives --base, --blocks and --setup to onus
   }
 });
 
-test("onus.yml: probe is on, and the setup links the packages of ONUS_ROOT or installs them", () => {
+test("onus.yml: probe is off, and the setup links the packages of ONUS_ROOT or installs them", () => {
   const job = Object.values(wf("onus.yml").jobs).find((j) => /onus-verify\.yml$/.test(j.uses));
-  assert.equal(job.with.probe, true);
+  assert.ok(!("probe" in job.with), "onus.yml sets probe");
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-wf-")));
   try {
     const bin = join(tmp, "bin"), root = join(tmp, "root"), log = join(tmp, "npm.log");
     mkdirSync(bin); mkdirSync(join(root, "node_modules", "yaml"), { recursive: true });
     writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*" >> "${log}"\n`);
     chmodSync(join(bin, "npm"), 0o755);
+    // pnpm is on PATH, so the setup does not install it: npm is not called for pnpm.
+    writeFileSync(join(bin, "pnpm"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "pnpm"), 0o755);
     writeFileSync(log, "");
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
     delete env.ONUS_ROOT;
@@ -66,8 +69,23 @@ test("onus.yml: probe is on, and the setup links the packages of ONUS_ROOT or in
     assert.equal(realpathSync(join(copy, "node_modules", "yaml")), realpathSync(join(root, "node_modules", "yaml")));
     assert.equal(readFileSync(log, "utf8"), "");
     assert.equal(spawnSync("sh", ["-c", job.with.setup], { cwd: checkout, env }).status, 0);
-    assert.match(readFileSync(log, "utf8"), /^npm install /);
+    assert.match(readFileSync(log, "utf8"), /^npm install --ignore-scripts/);
+    // With no pnpm on PATH, the setup installs it with npm first.
+    const nopnpm = join(tmp, "nopnpm");
+    mkdirSync(nopnpm);
+    for (const t of ["sh", "ln", "true"]) { const p = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim(); if (p) symlinkSync(p, join(nopnpm, t)); }
+    symlinkSync(join(bin, "npm"), join(nopnpm, "npm"));
+    writeFileSync(log, "");
+    const bare = join(tmp, "bare");
+    mkdirSync(bare);
+    assert.equal(spawnSync(join(nopnpm, "sh"), ["-c", job.with.setup], { cwd: bare, env: { ...env, PATH: nopnpm, ONUS_ROOT: root } }).status, 0);
+    assert.match(readFileSync(log, "utf8"), /^npm install -g pnpm@10 /);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("check.yml: the history step runs only for a push to main and a pull request to main", () => {
+  const step = wf("check.yml").jobs.node.steps.find((s) => s.name === "Each locked check of each sprint still passes");
+  assert.equal(step.if, "github.ref == 'refs/heads/main' || github.base_ref == 'main'");
 });

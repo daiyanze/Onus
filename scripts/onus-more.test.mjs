@@ -47,12 +47,12 @@ test("an approach whose Proof names no check that can fail is refused", () => {
 test("an approach is known by its folder or its title; INDEX.md is not an approach", () => {
   assert.ok(isApproach(".onus/approaches/x.md", "text"));
   assert.ok(isApproach("x.md", "# Approach: x\n"));
-  assert.ok(!isApproach("skills/onus/approaches/INDEX.md", "# Approaches\n"));
+  assert.ok(!isApproach("skills/lead/approaches/INDEX.md", "# Approaches\n"));
   assert.ok(!isApproach(".onus/workflows/x.md", "# Workflow: x\n"));
 });
 
 test("the shipped approaches pass, and INDEX.md has a line for each", () => {
-  const dir = join(ROOT, "skills/onus/approaches");
+  const dir = join(ROOT, "skills/lead/approaches");
   const index = readFileSync(join(dir, "INDEX.md"), "utf8");
   for (const name of ["text-to-checks"]) {
     assert.deepEqual(approachFaults(readFileSync(join(dir, `${name}.md`), "utf8")), [], name);
@@ -139,7 +139,7 @@ test("a Reply that does not start with the result is refused", () => {
 });
 
 test("each shipped workflow has its Reply and passes", () => {
-  for (const name of ["TEMPLATE", "feature", "bugfix", "examine", "sprint"]) assert.deepEqual(workflowFaults(readFileSync(join(ROOT, "skills/onus/workflows", `${name}.md`), "utf8")), [], name);
+  for (const name of ["TEMPLATE", "feature", "bugfix", "examine", "sprint"]) assert.deepEqual(workflowFaults(readFileSync(join(ROOT, "skills/lead/workflows", `${name}.md`), "utf8")), [], name);
 });
 
 test("each lock of this repository gives no fault of the lock chain", (t) => {

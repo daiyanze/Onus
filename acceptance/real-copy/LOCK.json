@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "sprint": "real-copy",
+  "request": "Issue #404: n2-setup/3 fails on macOS: /var against /private/var. Base branch: main.\n\nThe owner chose (chat, 2026-12-10): change the core. `onus ci` names the copy of the plan commit by its real path (`realpathSync`), so that a line that names the copy gives the same path as `pwd` in that copy. On macOS `/var` is a link to `/private/var`; the copy is made under `os.tmpdir()`, which gives `/var/...`. The locked check `acceptance/n2-setup/3-setup-fails.mjs` stays as it is and then passes on macOS.\n\nAlso:\n- Each place where the core names a copy that it made under the temp folder (`onus ci --setup`, `onus probe`) gives the real path.\n- The new rule has a test in `scripts/`. No check runs the whole test command. `npm run check` and `npm test` pass. `scripts/onus.mjs` stays at 360 lines or fewer. No new skill, no new dependency.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 196 - verify: tests that failed at the lock too are said in the evidence, with the same output or not; a lock with no testsAtLock says nothing\n  ---\n  duration_ms: 811.963458\n  type: 'test'\n  ...\n# Subtest: lock chain: testsAtLock is a fixed field\nok 197 - lock chain: testsAtLock is a fixed field\n  ---\n  duration_ms: 283.680209\n  type: 'test'\n  ...\n1..197\n# tests 197\n# suites 0\n# pass 196\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 38039.077458"
+  },
+  "files": {
+    "1-ci-setup-copy.mjs": "26e8599857bfcbcbccaa631f2294f36103606426020116f5f59e2ee70738b3b9",
+    "2-ci-setup-test-copy.mjs": "f3641e15a2ca24f4165c879a49b1c1b9119e8e9627967d19549f32d6d943955e",
+    "3-probe-setup-copy.mjs": "3e547ce4e3151af2dbb74a36fecf115036baf375f37f07966365ffc031268f90",
+    "4-n2-setup-passes.mjs": "7d548e49cc0dc624315cf9b51ab8cbd7337ff040e9678644999fdb4206124983",
+    "5-test-catches-rule.mjs": "6f565cd2b2aae50799e3b895961e419c95656b9360471b5097d8e6f2e2fc8c48",
+    "6-core-within-limits.mjs": "f1ed3ecd402fb723dac358faf7e79954a3fdcb8e9d2280d463aa7e487733b551",
+    "COVERAGE.md": "cbb52149637930e15ae04f9f026870a212d65baad63675c29a05940186da5dda",
+    "REQUEST.md": "3758344a5a6aa6ae006c92db4b2e8d2f0eb76f6f317aaff5a713cb71eacadd4a",
+    "lib.mjs": "b5681d943205c854977970f468be7cdec7dcc63a4d6536cf45528bd70f0e3e2e"
+  },
+  "checks": [
+    {
+      "file": "1-ci-setup-copy.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus ci --setup, with the temp folder of the machine (/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T): pwd in the copy gave /private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-plan-YNqOQT, and no line of the output names that path; the output: FAIL the setup failed in the copy /var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-plan-YNqOQT (exit 3)"
+    },
+    {
+      "file": "2-ci-setup-test-copy.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus ci --setup in the copy of the head, with the temp folder of the machine (/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T): pwd in the copy gave /private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-tests-DjFeqE/head, and no line of the output names that path; the output: FAIL the setup failed in the copy /var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-tests-DjFeqE/head (exit 3)"
+    },
+    {
+      "file": "3-probe-setup-copy.mjs",
+      "failExit": 1,
+      "failOutput": "not met: onus probe --setup, with the temp folder of the machine (/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T): pwd in the copy gave /private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-probe-TyrlAl/head, and no line of the output names that path; the output: probe: s1: skipped: the setup failed in the copy /var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-probe-TyrlAl/head (exit 3)"
+    },
+    {
+      "file": "4-n2-setup-passes.mjs",
+      "failExit": 1,
+      "failOutput": "not met: node acceptance/n2-setup/3-setup-fails.mjs gave exit 1: not met: no line names the copy /private/var/folders/h8/8vx5x81j5nsbvqvhqbkp104w0000gn/T/onus-plan-mBV7gM; output: ci: s1: fail"
+    },
+    {
+      "file": "5-test-catches-rule.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the work adds or changes no test file in scripts/"
+    },
+    {
+      "file": "6-core-within-limits.mjs",
+      "failExit": 1,
+      "failOutput": "not met: the work changes no core script (scripts/onus*.mjs that is not a test)"
+    }
+  ],
+  "added": []
+}

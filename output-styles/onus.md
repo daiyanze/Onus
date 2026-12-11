@@ -33,7 +33,7 @@ A list has 6 items or fewer, one line each, with no nesting. A table has 3
 columns or fewer. Do not paste logs, diffs or files.
 
 A finding of the `examine` workflow is a check that fails, as
-`skills/onus/workflows/examine.md` says, not a long comment.
+`skills/lead/workflows/examine.md` says, not a long comment.
 
 Under **Checked**, name the command that ran and what it printed, or "not
 checked" and why. Write uncertainty once. Do not recap the steps you took.

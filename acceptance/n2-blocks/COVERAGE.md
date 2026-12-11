@@ -1,4 +1,0 @@
-- not covered: Plan `docs/plans/assurance-layer.md`, revision 11, part C, item 4: `onus probe --blocks`.
-- not verified: With `--blocks`, `onus probe` also does this, in the copy of the head: for each paragraph that holds lines that the sprint added (the work of the sprint as `onus probe` finds it), remove those lines, run the locked checks of the sprint, and put the lines back. (Checks 1 to 4 see the result of the steps; no check sees that the lines go back in the copy between two paragraphs, or checks added with `--add`.)
-- not verified: The code is in `scripts/onus-probe.mjs`. (Check 6 sees that the blocks report goes away with no onus-probe.mjs; it cannot see that all the new code is in that file.)
-- not verified: Each new rule has a test in `scripts/`. (Check 7 sees passing tests, with at least 3 tests that say "block" or "paragraph" in a file that imports onus-probe.mjs; it cannot map each rule to a test.)

@@ -1,0 +1,15 @@
+- scripts/onus-more.mjs:1147 | The void is a new list `voids` in the lock, not an entry of `added` | the findings count of the evidence stays true, and the chain rule for voids is one line
+- scripts/onus-more.mjs:1210 | The replacement goes into `files` with its hash | the tamper rules that hold now (changed, deleted, not locked) then cover it with no new code
+- scripts/onus-more.mjs:205 | A later lock must start with the voids of the lock before it | the same rule as `added`: a void can be added, never removed or changed
+- scripts/onus-more.mjs:1190 | Any run that does not pass counts as fails now, also a timeout | the request says a check that passes needs no void; a timeout does not pass
+- scripts/onus-more.mjs:1191 | The lock keeps the run of the voided check at the void (exit and output) | a reader can see why it was voided without a new run
+- scripts/onus-more.mjs:1204 | A replacement whose run proves nothing at the plan commit (timeout, no output) is refused | the same rule as onus lock: such a run is not a fail
+- scripts/onus-more.mjs:1163 | A voided check that states no level asks for no level of the replacement | the level rule of the request starts with "when the voided check states a level"
+- scripts/onus-more.mjs:242 | onus ci runs the replacements in the same copy of the plan commit, after the first-lock checks, with the sprint folder copied from the work tree | one copy and one setup, and the first-lock checks still run on the plan commit as it is
+- scripts/onus-more.mjs:1159 | Each void is one line `- voided <file>: replaced by <file>; reason: <text>` | the brief shows the line as it is, and the word voided tells the reader what it is
+- scripts/onus-probe.mjs:274 | onus probe also skips a voided check and runs the replacement | else the probe skips each sprint with a void, because the voided check fails at the head
+- scripts/onus.mjs:298 | The void needs no --tests and prints one line `voided: ...` | the tests were locked at the first lock; the void changes only the lock
+- skills/onus/SKILL.md:51 | The lead part goes in step 7 Again, after a writer stops with BLOCKED.md | that is where the lead reads the writer's report
+- skills/onus/SKILL.md:51 | Step 7 is wrapped at 84 characters, and the request line of the author's brief is one line | SKILL.md stays at 80 lines; steps 2 and 5 keep their words, because earlier checks (m1-words, p1-call, p2-uses, w1-writer) read them
+- skills/onus/writer.md:18 | The writer may write BLOCKED.md in the sprint folder | step 1 said no file there, and the new step 2 asks for BLOCKED.md
+- acceptance/RETIRED.md:- | The check m3-plan/1-revision-13.mjs is retired | it wants revision 13 to be the last part of the plan, and this request adds revision 14; approved by the owner (chat, 2026-12-11)

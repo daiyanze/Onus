@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { examine, examinePrompt } from "./onus-more.mjs";
+import { DROP_WORDS, dropFinding, examine, examinePrompt } from "./onus-lead.mjs";
 import { lock, verify } from "./onus.mjs";
 
 const quiet = () => {};
@@ -104,5 +104,32 @@ test("examiner: with no ONUS_EXAMINER the prompt is printed and the evidence say
     const ev = readFileSync(join(f.root, "evidence", "s2", "examine.md"), "utf8");
     assert.equal((ev.match(/^## /gm) ?? []).length, 2, "each run adds one part");
     assert.ok(!existsSync(join(f.root, "evidence", "s2.examine.md")));
+  } finally { f.done(); }
+});
+
+test("examine --drop: each word adds one line with the finding and the word, and keeps the text that was there", () => {
+  const f = repo();
+  try {
+    const file = join(f.root, "evidence", "s2", "examine.md");
+    assert.deepEqual(DROP_WORDS, ["not-true", "no-check", "out-of-request"]);
+    for (const [i, why] of DROP_WORDS.entries()) dropFinding(f.root, "s2", `finding ${i}`, why);
+    assert.equal(readFileSync(file, "utf8"), "# Examine: s2\n\n- Dropped (not-true): finding 0\n- Dropped (no-check): finding 1\n- Dropped (out-of-request): finding 2\n");
+    writeFileSync(file, "# Examine: s2\n\n- The examiner: a subagent");
+    const cli = execFileSync("node", [join(import.meta.dirname, "onus.mjs"), "examine", "s2", "--drop", "the lock is slow", "--why", "no-check"], { cwd: f.root, encoding: "utf8" });
+    assert.match(cli, /dropped \(no-check\)/);
+    assert.equal(readFileSync(file, "utf8"), "# Examine: s2\n\n- The examiner: a subagent\n- Dropped (no-check): the lock is slow\n");
+  } finally { f.done(); }
+});
+
+test("examine --drop: a word that is not one of the three, or a finding not in one line, is refused and the file does not change", () => {
+  const f = repo();
+  try {
+    const file = join(f.root, "evidence", "s2", "examine.md");
+    dropFinding(f.root, "s2", "a finding", "not-true");
+    const before = readFileSync(file, "utf8");
+    for (const why of ["maybe", "out-of-scope", undefined]) assert.throws(() => dropFinding(f.root, "s2", "another", why), /not-true, no-check, out-of-request/);
+    for (const finding of ["", "two\nlines", undefined]) assert.throws(() => dropFinding(f.root, "s2", finding, "no-check"), /one line/);
+    assert.throws(() => execFileSync("node", [join(import.meta.dirname, "onus.mjs"), "examine", "s2", "--drop", "x", "--why", "maybe"], { cwd: f.root, stdio: "pipe" }), /--why maybe/);
+    assert.equal(readFileSync(file, "utf8"), before);
   } finally { f.done(); }
 });

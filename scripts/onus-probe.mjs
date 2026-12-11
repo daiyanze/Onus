@@ -6,7 +6,7 @@
 // (for example `ln -s "$ONUS_ROOT/node_modules" node_modules`) and not install them again.
 // onus-more.mjs loads this file when it is there; it imports no other file of Onus (the probe gets `runCheck` from it).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -55,9 +55,10 @@ export function oldLineHunks(diff) {
  */
 export function changedTests(root, { plan, tests, isTest, setup = null, timeoutMs = 120_000 }) {
   const out = { tamper: [], notes: [], setup: null };
-  const files = (text(gitIn(root, "diff", "--no-renames", "--name-only", "--diff-filter=M", plan, "HEAD")) ?? "").split("\n").filter((f) => f && isTest(f));
+  const files = (text(gitIn(root, "diff", "-z", "--no-renames", "--name-only", "--diff-filter=M", plan, "HEAD")) ?? "").split("\0").filter((f) => f && isTest(f));
   if (!files.length) return out;
-  const tmp = mkdtempSync(join(tmpdir(), "onus-tests-"));
+  // The real path, as for each copy under the temp folder: a line that names it gives what `pwd` gives there.
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-tests-")));
   const copies = [];
   const copy = (name, rev) => {
     const dir = join(tmp, name);
@@ -204,29 +205,63 @@ export function blockUnits(dir, work) {
 }
 
 /**
+ * Why a run of a check (`runCheck`) proves nothing, or null: the reasons of `refusal` in onus-more.mjs (this file
+ * imports no other file of Onus). A unit depends on a check only when the check ends by itself with an exit code that
+ * is not 0. A check that fails because the unit took away a file that it imports still depends: no script can tell the two apart.
+ */
+export function refusal(r) {
+  if (r.exit === "timeout") return "timeout";
+  if (r.exit === "error") return "cannot start";
+  if (typeof r.exit === "string" && r.exit.startsWith("SIG")) return "signal";
+  return r.exit === "no result" ? "no output" : null;
+}
+
+/**
+ * The checks of `order` run with one unit taken away, up to the first that fails by itself (`all`: every check).
+ * Returns { failed, refused }: the checks that depend on the unit, and { file, why } for each run that proves nothing.
+ */
+function runUnit(dir, sprint, order, { runCheck, timeoutMs, all = false }) {
+  const failed = [], refused = [];
+  for (const file of order) {
+    const r = runCheck(dir, `acceptance/${sprint}/${file}`, timeoutMs);
+    if (r.pass) continue;
+    const why = refusal(r);
+    if (why) { refused.push({ file, why }); continue; }
+    failed.push(file);
+    if (!all) break;
+  }
+  return { failed, refused };
+}
+
+/** The line of the report for a unit that is not known: the unit, then each check whose run proves nothing, with its reason. */
+const unknownLine = (u) => `  ${u.name}: ${u.refused.map((c) => `${c.file} (${c.why})`).join(", ")}`;
+
+/**
  * Run each unit of `--blocks` with every check (not only up to the first that fails), then put it back. Returns
  * { free, units, kept }: the names of the units that no check depends on, their count, and the checks (of `order`)
  * that pass with every unit.
  */
 export function probeBlocks(dir, sprint, order, all, { runCheck, timeoutMs = 120_000 }) {
   const changed = new Set();
-  const free = [];
+  const free = [], unknown = [];
   for (const u of all) {
     u.back(dir);
     try {
-      const failed = order.filter((file) => !runCheck(dir, `acceptance/${sprint}/${file}`, timeoutMs).pass);
-      for (const file of failed) changed.add(file);
-      if (!failed.length) free.push(u.name);
+      const { failed, refused } = runUnit(dir, sprint, order, { runCheck, timeoutMs, all: true });
+      // A check whose run proves nothing does not pass "whatever these files say": it is not in `kept`.
+      for (const file of [...failed, ...refused.map((c) => c.file)]) changed.add(file);
+      if (!failed.length) (refused.length ? unknown.push({ name: u.name, refused }) : free.push(u.name));
     } finally { u.again(dir); }
   }
-  return { free, units: all.length, kept: order.filter((file) => !changed.has(file)).sort() };
+  return { free, unknown, units: all.length, kept: order.filter((file) => !changed.has(file)).sort() };
 }
 
 /**
  * Probe one sprint in the copy `dir` of the head. The locked checks run there first: when one fails, the sprint does
  * not pass and the probe skips it. Then for each unit (rule 3): `back`, the checks, quick ones first (by their time in
- * the first run), up to the first one that fails, then `again`. Returns { free, units, ms } (`free`: the names of the
- * units that no check depends on), or { skipped } with the reason. No project test runs. With `blocks`, the result
+ * the first run), up to the first one that fails by itself, then `again`. Returns { free, unknown, units, ms } (`free`:
+ * the names of the units that no check depends on; `unknown`: { name, refused } for each unit with no check that
+ * depends on it and a run that `refusal` names), or { skipped } with the reason. No project test runs. With `blocks`, the result
  * also has `blocks` (probeBlocks), after the files and in the same copy.
  */
 export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, units = fileUnits, blocks = false } = {}) {
@@ -236,7 +271,8 @@ export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, 
   if (work.skipped) return work;
   const lock = JSON.parse(readFileSync(lockFile, "utf8"));
   const start = Date.now();
-  const timed = [...lock.checks, ...(lock.added ?? [])].map((c) => {
+  const voided = new Set((lock.voids ?? []).map((v) => v.file)); // `onus lock --void`: a voided check does not run; its replacement does
+  const timed = [...lock.checks, ...(lock.added ?? []), ...(lock.voids ?? []).filter((v) => v.replace).map((v) => ({ file: v.replace }))].filter((c) => !voided.has(c.file)).map((c) => {
     const t = Date.now();
     const r = runCheck(dir, `acceptance/${sprint}/${c.file}`, timeoutMs);
     return { file: c.file, pass: r.pass, ms: Date.now() - t };
@@ -245,15 +281,16 @@ export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, 
   if (failed) return { skipped: `${failed.file} fails at the head; the probe is for a sprint that passes` };
   const order = timed.sort((a, b) => a.ms - b.ms || a.file.localeCompare(b.file)).map((c) => c.file);
   const all = units(work);
-  const free = [];
+  const free = [], unknown = [];
   for (const u of all) {
     u.back(dir);
     try {
-      if (order.every((file) => runCheck(dir, `acceptance/${sprint}/${file}`, timeoutMs).pass)) free.push(u.name);
+      const { failed, refused } = runUnit(dir, sprint, order, { runCheck, timeoutMs });
+      if (!failed.length) (refused.length ? unknown.push({ name: u.name, refused }) : free.push(u.name));
     } finally { u.again(dir); }
   }
   const blocked = blocks ? probeBlocks(dir, sprint, order, blockUnits(dir, work), { runCheck, timeoutMs }) : undefined;
-  return { free, units: all.length, ms: Date.now() - start, ...(blocked && { blocks: blocked }) };
+  return { free, unknown, units: all.length, ms: Date.now() - start, ...(blocked && { blocks: blocked }) };
 }
 
 /**
@@ -263,6 +300,8 @@ export function probeSprint(root, dir, sprint, { runCheck, timeoutMs = 120_000, 
 export function blocksReport(sprint, b, say = console.log) {
   say(`probe: ${sprint}: ${b.free.length} of ${b.units} paragraphs with added lines have no check that depends on them`);
   for (const name of b.free) say(`  ${name}`);
+  if (b.unknown?.length) say(`probe: ${sprint}: not known for ${b.unknown.length} of ${b.units} paragraphs: no check failed by itself, and a run proves nothing`);
+  for (const u of b.unknown ?? []) say(unknownLine(u));
   if (!b.kept.length) { say(`probe: ${sprint}: each check depends on a paragraph with added lines`); return; }
   say(`probe: ${sprint}: no paragraph changes ${b.kept.length === 1 ? "this check" : `these ${b.kept.length} checks`}: it passes whatever these files say`);
   for (const file of b.kept) say(`  ${file}`);
@@ -275,7 +314,7 @@ export function blocksReport(sprint, b, say = console.log) {
  * With `blocks`, the report of each sprint also has blocksReport.
  */
 export function probe(root, sprints, { runCheck, setup = null, timeoutMs = 120_000, units = fileUnits, blocks = false, say = console.log } = {}) {
-  const tmp = mkdtempSync(join(tmpdir(), "onus-probe-"));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "onus-probe-")));
   const dir = join(tmp, "head");
   const out = {};
   try {
@@ -286,6 +325,8 @@ export function probe(root, sprints, { runCheck, setup = null, timeoutMs = 120_0
       if (r.skipped) { say(`probe: ${sprint}: skipped: ${r.skipped}`); continue; }
       say(`probe: ${sprint}: ${r.free.length} of ${r.units} files of the work have no check that depends on them (${(r.ms / 1000).toFixed(1)} s)`);
       for (const name of r.free) say(`  ${name}`);
+      if (r.unknown.length) say(`probe: ${sprint}: not known for ${r.unknown.length} of ${r.units} files of the work: no check failed by itself, and a run proves nothing`);
+      for (const u of r.unknown) say(unknownLine(u));
       if (r.blocks) blocksReport(sprint, r.blocks, say);
     }
     if (!sprints.length) say("probe: no sprint to probe");

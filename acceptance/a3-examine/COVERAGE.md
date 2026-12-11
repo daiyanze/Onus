@@ -1,6 +1,0 @@
-# Coverage of a3-examine
-
-- not verified: `skills/onus/workflows/examine.md`, 40 lines at most, four parts: one subagent with no writer context reads the diff, the request and the evidence; it looks first for behaviour that no check covers, then at the code; each finding is a check that fails at `HEAD`, added with `onus lock <sprint> --add`; at most 2 rounds; no code is fixed in this workflow. (Check 2 reads the size, the four parts and `--add`. It does not read the other rules, and it sees no examiner follow them.)
-- not verified: The skill says when to take it: a PR, a diff or a commit to judge. (Check 3 reads only that `SKILL.md` names `examine`; no check sees an agent take the workflow.)
-- not verified: `examine.md` is 40 lines at most with the four parts; `SKILL.md` (80 lines at most) says when to take it. (Text checks 2 and 3: the sizes, the parts, the name `examine`; not the words on when to take it.)
-- not covered: Plan: `docs/plans/assurance-layer.md`, "Build order", the additions. The owner chose (chat, 2026-12-04) to build all additions before the tests. Component 5 and "Workflows", `examine`. Rewritten from the old [review-cheaper] issue; the old text is in the edit history. (Where the request comes from; nothing to run.)
