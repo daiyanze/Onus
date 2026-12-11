@@ -1,0 +1,2 @@
+- not verified: `skills/onus/SKILL.md` and `docs/reference.md` state the two lines. (Check 4 sees the two forms in the text; it cannot see that the sentences are right.)
+- not covered: A check with none of these lines runs as before. (The tests of `scripts/onus.test.mjs` and each locked check of this repository hold it.)

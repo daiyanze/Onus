@@ -49,6 +49,7 @@ A script holds each guarantee. No prompt text does, and no model decides a resul
 | One line for each request of the branch, then the next action | `onus status` |
 | An examiner with no writer context; a finding stays only as a failing check | `onus examine <sprint> --base <ref>` |
 | The levels: each check states `surface`, `test` or `structure`; the evidence counts them | `onus lock` and `onus verify` |
+| A check states its folder and its variables in its first 5 lines: `// cwd: <folder>` (a folder of the repository, relative to the root) and `// env: NAME=value` (one line for each; `$ONUS_ROOT` in a value is the root). `onus lock` refuses a cwd that is not in the repository | `onus lock`, `onus verify` and `onus ci` |
 | A wrong locked check is voided with a reason, and a replacement that fails at the plan commit; the lock chain keeps the void | `onus lock <sprint> --void <file>` |
 
 ## Commands
