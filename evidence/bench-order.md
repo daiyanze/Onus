@@ -1,13 +1,13 @@
 # Evidence: bench-order
 
-**pass** · 4 of 4 checks pass · head aa1b95b+changes · plan 2b9bf8f · lock 1edc553f69ed
-2026-12-11T02:18:02.851Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 4 of 4 checks pass · head 59d077d+changes · plan 2b9bf8f · lock 1edc553f69ed
+2026-12-11T02:55:57.141Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `88504b5f952f214563d9cc712d00f5fc8be5ecff`
+Work state (git tree): `1c0369096682940e8d1ed50dbd2361f4d772d699`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 3 surface, 1 test, 0 structure.
 
-Size: 408 lines added, 11 removed, 6 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+Size: 442 lines added, 11 removed, 6 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
 
 ## No check proves these
 
