@@ -1,2 +1,2 @@
-- scripts/onus-more.mjs:434 | The sprint line has no guard: a pull request can retire a sprint that it adds | a line for one check file has no guard now; the owner reads each line of `acceptance/RETIRED.md` at the PR
+- scripts/onus-more.mjs:437 | The sprint line has no guard: a pull request can retire a sprint that it adds | a line for one check file has no guard now; the owner reads each line of `acceptance/RETIRED.md` at the PR
 - .github/workflows/check.yml:39 | The CI step reads the sprint line with `grep -F`, as it reads the line of one file | the same form in the two places
