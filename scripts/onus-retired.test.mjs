@@ -96,3 +96,27 @@ test("onus ci: a check that is not on such a line of RETIRED.md runs and fails a
     assert.doesNotMatch(r.out, /retired.*1-hello/);
   } finally { f.done(); }
 });
+
+test("retiredChecks: a line `- acceptance/<sprint>/:` retires each locked check of the sprint, and no other line does", () => {
+  const f = fixture();
+  try {
+    f.put("acceptance/RETIRED.md", "- acceptance/s10/: another sprint.\n- acceptance/s1/ has no colon.\nProse: acceptance/s1/: not a line of the list.\n");
+    assert.deepEqual(retiredChecks(f.root, "s1"), []);
+    f.put("acceptance/RETIRED.md", "- acceptance/s1/: the whole sprint.\n");
+    assert.deepEqual(retiredChecks(f.root, "s1"), ["1-hello.sh", "2-keep.sh"]);
+  } finally { f.done(); }
+});
+
+test("onus ci: with the sprint line, no check of the sprint runs, and one line names each as retired", () => {
+  const f = fixture();
+  try {
+    f.put("a.txt", "bye\n");
+    f.put("c.txt", "gone\n");
+    f.put("acceptance/RETIRED.md", "- acceptance/s1/: the whole sprint.\n");
+    f.commit("later work breaks both; the sprint is retired");
+    const r = f.gate();
+    assert.equal(r.result, "pass", r.out);
+    assert.deepEqual(r.ran, []);
+    assert.match(r.out, /^ {2}retired, not run \(acceptance\/RETIRED\.md\): acceptance\/s1\/1-hello\.sh, acceptance\/s1\/2-keep\.sh$/m);
+  } finally { f.done(); }
+});

@@ -2,7 +2,7 @@
 // scripts/onus.mjs hands the command line to `main` here. `onus examine`, `onus tokens` and `onus brief` are in
 // onus-lead.mjs: `main` loads that file only for these commands.
 //
-//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches, with no check on a line of acceptance/RETIRED.md; the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
+//   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches, with no check on a line of acceptance/RETIRED.md (a check file, or a whole sprint); the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
 //   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
@@ -419,7 +419,10 @@ export function fromBase(root, base, plan) {
   };
 }
 
-/** The file of the retired checks. A check is retired only when its path is on a line `- acceptance/<sprint>/<file>:`. */
+/**
+ * The file of the retired checks. A check is retired only when its path is on a line `- acceptance/<sprint>/<file>:`,
+ * or its sprint is on a line `- acceptance/<sprint>/:` (each locked check of the sprint).
+ */
 export const RETIRED = "acceptance/RETIRED.md";
 
 /** The locked checks of a sprint that RETIRED.md in the work tree names: none when the file or the lock is not there. */
@@ -430,8 +433,9 @@ export function retiredChecks(root, sprint) {
   const { checks = [], added = [] } = JSON.parse(readFileSync(lockFile, "utf8"));
   const locked = [...checks, ...added].map((c) => c.file);
   const prefix = `- ${sprintDir(sprint)}/`;
-  return readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length))
-    .filter((rest) => /^[^\s/:]+:/.test(rest)).map((rest) => rest.slice(0, rest.indexOf(":"))).filter((f) => locked.includes(f));
+  const rests = readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length));
+  if (rests.some((rest) => rest.startsWith(":"))) return locked; // the sprint line: `- acceptance/<sprint>/: <reason>`
+  return rests.filter((rest) => /^[^\s/:]+:/.test(rest)).map((rest) => rest.slice(0, rest.indexOf(":"))).filter((f) => locked.includes(f));
 }
 
 /** The files that the diff from the common commit with `base` changes, and the sprints they touch (`onus ci`, `onus probe --base`). */
