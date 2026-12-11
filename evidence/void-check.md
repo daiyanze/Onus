@@ -1,9 +1,9 @@
 # Evidence: void-check
 
-**pass** · 10 of 10 checks pass · head f62249c · plan 5b10176 · lock e4ff1cc04bd7
-2026-12-10T23:18:49.037Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
+**pass** · 10 of 10 checks pass · head 4f9b966 · plan 5b10176 · lock e4ff1cc04bd7
+2026-12-11T00:12:42.171Z · onus 0.23.0 · node v22.23.5 · runtime unknown · model unknown
 
-Work state (git tree): `2910527555170cee55e493bd34ccf34652311f5c`
+Work state (git tree): `3f94148a83d041819c5bb751e247fd62a9b8b466`
 
 Levels, stated by the author (no script sees if a check drives the real thing): 8 surface, 0 test, 2 structure.
 
