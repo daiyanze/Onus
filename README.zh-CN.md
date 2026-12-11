@@ -18,7 +18,7 @@ Onus 是一个小插件，装在你已经在用的 coding agent 上。你提一�
 
 ## 实际效果
 
-Onus 自己就是用 Onus 开发的，所以这个仓库里全是真实的运行记录。下面是其中一次，[`evidence/g3-size.md`](evidence/g3-size.md)，从需求一路看到证据（引用部分是文件原文，所以保留英文）。这次的需求，是给证据文件本身加一行内容：
+Onus 自己就是用 Onus 开发的，所以这个仓库里全是真实的运行记录。下面是其中一次，[`evidence/g3-size.md`](https://github.com/daiyanze/Onus/blob/b238fe2/evidence/g3-size.md)，从需求一路看到证据（引用部分是文件原文，所以保留英文）。这次的需求，是给证据文件本身加一行内容：
 
 > `onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. …
 
@@ -102,7 +102,7 @@ flowchart TD
 
 真正能拦住合并的是 CI 检查。每个 pull request 上，GitHub 都会在一份干净的副本里把冻结的检查再跑一遍，而运行它的 workflow 是这个 pull request 改不到的。只有把它设为必需的状态检查（required status check），它才会阻止合并，这需要仓库所有者配置一次（见 [Setup](docs/reference.md#setup)）。没有这一步，Onus 只报告结果，不做强制。
 
-另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。由 `/onus` 开始、结束时却没有 lock 的一轮，它也会拦下一次。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 上已由一次[试运行](docs/trial/README.md)确认（Claude Code 2.1.323），在 Codex 上还没有得到确认。
+另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。由 `/onus` 开始、结束时却没有 lock 的一轮，它也会拦下一次。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 上已由一次[试运行](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md)确认（Claude Code 2.1.323），在 Codex 上还没有得到确认。
 
 ## 适用场景
 
@@ -119,7 +119,7 @@ flowchart TD
 
 ## 证据
 
-Onus 的每次改动都是用 Onus 完成的，每次都会在 [`evidence/`](evidence) 里留下一份证据文件。[VALIDATION.md](VALIDATION.md) 对这些文件做了统计，并说明每个数字是怎么得来的。其中“The core now”一节写于 2026-12-07，当时的版本是 0.17.0，统计结果如下：
+Onus 的每次改动都是用 Onus 完成的，每次都会在 [`evidence/`](https://github.com/daiyanze/Onus/tree/b238fe2/evidence) 里留下一份证据文件。[VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) 对这些文件做了统计，并说明每个数字是怎么得来的。2026-12-11 起，旧的证据文件、`VALIDATION.md`、bench 和计划文档已从仓库中删除，以保持仓库精简；这里的链接指向仍保留它们的最后一个提交 `b238fe2`。其中“The core now”一节写于 2026-12-07，当时的版本是 0.17.0，统计结果如下：
 
 - 50 份证据文件，每项工作一份，结果都是 `pass`。合计 306 条冻结的检查，306 条全部通过。
 - 其中 43 份文件列出了没有检查能证明的事，共 262 行。通过从来不是全部，这一点文件自己就写明了。
@@ -132,7 +132,7 @@ Onus 的每次改动都是用 Onus 完成的，每次都会在 [`evidence/`](evi
 - 这些证据并不能验证 CI 检查在 CI 里的表现：文件都是在 agent 的机器上写出来的，没有一份记录过 CI 运行。
 - Onus 还没有在别的仓库、别的模型或别的 runtime 上验证过。这些运行里的检查和实现都是 agent 写的，而且只发生在这一个仓库。
 
-[VALIDATION.md](VALIDATION.md) 后半部分的基准测试，测的是一套更早、更庞大、现已不再发布的方法。Onus 之所以这么小，原因就在那里；但它说明不了现在这个核心的效果。
+[VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) 后半部分的基准测试，测的是一套更早、更庞大、现已不再发布的方法。Onus 之所以这么小，原因就在那里；但它说明不了现在这个核心的效果。
 
 ## 支持的 Agent
 
@@ -140,8 +140,8 @@ Onus 不自带 runtime，它运行在你现有的 agent 里。
 
 | Agent | 安装方式 | 状态 |
 | --- | --- | --- |
-| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环（`claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` 与 `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`）已由一次[试运行](docs/trial/README.md)确认（Claude Code 2.1.323，2026-12-07）。 |
-| Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（用 `npm run plugin` 构建） | 未确认：[VALIDATION.md](VALIDATION.md) 里没有在它上面运行的记录。 |
+| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环（`claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` 与 `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`）已由一次[试运行](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md)确认（Claude Code 2.1.323，2026-12-07）。 |
+| Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（用 `npm run plugin` 构建） | 未确认：[VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) 里没有在它上面运行的记录。 |
 | Codex | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Codex 的文档。自带的 Stop hook 是为 Claude Code 插件写的，`onus run` 也尚未确认。 |
 | Pi | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Pi 的文档和源码。Pi 只在受信任的项目里加载项目级 skill；自带的 Stop hook 是为 Claude Code 插件写的。 |
 
@@ -158,7 +158,7 @@ Onus 不自带 runtime，它运行在你现有的 agent 里。
 ## 文档
 
 - [参考文档](docs/reference.md)（英文）：各条命令及其参数、workflow、CI 检查的配置、`onus run` 支持的 runtime、版本、旧方法和参考来源。
-- [VALIDATION.md](VALIDATION.md)：试过什么、测过什么、没做过什么。
-- [`evidence/`](evidence)：这个仓库里每项工作的证据文件。
-- [设计文档](docs/plans/assurance-layer.md)：核心为什么这样设计，以及每条规则背后的研究。
+- [VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md)：试过什么、测过什么、没做过什么。
+- [`evidence/`](https://github.com/daiyanze/Onus/tree/b238fe2/evidence)：这个仓库里每项工作的证据文件。
+- [设计文档](https://github.com/daiyanze/Onus/blob/b238fe2/docs/plans/assurance-layer.md)：核心为什么这样设计，以及每条规则背后的研究。
 - [`skills/`](skills)：四个 skill，也就是 agent 实际读到的内容。

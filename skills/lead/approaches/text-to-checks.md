@@ -32,8 +32,8 @@ again.
 - Do not compare text sets with 3 runs on 1 or 2 tasks. Baseline v1
   showed that n = 3 cannot judge. A comparison uses the trial as the
   unit, n from a pilot, and a rule written before the first run
-  (`decisive-bench.md`). That file is in `docs/plans/` of the Onus
-  repository.
+  (`decisive-bench.md`). That file is in the git history of the Onus
+  repository (`docs/plans/`, before 2026-12-11).
 - Do not use a model as the judge. Hidden tests give the grade.
 - Do not delete judgement text with no comparison. Mark it
   `not verified` in the sprint note. The comparison costs money, so the

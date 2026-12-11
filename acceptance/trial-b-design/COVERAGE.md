@@ -1,9 +1,0 @@
-- not covered: Change the trial, not the core. (No check fails now for it: the core's `fail (the agent did no work)` on a first start stays, as `acceptance/n1-run/3-no-work-start.mjs` already holds.)
-- not verified: The first prompt (`--prompt`) asks for a small change that does not meet the check. (Check 1 runs the real `onus run` with the trial's prompt file, but the agent is a fake that writes the files named in backticks; it cannot see what a real model does with the words.)
-- not verified: Want: start 1 (fresh), verify `fail`, start 2 `(continue)`, verify `pass`. (Check 1 sees this with a fake agent; no real runtime runs. The trial itself is the owner's.)
-- not verified: Run the runtime with no user plugins or hooks (for Claude Code, for example `--setting-sources project` or a clean `CLAUDE_CONFIG_DIR`), so that only the prompt drives the first start. (Check 3 sees the flag in the trial's commands; it cannot see that Claude Code then loads no plugin or hook.)
-- not covered: Measure which flag works before the trial.
-- not verified: The README rows need permission flags for a run with no screen. Worked for Claude Code: `--permission-mode acceptEdits` on both commands. (Check 5 runs the rows with a fake `claude`; it cannot see that the real `claude` accepts the flag.)
-- not verified: `claude -p` waits 3 s for stdin; `</dev/null` removes the warning. (Check 5 sees /dev/null as stdin of the fake `claude`; not the real warning.)
-- not covered: Codex 0.171.0 did not run: its config sends model calls to a local gateway that was not running. Not an Onus fault.
-- not covered: Alternative (owner decides, core change): let the first start of a fresh session do no work without the `fail`.

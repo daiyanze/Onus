@@ -1,5 +1,0 @@
-- not covered: Build issue #348 of daiyanze/Onus: plan revision 12, part B, item 5 (`docs/plans/assurance-layer.md`).
-- not verified: Step 5 of `skills/onus/SKILL.md`: start the writer in the foreground, or start it and end the turn; the runtime gives its report. (Check 1 reads the words of the step; no check sees a lead that waits this way, or a runtime that gives the report.)
-- not verified: Do not poll with `sleep`. (Check 2 reads the words; no check sees a lead session that does not poll.)
-- not verified: The author's brief (in `SKILL.md`): a check does not run the whole test command of the project; `--tests` runs it. (Check 3 reads the words; no check sees an author that keeps to them.)
-- not covered: No check of this request runs the whole test command of the project (`npm test`): `--tests "npm test"` of the lock runs it. (A rule on the checks of this folder; they keep it, and no check proves it.)
