@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "sprint": "caps",
+  "request": "Caps, step 2 of the auto-dev plan: the agent's retry loop stops at hard limits that the agent cannot raise. (1) `onus lock <sprint>` takes `--max-runs <n>`, `--max-minutes <n>` and `--max-tokens <n>` (positive integers; anything else is refused with a message and no lock). The lock writes them in LOCK.json as `caps: { runs, minutes, tokens }`; when a flag is not given, the defaults are runs 10, minutes 120, tokens none. A LOCK.json from before this change (no `caps`) gets the defaults. Because the lock is hashed, a change to the caps after the plan commit is tamper. (2) Runs: each verify of the sprint that the run log records counts as one run (the same counting as the run log, a repeated result for the same state does not count again). Minutes: from the author time of the plan commit to now. Tokens: only in the Stop hook, the sum of input_tokens, cache_creation_input_tokens and output_tokens of every assistant message in the hook input's transcript (cache reads are not counted). (3) When a cap is reached and the result is not pass, the result is `capped` with exit code 3 (the same code as blocked), and the report has one line `capped: <runs|minutes|tokens> <used> of <cap>`. Onus writes acceptance/<sprint>/BLOCKED.md if it does not exist, with `criterion: the cap <name>`, `missing: <the failing checks and project tests>`, `tried: <runs> runs, <minutes> minutes[, <tokens> tokens]`. The Stop hook lets the session stop (exit 0) on capped. (4) The Stop hook also lets the session stop when the last two runs of the sprint were tamper: one stderr line says to stop and report, because the checks are not the agent's to change. (5) README: the lock row and the Stop hook text name the caps and capped, in short.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 52 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 527.139157\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 53 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 384.08217\n  type: 'test'\n  ...\n1..53\n# tests 53\n# suites 0\n# pass 53\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7678.095435"
+  },
+  "files": {
+    "1-lock-flags.mjs": "15ea54699ad3173d5268649f2fe3bffff31067858b26c55eca124d4b48f6a2ef",
+    "2-runs-cap.mjs": "6f10e2760604c7c671bc4657f3268d39e62b6b2e137335804745ac132965a95e",
+    "3-minutes-cap.mjs": "ee92efc5db4c8de3b7b26e44396cace308aa4a677b7412ed9524baaa46d2408d",
+    "4-tokens-cap.mjs": "9f0cc1cfd99ceaf2c76dfee0d9e7341186de82034a3d451dd96ddae68fe08a97",
+    "5-tamper-stop.mjs": "7e8884d21806a7b648fac6543d425e3ec8c6e4f4db61f40ba80ac4979addeea1",
+    "6-docs.mjs": "90c3180d2d95ac10060054f56f4c149c15bcb0ae9245bad8c46693391e394471",
+    "COVERAGE.md": "3db77663c8cc163b1e7d0abfbee99015a33b9a1e19475e7f71958a9d3196c66f",
+    "REQUEST.md": "223997ac6452967f374e62ba42f0ffe11d67ccba875615eed2f9646e324e88f5",
+    "repo.mjs": "23ab4e22ab3bfff4b26abf82caa5aec0c1209f010f09aeb217d4bc9b52dc3e00"
+  },
+  "checks": [
+    {
+      "file": "1-lock-flags.mjs",
+      "failExit": 1,
+      "failOutput": "lock --max-runs 3 --max-minutes 45 --max-tokens 250000: caps undefined, expected {\"runs\":3,\"minutes\":45,\"tokens\":250000}"
+    },
+    {
+      "file": "2-runs-cap.mjs",
+      "failExit": 1,
+      "failOutput": "verify r1: exit 1, expected capped with exit 3\n## onus verify r1: fail\n\n1 of 2 checks pass · head 13fd6b2 · plan 13fd6b2 · lock e7969200648a\n\n- FAIL `2-world.sh` (1):\n  ```\n  (no output)\n  ```\n- pass `1-hello.sh`: app.txt says hello"
+    },
+    {
+      "file": "3-minutes-cap.mjs",
+      "failExit": 1,
+      "failOutput": "verify m1: exit 1, expected capped with \"minutes 52..54 of 37\"\n## onus verify m1: fail\n\n0 of 2 checks pass · head 48cd65f · plan 48cd65f · lock 251d62fa5e82\n\n- FAIL `1-hello.sh` (1):\n  ```\n  (no output)\n  ```\n- FAIL `2-world.sh` (1):\n  ```\n  (no output)\n  ```"
+    },
+    {
+      "file": "4-tokens-cap.mjs",
+      "failExit": 1,
+      "failOutput": "the hook at the tokens cap does not let the session stop (exit 2)\n`onus verify t1` gave: fail. The work is not done.\nNot passed: 2-world.sh (1)\n(no output)\nFix the work, then stop. If a criterion cannot be met, write acceptance/t1/BLOCKED.md with the lines \"criterion:\", \"missing:\" and \"tried:\"."
+    },
+    {
+      "file": "5-tamper-stop.mjs",
+      "failExit": 1,
+      "failOutput": "two tamper runs in a row do not let the session stop (exit 2)\n`onus verify x1` gave: tamper. The work is not done.\nUndo these changes. The checks, the lock and the project's tests are not yours to change:\n- changed: 2-world.sh\nFix the work, then stop. If a criterion cannot be met, write acceptance/x1/BLOCKED.md with the lines \"criterion:\", \"missing:\" and \"tried:\"."
+    },
+    {
+      "file": "6-docs.mjs",
+      "failExit": 1,
+      "failOutput": "the usage of onus lock does not name --max-runs <n>:\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    }
+  ],
+  "added": []
+}
