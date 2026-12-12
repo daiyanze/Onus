@@ -1,50 +1,17 @@
 name: onus-verify
 
-# Reusable: the gate of a pull request. It runs `onus ci` at the PR head.
-# The base of the pull request goes to `onus ci`, which finds the sprints
-# that the pull request touches. For each one it runs
-# `onus verify <sprint> --require-evidence` and the plan proof (each check
-# of the first lock fails in a clean copy of the plan commit; the `setup`
-# input runs there too, as `onus ci --setup`). A locked check on a line
-# `- acceptance/<sprint>/<file>:` of `acceptance/RETIRED.md` runs at no
-# step and is not a failure; one line names it as retired. A line
-# `- acceptance/<sprint>/:` retires each locked check of the sprint. The result
-# of the job is the one status.
-#
-# Base: when the pull request touches one sprint and no more, `onus ci`
-# gives its base to `onus verify`, so "work before the plan commit" holds
-# in the gate. It says nothing when the plan commit is in the base, or for
-# a pull request that touches two sprints or more. A file counts only when
-# its content before the plan commit is not its content at the base (an
-# earlier sprint merged as one commit).
-#
-# Test files: for each sprint, also with two sprints or more, a test file
-# deleted or given a test mark since the plan commit is not tamper when
-# the base has the head's content for it (a deleted file: the base does not
-# have it either) and the plan commit does not. A merge of the base brought
-# that change. A change that the base does not hold stays tamper.
+# Reusable: the gate of a pull request. It runs `onus ci` at the PR head,
+# with the base of the pull request. For each sprint that the pull request
+# touches, `onus ci` proves in clean copies (git worktrees) that the checks
+# were locked in a plan commit before the work, fail at the plan commit and
+# pass at the head, and that nothing was tampered with. The `setup` input
+# runs in each clean copy first (ONUS_ROOT: the checkout). The report goes
+# to the job summary; the exit code of `onus ci` is the one status.
 #
 # Call it from a workflow that runs on pull_request_target, on the default
-# branch. GitHub takes the caller from the default branch for each pull
-# request, so the pull request cannot change its own gate. The gate script comes from
-# `onus-ref`, not from the pull request.
-#
-# The job runs the checks of the pull request, so its token can only read,
-# and it does not run for a pull request from a fork.
-#
-# Memory: the first lock of each sprint is kept as an artifact for each
-# pull request (a pull_request_target run cannot write the Actions cache).
-# A plan commit that is made again by rewritten history is then tamper.
-# Each run that is not tamper also keeps the id of the lock at the head;
-# an id that is no version of the lock in the history is tamper.
-# GitHub removes an artifact after 90 days; after that the next run is a
-# first run again.
-#
-# Probe (`probe: true`): a second job, `probe`, runs after `verify` passes.
-# It runs `onus probe` for the base of the pull request (`--blocks` when
-# `blocks` is true) and writes the report to the job summary. It is not the
-# gate: no job needs it, so the status `onus / verify` does not wait for it,
-# and its failure changes no result.
+# branch: the pull request cannot change its own gate, and the gate script
+# comes from `onus-ref`, not from the pull request. The token can only
+# read, and the job does not run for a pull request from a fork.
 
 on:
   workflow_call:
@@ -57,26 +24,13 @@ on:
         description: The branch, tag or commit of that repository.
         type: string
         default: main
-      require-sprint:
-        description: When true, a pull request that changes more than documents and touches no sprint fails.
-        type: boolean
-        default: false
       setup:
-        description: A command that makes the project ready for its checks and tests, for example "npm ci".
+        description: A command that makes a clean copy ready for its checks and tests, for example "npm ci".
         type: string
         default: ''
-      probe:
-        description: When true, the job probe lists the files of the work that no check depends on (onus probe). It is not the gate.
-        type: boolean
-        default: false
-      blocks:
-        description: When true (with probe), the probe also lists the paragraphs of added lines that no check depends on (--blocks).
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   verify:
@@ -100,101 +54,12 @@ jobs:
           path: gate
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Project setup
-        if: inputs.setup != ''
-        working-directory: pr
-        env:
-          SETUP: ${{ inputs.setup }}
-        run: sh -c "$SETUP"
-      - name: The first lock of each sprint, from the earlier runs
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          NAME: onus-memory-${{ github.event.pull_request.number }}
-        run: |
-          # Oldest first, and unzip does not write over a file: the first value of a sprint wins.
-          # Only an artifact of a pull_request_target run counts; a workflow in the pull request cannot make one.
-          mkdir -p memory
-          gh api "repos/$REPO/actions/artifacts?name=$NAME&per_page=100" \
-            --jq '.artifacts | sort_by(.created_at) | .[] | select(.expired | not) | "\(.id) \(.workflow_run.id)"' |
-          while read -r id run; do
-            [ "$(gh api "repos/$REPO/actions/runs/$run" --jq .event)" = pull_request_target ] || continue
-            gh api "repos/$REPO/actions/artifacts/$id/zip" > memory.zip
-            unzip -qn memory.zip -d memory
-          done
+          node-version: '24'
       - name: onus ci
-        id: ci
         working-directory: pr
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
-          REQUIRE_SPRINT: ${{ inputs.require-sprint }}
           SETUP: ${{ inputs.setup }}
         run: |
-          mkdir -p ../memory
-          before="$(ls ../memory)"
-          status=0
-          more=""
-          [ "$REQUIRE_SPRINT" = "true" ] && more="--require-sprint"
-          # The setup runs again in each clean copy that onus ci makes (the plan proof), with ONUS_ROOT set to pr.
-          set -- --base "origin/$BASE" --memory ../memory $more
-          [ -n "$SETUP" ] && set -- "$@" --setup "$SETUP"
-          node ../gate/scripts/onus.mjs ci "$@" > ../ci.txt || status=$?
-          cat ../ci.txt
-          { echo '```'; cat ../ci.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          [ "$before" = "$(ls ../memory)" ] || echo "changed=true" >> "$GITHUB_OUTPUT"
-          exit "$status"
-      - name: Keep the first locks for the next run
-        if: always() && steps.ci.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: onus-memory-${{ github.event.pull_request.number }}
-          path: memory
-          retention-days: 90
-
-  probe:
-    needs: verify
-    if: inputs.probe && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: The pull request head
-        uses: actions/checkout@v4
-        with:
-          ref: refs/pull/${{ github.event.pull_request.number }}/head
-          fetch-depth: 0
-          persist-credentials: false
-          path: pr
-      - name: The gate script, not the copy in the pull request
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ inputs.onus-repository }}
-          ref: ${{ inputs.onus-ref }}
-          persist-credentials: false
-          path: gate
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Project setup
-        if: inputs.setup != ''
-        working-directory: pr
-        env:
-          SETUP: ${{ inputs.setup }}
-        run: sh -c "$SETUP"
-      - name: onus probe
-        working-directory: pr
-        env:
-          BASE: ${{ github.event.pull_request.base.ref }}
-          BLOCKS: ${{ inputs.blocks }}
-          SETUP: ${{ inputs.setup }}
-        run: |
-          status=0
-          # The setup runs again in the copy that onus probe makes, with ONUS_ROOT set to pr.
-          set -- --base "origin/$BASE"
-          [ "$BLOCKS" = "true" ] && set -- "$@" --blocks
-          [ -n "$SETUP" ] && set -- "$@" --setup "$SETUP"
-          node ../gate/scripts/onus.mjs probe "$@" > ../probe.txt 2>&1 || status=$?
-          cat ../probe.txt
-          { echo '### onus probe'; echo '```'; cat ../probe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          if [ -n "$SETUP" ]; then set -- --setup "$SETUP"; fi
+          node "$GITHUB_WORKSPACE/gate/scripts/onus.mjs" ci --base "origin/$BASE" "$@"

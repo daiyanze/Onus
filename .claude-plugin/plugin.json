@@ -1,13 +1,12 @@
 {
   "name": "onus",
   "version": "0.26.0",
-  "description": "Proof of done for coding agents: the agent cannot say done; a script runs each acceptance check and writes the evidence. Two skills: onus (proof of done, in one session) and lead (the full method, with an author in a separate context).",
+  "description": "Proof of done for coding agents: the agent cannot say done; a script locks the acceptance checks before the work and proves them after it.",
   "author": {
     "name": "Yanze Dai",
     "url": "https://github.com/daiyanze"
   },
   "homepage": "https://github.com/daiyanze/Onus",
   "repository": "https://github.com/daiyanze/Onus",
-  "keywords": ["agents", "acceptance-tests", "evidence", "skills", "pull-requests"],
-  "outputStyles": "./output-styles/"
+  "keywords": ["agents", "acceptance-tests", "skills", "pull-requests"]
 }
