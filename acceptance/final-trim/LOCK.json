@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "sprint": "final-trim",
+  "request": "Do these, about −200 lines, behaviour of scripts/onus.mjs unchanged (do not edit it):\n1. Delete README.zh-CN.md and any link to it (README.md, plugin.json, package.json etc.). Do NOT otherwise rewrite README.md — another person is rewriting it; only remove the zh link line.\n2. Delete CONTRIBUTING.md; move anything essential (a few lines at most) into AGENTS.md.\n3. Delete scripts/check-version.mjs and scripts/check-version.test.mjs. Replace with a tiny check that package.json and .claude-plugin/plugin.json (and marketplace.json if it has a version) agree — preferably a single shell/node one-liner step in CI or a `check` npm script one-liner. Keep `npm test` and `npm run check` working (or drop `check` if you fold it into CI, and update AGENTS.md commands).\n4. Merge .github/workflows/check.yml into onus.yml if they can be one workflow without changing what runs (keep onus-verify.yml untouched — it is a reusable workflow other repos call). If merging would change triggers or required job names in a risky way, keep them separate and say why.\n5. Bump version to 0.27.0 in every place the version lives (package.json, package-lock.json, plugin.json, marketplace.json if present).\n6. Update AGENTS.md so it stays true.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 52 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 725.999803\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 53 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 532.317888\n  type: 'test'\n  ...\n1..53\n# tests 53\n# suites 0\n# pass 53\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 9454.713893"
+  },
+  "files": {
+    "1-no-zh.sh": "6be018f4c869029991cb59b116e39fd19d4351dff3a808955490cbe607ddb38b",
+    "2-no-contributing.sh": "efb772672a93af9e04c6ba6f62f091eaa4f1dafa89994856dc0c4e529bd3699c",
+    "3-version-check.sh": "679381c68592fb063aac396e5015e54494a5a9442309e4431fcc57a5e05d7ca3",
+    "4-version.sh": "04ef9794c2e35f66d990f77ad151bfdf00e64b0fc8bb6728bcda775daeb70b22",
+    "5-agents.sh": "ba492d314b1593cb22f598e2fece85b5f8ec1cbd1066473e8e281c1abab0475e",
+    "REQUEST.md": "5046524fee4a3ab8a5e95bb1316ee3da30e6921d14100e23aad6751fe6e527eb"
+  },
+  "checks": [
+    {
+      "file": "1-no-zh.sh",
+      "failExit": 1,
+      "failOutput": "README.zh-CN.md exists"
+    },
+    {
+      "file": "2-no-contributing.sh",
+      "failExit": 1,
+      "failOutput": "CONTRIBUTING.md exists"
+    },
+    {
+      "file": "3-version-check.sh",
+      "failExit": 1,
+      "failOutput": "check-version files exist"
+    },
+    {
+      "file": "4-version.sh",
+      "failExit": 1,
+      "failOutput": "0.26.0 0.26.0 0.26.0 0.26.0"
+    },
+    {
+      "file": "5-agents.sh",
+      "failExit": 1,
+      "failOutput": "26:`.github/`, `.claude-plugin/`, `package.json`, `scripts/check-version.mjs`,"
+    }
+  ],
+  "added": []
+}
