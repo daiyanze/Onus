@@ -10,61 +10,47 @@
 
 coding agent 总会告诉你“做完了”。可它做的是不是你要的，是另一个问题，而回答这个问题的往往只有 agent 自己。
 
-Onus 是一个小插件，装在你已经在用的 coding agent 上。你提一个需求，在动手写代码之前，先由另一个 agent 把需求写成一组可以运行的验收检查，并把它们冻结。然后你的 agent 去实现，检查通不通过由脚本运行后说了算，模型不参与判定。没通过，agent 就接着干。
+Onus 是一套个人用的 coding agent skill，围绕一个功能来建：验收。动手写代码之前，agent 先把需求写成可以运行的检查，并把这些检查锁进一个提交。然后 agent 去实现，检查通不通过由脚本运行后说了算，模型不参与判定。没通过，agent 就接着干。
 
-最后交到你手上的是一个 pull request，里面带着一份证据文件：每条检查在动工前输出了什么、现在输出什么，项目自身测试的结果，以及一份直白的清单，列出哪些地方仍未得到验证。
+最后交到你手上的是一个 pull request，里面带着一份证据文件：每条检查在锁定时输出了什么、现在输出什么，项目自身测试的结果，以及一份直白的清单，列出哪些地方没有检查能证明。
 
-它本身很小：四个 Agent Skill、一个零依赖的脚本，外加一个可选的 GitHub CI 检查。
+它由几个 Agent Skill、一个零依赖的 Node 脚本、一个可选的 Claude Code Stop hook 和一个可选的 GitHub CI 关卡组成。
 
 ## 实际效果
 
-Onus 自己就是用 Onus 开发的，所以这个仓库里全是真实的运行记录。下面是其中一次，[`evidence/g3-size.md`](https://github.com/daiyanze/Onus/blob/b238fe2/evidence/g3-size.md)，从需求一路看到证据（引用部分是文件原文，所以保留英文）。这次的需求，是给证据文件本身加一行内容：
+Onus 自己就是用 Onus 开发的，所以这个仓库里有真实的运行记录。下面是其中一次，[`evidence/test-check.md`](evidence/test-check.md)（引用部分是文件原文，所以保留英文）。这次的需求是：项目自己的测试文件可以直接当验收检查，锁定之后再改这个文件就算篡改。
 
-> `onus verify` writes one line in the evidence: the lines added, the lines removed and the files changed between the plan commit and the head. Files in `acceptance/` and `evidence/` are not counted. There is no limit: the line changes no result. …
-
-动工之前，这个需求先被写成了四条检查，而且每一条都必须先失败，因为功能还不存在。下面是第一条 `1-size-line.mjs` 在证据文件里的记录：冻结时它输出了什么，做完之后它输出什么。括号里的数字是退出码。文件里把冻结叫作“the lock”，把存放冻结检查的那个提交叫作“the plan commit”。
+动工之前，需求先被写成了六条检查，而且每一条都必须先失败，因为功能还不存在。下面是第 2 条在证据文件里的记录：锁定时它输出了什么，做完之后输出什么。括号里的数字是退出码。存放锁定检查的那个提交叫作“the plan commit”。
 
 ```text
-### 1-size-line.mjs: pass
+### 2-tamper.mjs: pass
+
 Before, at the lock (1):
-not met: after work A, the evidence has 0 lines that give 9 lines added, 5 removed, 2 files changed; wanted 1. Lines with a file count: []
+not met: before the test file changes, onus verify s1 ended with exit 2: verify: tamper, 0 of 0 checks pass. Evidence: evidence/s1.md | tamper: the plan commit holds work: test/app.test.mjs
 Now (0):
-onus verify writes one size line in the evidence, plan commit to head, acceptance/ and evidence/ not counted: Size: 17 lines added, 5 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+A change to a named test file after the lock, or its removal, is tamper in onus verify (exit 2) and in onus ci; the line names the file.
 ```
 
-agent 完成实现后，脚本把四条检查重新跑了一遍。证据文件开头就是结果；这次做的正好是统计改动大小的那一行，所以它也出现在这里：
+证据文件开头就是结果：
 
 ```text
-**pass** · 4 of 4 checks pass · head c2f5514 · plan c6044ba · lock ea97fb3b571a
-Size: 93 lines added, 4 removed, 3 files changed (plan commit to head; acceptance/ and evidence/ not counted; no limit)
+**pass** · 6 of 6 checks pass · head 6b59821 · plan b5290ff · lock 8f142ca38bea
+Levels, stated by the author (no script sees if a check drives the real thing): 5 surface, 0 test, 1 structure.
 ```
 
-紧接在结果下面、排在其他内容之前的，是这些检查证明不了的事。原文有四行，这里摘两行：
+紧接在结果下面、排在其他内容之前的，是这些检查证明不了的事。原文有五行，这里摘两行：
 
 ```text
 ## No check proves these
-- not verified: There is no limit: the line changes no result. (Check 2 sees one large change, 2459 lines added in 61 files, give pass; no check can try every size.)
-- not verified: Each new rule has a test in `scripts/`. (Check 4 sees passing tests, with at least 2 tests named "size" in a file that imports onus-more.mjs or onus-probe.mjs; it cannot map each rule to a test.)
+- not covered: A check with no `test:` line behaves as before. (The tests of `scripts/` and each locked check of this repository hold it.)
+- not verified: `skills/onus/SKILL.md`, `skills/lead/SKILL.md` and `docs/reference.md` state the `// test: <path>` line and what it does. (Check 6 sees the form in the text; it cannot see that the sentences are right.)
 ```
 
 Onus 做的就是这件事：你读这样一页东西，自己下判断，不必凭一句“做完了”就相信它。
 
-## 为什么需要 Onus？
-
-agent 写代码很在行，但给自己的工作作证并不可靠。Onus 是一层验收，面向没有人盯着的开发过程：动工之前先把“完成”的标准定下来，结果如何也不听 agent 的一面之词。
-
-| 你可能已经在用 | 它给你的 | Onus 补上的 |
-| --- | --- | --- |
-| 自己评判自己工作的 coding agent | agent 读需求、写代码，再自己决定什么时候算完成。 | 结论来自脚本运行检查的结果，没有模型参与判定。 |
-| 自己写测试的 agent | 测试和代码在同一个上下文里一起长出来。 | 检查写在代码之前，由一个子 agent 来写，它拿不到实现方的任何上下文。每条检查必须先失败，之后若被改动也会被发现。 |
-| Claude Code 这类 runtime 的自主模式 | agent 可以长时间自己干下去，不用你陪着。 | 给这段长跑一条固定的终点线：动工前冻结的检查，加上一份运行记录。 |
-| 测试、代码审查方面的 skill 包，比如 pstack、superpowers | 让 agent 养成好的工作习惯：先写测试、做审查、有章法地排查问题。 | 代码该怎么写，Onus 不管。它只记录冻结的检查是否通过，以及还有什么没被验证。 |
-
-Onus 和它们是搭配使用的关系，并不取代其中任何一个。让 runtime 去推进工作，让 skill 包去规范做法；Onus 只回答一个问题：需求到底满足了没有，并且拿出证据。这些思路也并非 Onus 专有，用你自己的脚本和 CI 同样搭得出来，Onus 只是把它做成了一个小巧、开箱即用的版本。
-
 ## 快速开始
 
-你需要一个 GitHub 仓库、`git`、Node 22 和一个 coding agent。在 Claude Code 里安装插件：
+你需要一个 git 仓库、Node 22 或更高版本，以及 Claude Code。安装插件：
 
 ```text
 /plugin marketplace add daiyanze/Onus
@@ -77,88 +63,66 @@ Onus 和它们是搭配使用的关系，并不取代其中任何一个。让 ru
 /onus "add a --json flag to the export command"
 ```
 
-接下来 agent 自己干，不需要你参与。完成后你会得到一个 pull request，提交里带着证据文件 `evidence/<name>.md`。先看这份文件：开头就是结果，以及哪些地方仍未验证。如果某条标准实在满足不了，agent 会按要求停下来，写明是哪一条、缺什么、试过什么，这次运行以“受阻”（blocked）结束。
+agent 在 `onus/<name>` 分支上干活。完成后你会得到一个 pull request，提交里带着 `evidence/<name>.md`，先看这份文件。如果某条标准实在满足不了，agent 会写一份 `BLOCKED.md`（哪一条、缺什么、试过什么）然后停下。
 
-其他 agent 的安装方式见[支持的 Agent](#支持的-agent)。想让验证失败的 PR 无法合并，需要仓库所有者做一次性的 CI 配置，见 [Setup](docs/reference.md#setup)。
+想在动工前先看一眼检查，在需求里说一声就行。agent 会用 `onus lock --confirm` 锁定，把检查清单和没覆盖到的地方给你看，然后等你答复。你的答复写进 plan commit 里的 `CONFIRMED.md`，证据文件也会引用它。
 
 ## 工作原理
 
 ```mermaid
 flowchart TD
-  R["你的需求"] --> C["确定验收检查"]
-  C --> F["冻结检查"]
-  F --> I["实现"]
-  I --> V{"验证"}
+  R["你的需求"] --> C["每条标准写一条检查"]
+  C --> L["onus lock：plan commit"]
+  L --> I["实现"]
+  I --> V{"onus verify"}
   V -- 未通过 --> I
-  V -- 通过 --> E["带着证据交付"]
-  V -- 受阻 --> B["停下并报告卡在哪里"]
+  V -- 通过 --> E["带证据的 PR"]
+  V -- 受阻 --> B["BLOCKED.md：停下并报告"]
+  E --> G["onus ci：在干净副本里把关"]
 ```
 
-1. **确定标准。** agent 在设计实现之前，先为需求里的每条标准写一条可运行的检查，再列出这些检查覆盖不到的地方。检查和实现出自同一个会话，隔开两者的是先后顺序，由下一步固定下来；除非你自己去读检查，否则整个过程没有人参与。如果想在动工之前先看一眼检查，说一声就行：agent 会用 `onus lock --confirm` 冻结检查，把清单给你看，等你答复后再动工。如果用 `lead` 这个 skill，检查改由一个拿不到实现上下文的子 agent 来写，成本要高出好几倍。
-2. **冻结。** 每条检查都必须在动工前失败，而且是它自己运行、带着退出码失败，所以现在就能通过的检查会被拒收。检查连同各自的哈希，在动工之前写进同一个提交。
-3. **实现。** 你的 agent 用它已有的工具和 skill 完成工作，并被要求不得修改检查。
-4. **验证。** 脚本运行所有冻结的检查和项目自身的测试，然后写出证据文件。检查被改过、测试被删掉、或者多了一个 `skip`，这次运行都算失败。也就是说，在 agent 自己的机器上，对冻结检查的改动只是会被发现，并没有被阻止。
-5. **交付。** agent 开一个 pull request，证据文件就在提交里。通过只说明冻结的检查通过了，不代表代码一定正确。
+1. **写检查。** 在同一个会话里，agent 在设计实现之前，为每条标准写一条可运行的检查，放在 `acceptance/<name>/`。它还要写 `COVERAGE.md`，列出需求里没有检查能证明的句子。检查在开头几行声明自己的级别（`surface`、`test` 或 `structure`），也可以声明运行目录（`// cwd: lib`）和环境变量（`// env: NAME=value`）。
+2. **锁定。** `onus lock` 逐条运行检查，现在就能通过的、或者因为错误原因失败的（超时、启动不了、退出码 0 却没有输出）都会被拒收。它把每条检查的哈希和测试结果写进 `LOCK.json`。检查在动工之前单独进一个提交：plan commit。检查还可以直接点名项目自己的测试文件（`// test: test/login.test.mjs`），锁定时那个文件的内容也一起锁住。
+3. **实现。** agent 用它已有的工具和 skill 完成工作，不得修改锁定的检查。
+4. **验证。** `onus verify` 运行所有锁定的检查和项目测试，写出证据文件。退出码：0 通过，1 未通过，2 篡改，3 受阻。篡改包括：检查被改或被删、点名的测试文件被改、测试被删、多了 `skip`，或者 plan commit 里混进了实现。
+5. **检查本身错了。** agent 不会为了迁就一条错的检查去扭曲实现。它用 `onus lock --void <file> --reason "..."` 作废这条检查；能写出正确的检查时加 `--replace <file>` 替换，新检查同样必须在 plan commit 上失败。作废记录留在 lock 里，证据文件和 PR 都会列出。
+6. **把关。** `onus ci --base <ref>` 在一份干净的仓库副本里，把 PR 涉及的每个 sprint 重新跑一遍。可复用的 workflow `.github/workflows/onus-verify.yml` 从基础分支运行它，PR 改不到。某条锁定检查有正当理由不再成立时，可以在 `acceptance/RETIRED.md` 里退役，每条检查或每个 sprint 一行，写明理由。
 
-真正能拦住合并的是 CI 检查。每个 pull request 上，GitHub 都会在一份干净的副本里把冻结的检查再跑一遍，而运行它的 workflow 是这个 pull request 改不到的。只有把它设为必需的状态检查（required status check），它才会阻止合并，这需要仓库所有者配置一次（见 [Setup](docs/reference.md#setup)）。没有这一步，Onus 只报告结果，不做强制。
+在 agent 自己的机器上，对锁定检查的改动只是会被发现，并没有被阻止。真正拦住合并的是设为必需状态检查（required status check）的 CI 关卡，需要仓库所有者配置一次，见 [Setup](docs/reference.md#setup)。没有这一步，Onus 只报告结果，不做强制。
 
-另有两样东西可以让这个循环不依赖主 agent 也能转下去。插件带了一个可选的 Stop hook：在名为 `onus/<name>` 的分支上，验证通过之前它不让 Claude Code 的会话结束。由 `/onus` 开始、结束时却没有 lock 的一轮，它也会拦下一次。`onus run` 则是 agent 之外的一个循环，负责启动你的 runtime，并把没通过的部分交回去继续做；`onus run` 在 Claude Code 上已由一次[试运行](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md)确认（Claude Code 2.1.323），在 Codex 上还没有得到确认。
+插件还带一个 Stop hook：在 `onus/<name>` 分支上，`onus verify` 通过之前它不让 Claude Code 的会话结束；等你答复 `--confirm` 清单时，它允许会话先停下。
 
-## 适用场景
+## Skill
 
-只要结果能靠“运行点什么”来检验，这个需求就适合交给 Onus。下面几类工作在 `lead` 这个 skill 里各有一套内置的 workflow，要拿出的证明也各不相同：
-
-| 工作类型 | 证据说明什么 |
+| Skill | 作用 |
 | --- | --- |
-| 新功能 | 每条检查在动工前失败，完成后通过。 |
-| 修 bug | 修复前有一条检查带着报告里的症状失败，现在通过了。 |
-| 评判一个 pull request 或一段 diff | 每个问题都对应一条在该代码上失败的检查；拿不出失败检查的问题不予保留。 |
-| 一个 pull request 装不下的大项目 | 每个部分各有一个 pull request 和自己的证据，由你来合并。 |
+| `onus` | 核心：同一个会话写检查、锁定、实现、验证，不用子 agent。 |
+| `lead` | `lead` 是完整的方法，只在你要求时使用：由一个上下文隔开的 author（子 agent）写检查，主会话自己干活。只有你要求、或者一个 sprint 里有多个需求时，才另起 writer 子 agent。带有新功能、修 bug、评判 diff、多 PR sprint 的 workflow，以及 `refactor`、`root-cause` 等做法。 |
+| `spec` | 大项目开始前的调研：最多问 8 个问题，结果写进 `acceptance/SPEC.md`。 |
+| `petition` | Onus 本身碍事时，帮你起草一份问题报告。 |
 
-除了 `/onus`，插件还带三个 skill：`lead` 是完整的方法，由一个上下文隔开的 author 写检查，主会话自己干活；`spec` 在大项目开始前向你提问，最多 8 个问题；`petition` 在 Onus 本身碍事的时候帮你起草一份问题报告。项目也可以添加自己的 workflow。细节见[参考文档](docs/reference.md#workflows)（英文）。
+各条命令、参数和 workflow 见[参考文档](docs/reference.md)（英文）。
 
-## 证据
+## 证明了什么，没证明什么
 
-Onus 的每次改动都是用 Onus 完成的，每次都会在 [`evidence/`](https://github.com/daiyanze/Onus/tree/b238fe2/evidence) 里留下一份证据文件。[VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) 对这些文件做了统计，并说明每个数字是怎么得来的。2026-12-11 起，旧的证据文件、`VALIDATION.md`、bench 和计划文档已从仓库中删除，以保持仓库精简；这里的链接指向仍保留它们的最后一个提交 `b238fe2`。其中“The core now”一节写于 2026-12-07，当时的版本是 0.17.0，统计结果如下：
-
-- 50 份证据文件，每项工作一份，结果都是 `pass`。合计 306 条冻结的检查，306 条全部通过。
-- 其中 43 份文件列出了没有检查能证明的事，共 262 行。通过从来不是全部，这一点文件自己就写明了。
-- 26 份文件记录的 runtime 是 Claude Code，其余的没有记录。
-
-对于还没有证实的事，这一节同样直说：
-
-- `onus run` 在 Codex 上的试运行还没有做。
-- 第一次整夜运行（计划里的“first night”）还没有做，所以 Onus 能否消除“谎报完成”尚未验证。
-- 这些证据并不能验证 CI 检查在 CI 里的表现：文件都是在 agent 的机器上写出来的，没有一份记录过 CI 运行。
-- Onus 还没有在别的仓库、别的模型或别的 runtime 上验证过。这些运行里的检查和实现都是 agent 写的，而且只发生在这一个仓库。
-
-[VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) 后半部分的基准测试，测的是一套更早、更庞大、现已不再发布的方法。Onus 之所以这么小，原因就在那里；但它说明不了现在这个核心的效果。
+- [`evidence/`](evidence) 里有 20 份证据文件，对应仓库保留下来的每个 sprint，结果都是 `pass`。每一份的检查和实现都是 agent 写的，而且只在这一个仓库里。Onus 还没有在别的仓库上用过。
+- 没有实测数据证明这个核心比普通 prompt 效果更好。在 bench 里（2026-12-11 已删除，见 [`b238fe2` 时的 VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md)），带 writer 子 agent 的 `lead` 成本是普通会话的 4 到 6 倍，而在那几组任务上质量没有提升。核心之所以这么小，原因就在这里。
+- 检查和代码出自同一个会话，所以检查可能和实现犯同一个错。`lead` 给检查一个单独的上下文，两者没法互通消息，但盲区并不会因此变得不同。
+- 通过只说明锁定的检查通过了，不说明代码正确、安全或者没有 bug。检查未必覆盖整个需求，`COVERAGE.md` 和证据文件会写明没覆盖到的部分。
+- Onus 会多花 token：agent 要写检查，每次验证还要把检查和测试再跑一遍。
+- Onus 不教 agent 怎么写代码，也不靠阅读来审查代码。
 
 ## 支持的 Agent
 
-Onus 不自带 runtime，它运行在你现有的 agent 里。
-
 | Agent | 安装方式 | 状态 |
 | --- | --- | --- |
-| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 已确认：这个仓库就是这样开发的，有 26 份证据文件为证。`onus run` 的循环（`claude -p --permission-mode acceptEdits --session-id "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null` 与 `claude -p --permission-mode acceptEdits --resume "$ONUS_SESSION" "$ONUS_PROMPT" </dev/null`）已由一次[试运行](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md)确认（Claude Code 2.1.323，2026-12-07）。 |
-| Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（用 `npm run plugin` 构建） | 未确认：[VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md) 里没有在它上面运行的记录。 |
-| Codex | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Codex 的文档。自带的 Stop hook 是为 Claude Code 插件写的，`onus run` 也尚未确认。 |
-| Pi | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上确认，依据的是 Pi 的文档和源码。Pi 只在受信任的项目里加载项目级 skill；自带的 Stop hook 是为 Claude Code 插件写的。 |
-
-## 局限
-
-- 检查未必能覆盖整个需求。证据文件会列出没覆盖到的部分，那份清单才是最该读的。
-- 检查和代码出自同一个会话，也就是同一个模型，所以检查可能和实现犯同一个错。`lead` 这个 skill 给检查一个单独的上下文，两者没法互通消息，但盲区并不会因此变得不同。
-- 通过只说明冻结的检查通过了，不说明代码正确、安全或者没有 bug。
-- 在 agent 的机器上，对冻结检查的改动只是会被发现，并没有被阻止。只有设为必需状态检查的 CI 检查才能拦住合并，而它需要仓库所有者做一次配置。
-- Onus 会多花 token：agent 要写检查，每次验证还要把检查和你的测试再跑一遍。在我们的 bench 里，`lead` 这个 skill 的成本是普通会话的 4 到 6 倍。
-- Onus 不教 agent 怎么写代码，也不靠阅读来审查代码。这些事请交给 skill 包。
-- 到目前为止它只在这一个仓库里用过，`onus run` 只在 Claude Code 上试运行过一次。见[证据](#证据)。
+| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 在用：这个仓库就是这样开发的。agent 之外的循环 `onus run` 做过一次[试运行](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md)（Claude Code 2.1.323，2026-12-07）。 |
+| Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（`npm run plugin`） | 未试过。 |
+| Codex、Pi | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上试过。Stop hook 是为 Claude Code 插件写的。 |
 
 ## 文档
 
-- [参考文档](docs/reference.md)（英文）：各条命令及其参数、workflow、CI 检查的配置、`onus run` 支持的 runtime、版本、旧方法和参考来源。
-- [VALIDATION.md](https://github.com/daiyanze/Onus/blob/b238fe2/VALIDATION.md)：试过什么、测过什么、没做过什么。
-- [`evidence/`](https://github.com/daiyanze/Onus/tree/b238fe2/evidence)：这个仓库里每项工作的证据文件。
-- [设计文档](https://github.com/daiyanze/Onus/blob/b238fe2/docs/plans/assurance-layer.md)：核心为什么这样设计，以及每条规则背后的研究。
-- [`skills/`](skills)：四个 skill，也就是 agent 实际读到的内容。
+- [参考文档](docs/reference.md)（英文）：各条命令及其参数、workflow、CI 关卡的配置、`onus run` 支持的 runtime、版本。
+- [`skills/`](skills)：各个 skill，也就是 agent 实际读到的内容。
+- [`evidence/`](evidence) 和 [`acceptance/`](acceptance)：这个仓库里每项工作的证据和锁定的检查。
+- 旧材料（bench、`VALIDATION.md`、计划文档、旧 sprint 的证据）已于 2026-12-11 删除，保留在提交 [`b238fe2`](https://github.com/daiyanze/Onus/tree/b238fe2)。
