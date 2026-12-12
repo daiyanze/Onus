@@ -27,7 +27,8 @@ part: make each open choice, and write it with its reason in the PR.
 4. **Confirm (when asked).** Add `--confirm` to the lock when the person asked to see the checks
    first, or when the request is large or not clear: show the list that it prints to the person
    and stop. After the answer, run `onus lock <sprint> --confirmed "<the person's words>"`, then
-   make the plan commit.
+   make the plan commit. When the person asks for a change, correct the checks and run
+   `onus lock <sprint> --redo` with the flags of the first lock, then show the new list and stop.
 5. **Work.** Do the work in small commits after the plan commit. Do not edit a locked check.
 6. **Verify.** Commit the work, then run `onus verify <sprint>`. Correct the work and run it
    again, until it passes. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of
