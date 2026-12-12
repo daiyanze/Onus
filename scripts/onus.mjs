@@ -314,11 +314,11 @@ function tamper(root, sprint, current, { base, merged }) {
   return { plan, first, found };
 }
 
-/** The state of the work: the git tree id of the work tree (tracked and untracked, not ignored, not `skip`), through a temporary index. */
-function workState(root, skip = null) {
+/** The state of the work: the git tree id of the work tree (tracked and untracked, not ignored, none of `skip`), through a temporary index. */
+function workState(root, skip = []) {
   const dir = mkdtempSync(join(tmpdir(), "onus-state-")), env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
   const g = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env });
-  const out = skip && relative(root, resolve(skip)).split(sep).join("/"), not = out && !out.startsWith("../") && !isAbsolute(out) ? [`:(exclude,literal)${out}`] : [];
+  const not = skip.map((f) => relative(root, resolve(root, f)).split(sep).join("/")).filter((f) => f && !f.startsWith("../") && !isAbsolute(f)).map((f) => `:(exclude,literal)${f}`);
   try { return g("add", "-A", "--", ".", ...not).status === 0 ? g("write-tree").stdout.trim() || null : null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 /** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. `runs`: the lines of the sprint. `write`: false adds no line. */
@@ -326,7 +326,8 @@ function runLog(root, sprint, { state, result, note, failing, found, write = tru
   const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   const before = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
   const key = JSON.stringify([failing, found]), last = before.at(-1);
-  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return { result: last.result, note: last.note ?? "", runs: before };
+  // a repeat; BLOCKED.md is not in the state, so a result blocked by it holds also on a repeat
+  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return result === "blocked" ? { result, note, runs: before } : { result: last.result, note: last.note ?? "", runs: before };
   const same = before.slice(-(NO_PROGRESS - 1));
   if (result !== "pass" && result !== "blocked" && same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) [result, note] = ["blocked", "no progress"];
   const line = { when: new Date().toISOString(), sprint, state, result, failing, found, stuck: result === "pass" ? null : key, note };
@@ -369,9 +370,9 @@ export function lateCommits(root, plan, merged = null) {
 }
 
 /** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log and apply the caps (not in ci);
- * `write`: false gives the same result and `used` with no line in the run log and no BLOCKED.md (onus report); `outside`: a file that is not work; `tokens`: used so far (Stop hook). */
+ * `write`: false gives the same result and `used` with no line in the run log and no BLOCKED.md (onus report); `outside`: a file that is not work (as BLOCKED.md is not); `tokens`: used so far (Stop hook). */
 export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true, write = true, outside = null, tokens = null } = {}) {
-  const current = readLock(root, sprint), state = log && current ? workState(root, outside) : null;
+  const current = readLock(root, sprint), state = log && current ? workState(root, [`${dirOf(sprint)}/BLOCKED.md`, ...(outside ? [outside] : [])]) : null;
   const r = { found: [], rows: [], tests: null, info: [], state, head: tryGit(root, "rev-parse", "--short", "HEAD") ?? "none" };
   if (!current) r.found.push(`${dirOf(sprint)} is not locked`);
   else {
