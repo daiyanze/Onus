@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "sprint": "redo-flag",
+  "request": "Re-locking after the person asks for a change should not need a manual delete. Before the plan commit, `onus lock <sprint> --redo` (with the same flags as a first lock) replaces a lock that is not in a commit yet; after the plan commit it is refused. The `--confirm` message, the onus skill and the split skill tell the agent to use `--redo` instead of deleting LOCK.json. The checks skill says that `onus report` copies the test and none lines into the PR, instead of asking the agent to copy them.\n\nThis sprint (redo-flag) is the script part: the `--redo` flag of `onus lock` and the `--confirm` message. The onus skill and the split skill are the sprint redo-skills; the checks skill is the sprint report-copy.\n\nAssumptions (from .onus/relock.md on sprint/relock):\n1. `--redo` when the sprint has no lock: refused, with words that say to lock with no `--redo`. No lock is written.\n2. `--redo` when `--confirmed` wrote CONFIRMED.md but the lock is in no commit: allowed. The old CONFIRMED.md is removed, so the new lock needs a new `--confirmed`.\n3. The new lock is made only from the flags of the `--redo` call. Each check must fail now, as at a first lock. When the redo is refused, the old lock stays as it was.\n4. \"In a commit\": a commit in the history of HEAD adds the sprint's LOCK.json (the rule of `--confirmed`).\n5. `--redo` with `--add` or `--confirmed`: refused.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 58 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 528.550776\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 59 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 427.106946\n  type: 'test'\n  ...\n1..59\n# tests 59\n# suites 0\n# pass 59\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8576.983758"
+  },
+  "confirm": true,
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-redo-replaces.mjs": "e0ddd5fd2feac89abf0f4284ae5e4dca584496bc9dacea04e9e2c631fd079e7a",
+    "2-redo-refused-after-plan.mjs": "da46d5c701cd3a5b9ac4469f99c3a1b7d84b9119369b195b1e5b8bf3a485ceba",
+    "3-redo-no-lock.mjs": "a7c66356e13094857824ad04fd35976779903c72fcaadbc189997e20d1ce612c",
+    "4-redo-refused-keeps-lock.mjs": "396ee1c9c7a453ca6ee853661fd5f9384a605fed0e25588180c4b1e25ee5085e",
+    "5-redo-alone.mjs": "558a4aa89be645eb5c3257d2f89374a71fb7a25c878a62cf0a8eb841430a2552",
+    "6-confirm-message.mjs": "489563d0e78a2cb9f52ae175980fe011481e1537ac5b7648da73ddce5d0fa03f",
+    "COVERAGE.md": "4ed65d2068f7b28780d3d9ff59b0d9f47fdb7432156693f95fa8f29f0cdaa5d7",
+    "REQUEST.md": "accd88a18338b0668d7ed0c9a59e2dca47210c007d722c3618172f5a429faf8f",
+    "repo.mjs": "f06d890511f6ef67ef15480f233c1037dc6183b925b37cf13a5fa7e661fe2273"
+  },
+  "checks": [
+    {
+      "file": "1-redo-replaces.mjs",
+      "failExit": 1,
+      "failOutput": "onus lock s1 --redo --tests node -e 0 --max-runs 7: exit 1: onus: acceptance/s1 is locked. Add a check with --add; a lock is not made again."
+    },
+    {
+      "file": "2-redo-refused-after-plan.mjs",
+      "failExit": 1,
+      "failOutput": "the refusal of --redo after the plan commit does not name --redo and the plan commit: onus: acceptance/s1 is locked. Add a check with --add; a lock is not made again."
+    },
+    {
+      "file": "3-redo-no-lock.mjs",
+      "failExit": 1,
+      "failOutput": "--redo --no-tests with no lock exits 0: locked: 2 checks, lock cdcde5745fa5. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "4-redo-refused-keeps-lock.mjs",
+      "failExit": 1,
+      "failOutput": "--redo with a check that passes now is not refused for that check: onus: acceptance/s1 is locked. Add a check with --add; a lock is not made again."
+    },
+    {
+      "file": "5-redo-alone.mjs",
+      "failExit": 1,
+      "failOutput": "--redo with --add is not refused with words that name --redo: exit 0: locked: 3 checks, lock fcc92cb6029c. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "6-confirm-message.mjs",
+      "failExit": 1,
+      "failOutput": "the --confirm message still says to delete: Show this list to the person and stop: do not make the plan commit now. When the person agrees, run `onus lock s1 --confirmed \"<the person's words>\"`, then make the plan commit. When the person wants a change, delete acceptance/s1/LOCK.json, correct the checks and lock again with --confirm."
+    }
+  ],
+  "added": []
+}
