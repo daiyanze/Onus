@@ -8,10 +8,11 @@
 <img alt="version" src="https://img.shields.io/github/package-json/v/daiyanze/Onus?label=version">
 <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white">
 <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen">
+<img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
 <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-D97757">
 </p>
 
-<p><a href="#quick-start">Quick start</a> · <a href="#how-it-works">How it works</a> · <a href="#commands">Commands</a> · <a href="#the-gate">The gate</a> · <a href="#limits">Limits</a></p>
+<p><a href="#quick-start">Quick start</a> · <a href="#how-it-works">How it works</a> · <a href="#helper-skills">Helper skills</a> · <a href="#commands">Commands</a> · <a href="#the-gate">The gate</a> · <a href="#limits">Limits</a></p>
 
 </div>
 
@@ -20,7 +21,7 @@ Before the agent writes any code, it turns your request into checks that can be 
 - 🔒 **Locked before the work.** Each check must fail at the lock. A check that passes already proves nothing and is refused.
 - 🧾 **A script decides.** `onus verify` gives exit code 0, 1, 2 or 3. No model judges the result.
 - 🚨 **Tamper is visible.** Changed checks, deleted tests, new `skip`/`only` marks, work hidden in the plan commit.
-- 🪶 **Small.** One skill, one Node script, zero dependencies. An optional Stop hook and an optional GitHub gate.
+- 🪶 **Small.** One core skill, three helper skills, one Node script, zero dependencies. An optional Stop hook and an optional GitHub gate.
 
 ## See it
 
@@ -100,6 +101,16 @@ flowchart LR
 A wrong check is voided with `onus void`, with a reason. It is never edited.
 </details>
 
+## Helper skills
+
+| Skill | What it does |
+| --- | --- |
+| `checks` | Used by `/onus` at step 2: lists each requirement (also the implied ones) in `COVERAGE.md` as check, test or none, and makes each check fail for the cheapest wrong change. The lock holds the list. |
+| `/onus:blast-radius` | What the change could break outside the diff, with the one safety fact proven by a run. A risk becomes a project test. |
+| `/onus:correct` | Mistakes that agents repeat become architecture, types, a lint or a test; each fix is a sprint whose check replays a real past mistake. |
+
+`blast-radius` and `correct` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan); the license is in their folders. You start them; the agent does not.
+
 ## Commands
 
 | Command | What it does |
@@ -140,3 +151,7 @@ We say what Onus does not do:
 - A pass means that the locked checks passed. It does not mean that the code is correct or secure, and the checks may not cover the whole request.
 - The same session writes the checks and the code, so a check can share a mistake with the work. A separate author is possible on request (see the skill). In our bench it cost 4 to 6 times more, with no measured gain.
 - We have no measured proof yet that Onus gives better results than a plain prompt.
+
+## License
+
+[MIT](LICENSE)
