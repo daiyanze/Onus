@@ -455,7 +455,8 @@ export function reportFaults(text, draft) {
   };
   const slot = (name, v) => {
     const n = [...v].length, cap = CJK.test(v) ? REPORT_MAX.cjk : REPORT_MAX.chars;
-    if (SLOT.test(v)) faults.push(`${name}: a slot is left: ${SLOT.exec(v)[0]}`);
+    const left = SLOT.exec(v.replace(/`[^`]*`/g, "")); // a <...> in a code span is code, not a slot
+    if (left) faults.push(`${name}: a slot is left: ${left[0]}`);
     else if (!v.trim()) faults.push(`${name}: empty`);
     if (n > cap) faults.push(`${name}: ${n} characters, more than ${cap}${cap === REPORT_MAX.cjk ? " (CJK)" : ""}`);
   };
