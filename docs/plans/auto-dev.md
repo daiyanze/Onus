@@ -50,7 +50,7 @@
 
 **接口**：`onus lock <sprint> --tests "…" --max-runs 8 --max-tokens 3000000 --max-minutes 90`
 
-- 三个值写进 LOCK.json（锁后改 = tamper，agent 不能自己放宽）。不给时默认 `runs 10 / minutes 120 / tokens 不限`。
+- 三个值写进 LOCK.json（锁后改 = tamper，agent 不能自己放宽）。不给时默认 `runs 10 / minutes 120 / tokens 不限`（已定）。
 - 计数：`runs` 用现有运行日志（`.git/onus-log.jsonl`）；`minutes` 从 plan commit 时间算；`tokens` 由 Stop hook 读 transcript 里每条 `usage` 累加（hook 输入已有 `transcript_path`）。
 - 超限：hook 返回 0（放行停止），结果记为 `capped`，脚本自动写 `acceptance/<sprint>/BLOCKED.md`（`criterion: 上限` / `missing: 仍失败的 checks` / `tried: 次数、用时、token`）。verify 退出码沿用 3（blocked）。
 - 无头运行（并行时）再叠一层 Claude Code 自带上限：`claude -p --max-turns N --max-budget-usd X`（需在本机确认这两个参数的当前名字）。
@@ -85,13 +85,13 @@
 - 看 CI：订阅 PR 事件，不轮询。红了：只改工作代码，每次修完重跑 `onus verify`；同一 PR 修 CI 最多 3 轮，之后停并报告。
 - 合并规则（脚本/GitHub 保证，不靠 prose）：
   - 到 `sprint/<epic>`：必需检查全绿 → agent 开 auto-merge 自己合。
-  - 到 `main`：只由 Grant 合（或 Grant 在本次需求里明确说"绿了就合"）。
+  - 到 `main`：本次需求的 PR 必需检查全绿后，agent 直接合并（Grant 已同意）。
 - 合并后更新 `.onus/<epic>.md` 状态。
 
 ## 5. 并行 worktree（`auto` skill 内）
 
 - 无依赖的 sprint 各开一个：`git worktree add ../<repo>-<sprint> -b onus/<sprint>`。
-- 每个 worktree 一个独立会话（`claude -p`，带上限参数），这样 Stop hook 和 guard hook 在每个会话里都生效；子 agent 方式拿不到这两个 hook（SubagentStop 不同）。
+- 每个 worktree 一个独立会话（已定：`claude -p`，带上限参数），这样 Stop hook 和 guard hook 在每个会话里都生效；子 agent 方式拿不到这两个 hook（SubagentStop 不同）。
 - 运行日志按 worktree 分开（`git rev-parse --git-path` 本来就是每个 worktree 一份），不用改脚本。
 - 同时最多 3 个（默认，可调）。
 
@@ -105,7 +105,7 @@
 
 - verify pass 之后、PR ready 之前，在无上下文的子 agent 里运行，输入只有 diff 和 REQUEST.md。
 - 每条发现必须带可运行的复现；成立的发现 → `onus lock <s> --add <新 check>`（必须现在失败）→ 修 → verify。这样审查结果也被锁住，不是口头意见。
-- 默认只在 >1 个 sprint 或改动 >200 行时运行（成本考虑）。
+- 何时运行：待定（建议每个 sprint verify 通过后、合并前跑一次，小改动跳过）。
 
 ## 谁在什么时候批准
 
@@ -115,7 +115,7 @@
 | 需求不清时 | 回答澄清问题（一次） |
 | lock 前 | 看所有 sprint 的检查清单，回复一次 |
 | 停下时 | 读报告，决定继续/改需求/放弃 |
-| 合并到 main | 点合并（除非事先授权"绿了就合"） |
+| 合并到 main | 不需要（绿了就合） |
 
 ## 限制（写明，不假装解决）
 
@@ -123,12 +123,15 @@
 - token 上限只算当前会话 transcript；子 agent 和 `claude -p` 要靠 `--max-budget-usd`。
 - checks 与工作由同一会话写，仍可能共享错误；interrogate 部分缓解。
 
+## 已定（Grant，2026-12-12）
+
+- `late`：只提示，不判失败。
+- 默认上限：runs 10 / 120 分钟 / token 不限。
+- 合并到 main：本次需求的 PR 必需检查全绿后，agent 直接合并。
+- 并行：每个 worktree 一个 `claude -p` 会话。
+- 文档语言：方案用中文，实现时改为英文。
+
 ## 待 Grant 决定
 
-1. **门禁**：现在就加必需检查吗？加了以后删 sprint 的 PR 要你走 bypass。
-2. **`late` 怎么处理**：方案是"guard 事前拦 + ci 只提示"。要不要更严（`late` 直接判失败）？
-3. **默认上限**：runs 10 / 120 分钟 / token 不限，合适吗？要不要默认带 token 或美元上限？
-4. **合并到 main**：一直要你点，还是允许"本次需求绿了就合"？
-5. **并行方式**：用多个 `claude -p` 会话（hook 有效、成本单独算）还是子 agent（便宜、简单，但 hook 无效）？
-6. **interrogate**：默认什么时候跑？还是只在你要求时？
-7. **文档语言**：AGENTS.md 规定英文；这份方案先用中文，实现时改英文？
+1. **门禁**：要不要把 `onus / verify`、`node` 设为必需检查？不设的话，红灯 PR 也能合并；而"绿了就合"这条规则下，门禁只是参考。建议设，删 sprint 的 PR 由你走 bypass。
+2. **interrogate 何时跑**：建议每个 sprint 在 verify 通过之后、PR 合并之前跑一次，小改动（例如 <50 行、只改文档）跳过。
