@@ -201,6 +201,15 @@ test("onus void on the command line: refused without --reason; taken in a reposi
   assert.match(f.expect(0, "void", "s1", "acceptance/s1/1-pages.mjs", "--reason", "26 was the old off-by-one").out, /^voided: 1-pages\.mjs, lock \w{12}\./);
 }));
 
+test("lock: the cap flags go with the first lock only, not with --add or --confirmed", () => withRepo((f) => {
+  plan(f, { "1-check.mjs": body("// a check") });
+  f.put("acceptance/s1/2-more.mjs", body("// more", "more"));
+  const before = f.get("acceptance/s1/LOCK.json");
+  assert.match(f.expect(1, "lock", "s1", "--add", "2-more.mjs", "--max-runs", "50").all, /first lock only/);
+  assert.match(f.expect(1, "lock", "s1", "--confirmed", "ok", "--max-minutes", "9").all, /first lock only/);
+  assert.equal(f.get("acceptance/s1/LOCK.json"), before);
+}));
+
 // The Stop hook with no lock: a turn that /onus started is stopped once.
 const prompt = (text) => ({ type: "user", message: { role: "user", content: text } });
 const ONUS = prompt('<command-message>onus</command-message>\n<command-name>/onus</command-name>\n<command-args>"add a flag"</command-args>');

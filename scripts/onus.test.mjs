@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { EXIT, NO_PROGRESS, addCheck, checkPlace, gitPaths, lock, refusal, testNames, unquote, verify } from "./onus.mjs";
+import { CAPS, EXIT, NO_PROGRESS, addCheck, checkPlace, gitPaths, lock, refusal, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
 import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
 const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
@@ -132,6 +132,48 @@ test(`run log: ${NO_PROGRESS} states with the same failing set are blocked; a ru
   for (let i = 1; i < NO_PROGRESS - 1; i++) { f.put("app.txt", `try ${i}\n`); assert.equal(v(f).exit, EXIT.fail); }
   f.put("app.txt", "try again\n");
   assert.deepEqual([v(f).exit, v(f).note, logOf(f).length], [EXIT.blocked, "no progress", NO_PROGRESS]);
+}));
+
+test("caps: lock writes the defaults; lock() refuses a cap that is not a positive integer and writes no lock", () => withRepo((f) => {
+  draft(f, HELLO);
+  for (const caps of [{ runs: 0 }, { minutes: -1 }, { tokens: 2.5 }, { runs: "3" }]) {
+    assert.throws(() => lock(f.root, "s1", { caps }), new RegExp(`--max-${Object.keys(caps)[0]} needs a positive integer`));
+    assert.equal(f.get(LOCK), null);
+  }
+  lock(f.root, "s1", { caps: { tokens: 9 } });
+  assert.deepEqual([f.lockOf().caps, CAPS], [{ runs: 10, minutes: 120, tokens: 9 }, { runs: 10, minutes: 120, tokens: null }]);
+}));
+
+test("caps: a BLOCKED.md by hand stays blocked under the cap; at the cap the result is capped and the file stays", () => locked((f) => {
+  const own = "criterion: 1-hello.sh\nmissing: the text to write\ntried: asked the request\n";
+  f.put("acceptance/s1/BLOCKED.md", own);
+  assert.deepEqual([v(f).result, v(f).exit], ["blocked", EXIT.blocked]);
+  f.put("app.txt", "other\n");
+  const r = v(f);
+  assert.deepEqual([r.result, r.exit, r.lines.at(-1), f.get("acceptance/s1/BLOCKED.md")], ["capped", EXIT.capped, "- capped: runs 2 of 2", own]);
+  assert.equal(verify(f.root, "s1", { log: false }).result, "blocked");
+}, { caps: { runs: 2 } }));
+
+test("caps: tokens count only with a transcript (with the BLOCKED.md of a cap, verify is blocked); tamper at the cap is capped, with the tamper in the report and in BLOCKED.md", () => locked((f) => {
+  f.put("app.txt", "other\n");
+  assert.equal(v(f, { tokens: 4 }).result, "fail");
+  f.put("app.txt", "other 2\n");
+  assert.equal(v(f, { tokens: 5 }).result, "capped"); // BLOCKED.md is new: another state, a run with no transcript is blocked
+  assert.deepEqual([v(f).result, v(f).note], ["blocked", "see BLOCKED.md"]);
+  assert.match(f.get("acceptance/s1/BLOCKED.md"), /^criterion: the cap tokens\nmissing: 1-hello\.sh\ntried: 2 runs, 0 minutes, 5 tokens$/m);
+  rmSync(join(f.root, "acceptance/s1/BLOCKED.md"));
+  f.put("acceptance/s1/1-hello.sh", "echo changed\n");
+  const r = v(f, { tokens: 6 });
+  assert.deepEqual([r.result, r.found, logOf(f).at(-1).result], ["capped", ["changed: 1-hello.sh"], "tamper"]);
+  assert.match(f.get("acceptance/s1/BLOCKED.md"), /^missing: tamper: changed: 1-hello\.sh\ntried: 4 runs, 0 minutes, 6 tokens$/m);
+}, { caps: { tokens: 5, runs: 50 } }));
+
+test("transcriptTokens: input, cache creation and output tokens of each assistant message, once for each id; no cache reads; null with no file", () => withRepo((f) => {
+  const u = (i, c, o) => ({ input_tokens: i, cache_creation_input_tokens: c, output_tokens: o, cache_read_input_tokens: 1000 });
+  const a = (id, usage) => JSON.stringify({ type: "assistant", message: { id, usage } });
+  const path = join(f.root, ".git", "t.jsonl");
+  writeFileSync(path, [a("m1", u(1, 2, 3)), a("m1", u(1, 2, 3)), a("m2", u(10, 0, 20)), a(undefined, u(100, 0, 0)), a(undefined, u(100, 0, 0)), "not json", JSON.stringify({ type: "user", message: { usage: u(5, 5, 5) } }), a("m3", {})].join("\n"));
+  assert.deepEqual([transcriptTokens(path), transcriptTokens(join(f.root, "none.jsonl")), transcriptTokens(undefined)], [236, null, null]);
 }));
 
 test("run log: the state is the work tree with untracked files and no ignored file; a commit keeps it; an old line with no state is another state", () => locked((f) => {
