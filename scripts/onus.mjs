@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Onus: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
-// Commands: lock, verify, ci, void (USAGE below; docs/reference.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
+// Commands: lock, verify, ci, void (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
 // checks named <n>-<name>.<ext>, helper files, LOCK.json. verify and ci print a markdown report (also to
 // $GITHUB_STEP_SUMMARY). Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked.
 import { execFileSync, spawnSync } from "node:child_process";

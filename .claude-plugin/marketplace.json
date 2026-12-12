@@ -11,7 +11,7 @@
     {
       "name": "onus",
       "source": "./",
-      "description": "Proof of done for coding agents: the agent cannot say done; a script runs each acceptance check and writes the evidence."
+      "description": "Proof of done for coding agents: the agent cannot say done; a script locks the acceptance checks before the work and proves them after it."
     }
   ]
 }
