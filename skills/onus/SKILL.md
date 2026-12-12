@@ -42,6 +42,7 @@ part: make each open choice, and write it with its reason in the PR.
    `onus verify`, what no check proves (the `test` and `none` lines of `COVERAGE.md`), each void with its reason, and each choice with its
    reason. The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you
    have the right and each status is green; else leave the PR open.
+   The `ship` skill (`skills/ship/SKILL.md`) does this step: report, PR, CI, merge.
 
 ## A check
 
