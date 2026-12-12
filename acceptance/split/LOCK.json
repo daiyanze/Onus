@@ -23,7 +23,8 @@
     "8-docs.mjs": "d0f3c7e988858541c79126fd729fe83f1834c8aeeb9b792ff1cf4ef12fbf7412",
     "COVERAGE.md": "6319a91a71a7438bf3e1b9d6821e7859287000002f53e487b46eef7876fb8a12",
     "REQUEST.md": "ed251547078abca6baa06639a219887f15249ee3a1982a042483a552874d6564",
-    "skill.mjs": "b9bcaad85a1bf5610ad78bb9e5d05d97d8b22198d2318cbda85b433f4f96ba27"
+    "skill.mjs": "b9bcaad85a1bf5610ad78bb9e5d05d97d8b22198d2318cbda85b433f4f96ba27",
+    "9-clarify-enough.mjs": "d65a32bc48976f8212d7ebcadcd87346b5ba2e6f6e675dc374c0ab7462406158"
   },
   "checks": [
     {
@@ -67,5 +68,16 @@
       "failOutput": "the README helper skills table has no row for split"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "2-clarify.mjs",
+      "reason": "the owner removed the limit of 5 questions: ask until the context is enough to start",
+      "voidExit": 0,
+      "voidOutput": "The split skill asks only design questions, in one message, at most 5, each with a recommended answer, else writes assumptions.",
+      "replace": "9-clarify-enough.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/split/SKILL.md"
+    }
+  ]
 }
