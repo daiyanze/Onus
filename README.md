@@ -85,7 +85,7 @@ flowchart LR
 1. **Checks.** The agent writes one runnable check for each criterion in `acceptance/<sprint>/`, and the request in `REQUEST.md`. A check passes only with exit 0 and some output. Its first 5 lines can set a folder (`// cwd: lib`), variables (`// env: NAME=value`) and a project test file that it runs (`// test: test/login.test.mjs`).
 2. **Lock.** `onus lock` runs each check. It refuses a check that passes now, or that fails for a wrong reason (a timeout, a check that cannot start, exit 0 with no output). It writes the hashes of the checks, the helper files and the named test files to `LOCK.json`. The checks go into one commit before any work: the plan commit.
 3. **Work.** The agent does the work. It does not edit a locked check.
-4. **Verify.** `onus verify` runs every check and your tests, and prints a short report. Exit codes: `0` pass, `1` fail, `2` tamper, `3` blocked.
+4. **Verify.** `onus verify` runs every check and your tests, and prints a short report. Exit codes: `0` pass, `1` fail, `2` tamper, `3` blocked or capped.
 5. **Gate.** `onus ci --base <ref>` runs each sprint of a pull request in clean copies. Each check must fail at the plan commit and pass at the head, with no tamper.
 
 <details>
@@ -115,7 +115,7 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 
 | Command | What it does |
 | --- | --- |
-| `onus lock <sprint> --tests "<cmd>" \| --no-tests [--confirm]` | Lock the checks. Each must fail now. `--confirm` prints the list for the person and stops. |
+| `onus lock <sprint> --tests "<cmd>" \| --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>]` | Lock the checks. Each must fail now. `--confirm` prints the list for the person and stops. The caps (default 10 runs, 120 minutes, no token cap) are in the lock: the agent cannot raise them. |
 | `onus lock <sprint> --add <file>` | Add one check. It must fail now. |
 | `onus lock <sprint> --confirmed "<words>"` | After `--confirm`: write `CONFIRMED.md` before the plan commit. |
 | `onus verify <sprint> [--base <ref>] [--timeout <s>]` | Run the tamper rules, the checks and the tests. `--hook`: the Stop hook. |
@@ -125,7 +125,7 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 
 `verify` and `ci` print markdown, and add it to `$GITHUB_STEP_SUMMARY` when it is set. A locked check that no longer holds for a good reason is retired in `acceptance/RETIRED.md` with one line, `- acceptance/<sprint>/<file>: <reason>` (or `- acceptance/<sprint>/: <reason>` for a whole sprint). `onus ci` does not run it. A work commit with an author date before the plan commit (a cherry-pick) gets the line `late (hint)` in the report; the result does not change.
 
-**Stop hook.** `hooks/hooks.json` keeps a session on a branch `onus/<sprint>` going until `onus verify` passes or is blocked. It lets the session stop while a `--confirm` list waits for the person. Its PreToolUse hook (`onus guard --hook`) refuses Edit, Write, MultiEdit and NotebookEdit outside `acceptance/<sprint>/` until the plan commit. It does not see a file that a shell command writes.
+**Stop hook.** `hooks/hooks.json` keeps a session on a branch `onus/<sprint>` going until `onus verify` passes, is blocked, or is `capped`: a cap of the lock (runs, minutes from the plan commit, or tokens of the session) is reached, and Onus writes `BLOCKED.md`. It also lets the session stop after two tamper runs in a row, and while a `--confirm` list waits for the person. Its PreToolUse hook (`onus guard --hook`) refuses Edit, Write, MultiEdit and NotebookEdit outside `acceptance/<sprint>/` until the plan commit. It does not see a file that a shell command writes.
 
 ## The gate
 

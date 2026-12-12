@@ -1,0 +1,21 @@
+# Coverage: caps
+
+- lock --max-runs, --max-minutes, --max-tokens write caps { runs, minutes, tokens } in LOCK.json; a flag not given gets its default (10, 120, null) | check 1-lock-flags.mjs
+- a cap value that is not a positive integer (0, negative, decimal, word, empty, spaces, no value) is refused with a message that names the flag, and no LOCK.json | check 1-lock-flags.mjs
+- a cap changed after the plan commit is tamper | check 1-lock-flags.mjs
+- runs: one run for each line of the run log; a repeat for the same state is no run | check 2-runs-cap.mjs
+- at the runs cap a result that is not pass is capped, exit 3, one line "capped: runs <used> of <cap>"; the failing checks stay in the report | check 2-runs-cap.mjs
+- BLOCKED.md is written at the cap (criterion: the cap <name>, missing: the failing checks, tried: <runs> runs, <minutes> minutes); a BLOCKED.md that is there is not changed | check 2-runs-cap.mjs
+- a pass after the cap is pass; the default runs cap is 10 | check 2-runs-cap.mjs
+- minutes: from the author time of the plan commit; past the cap: capped "minutes <used> of <cap>"; under it: fail; default 120 | check 3-minutes-cap.mjs
+- a LOCK.json with no caps gets the defaults | check 3-minutes-cap.mjs
+- tokens: only in the Stop hook, input + cache creation + output tokens of each assistant message, no cache reads, no user entries; the hook exits 0 at the cap; BLOCKED.md tried has the tokens | check 4-tokens-cap.mjs
+- onus verify (no transcript) and a lock with no tokens cap are not capped by tokens | check 4-tokens-cap.mjs
+- the Stop hook exits 0 on capped by runs | check 4-tokens-cap.mjs
+- the Stop hook exits 0 after two tamper runs in a row, with one stderr line (stop and report); one tamper run, a repeat, or tamper after fail keeps exit 2 | check 5-tamper-stop.mjs
+- the usage and the README lock row name the three flags; the README Stop hook text names the caps and capped; the skill's step 6 says "3 blocked or capped" | check 6-docs.mjs
+- onus ci applies no caps (a clean copy with no run log) | test scripts/onus-ci.test.mjs (npm test)
+- blocked by no progress (NO_PROGRESS), BLOCKED.md by hand, a lock that waits for the person, the guard, and the rest of lock, verify, ci and void keep their behaviour | test scripts/onus.test.mjs, scripts/onus-flow.test.mjs, scripts/onus-ci.test.mjs (npm test)
+- the agent cannot raise a cap: it can still delete the run log in the git folder, or change the date of the plan commit before the push | none: the run log and the commit dates are on the agent's machine; a script there cannot keep them from the agent
+- the token count is as true as the transcript that Claude Code writes | none: no script here can see the real use of the API
+- the wording of the capped and tamper stop lines and of the README | none: a taste; the checks hold only the names and the "capped:" line

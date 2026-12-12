@@ -289,3 +289,14 @@ test("late: a work commit with an author date before the plan commit is one hint
   const failed = verify(f.root, "s1", { log: false });
   assert.deepEqual([failed.result, failed.exit, failed.lines.includes(line)], ["fail", 1, true]);
 }, FILES));
+
+test("ci applies no caps: a clean copy has no run log; verify on the machine is capped, ci stays fail and writes no BLOCKED.md", () => withRepo((f) => {
+  plan(f, { "1-check.sh": says("hello", "a.txt") }, { caps: { runs: 1, minutes: 1 } });
+  f.git("commit", "-q", "--amend", "--no-edit", "--date", "2026-02-10T00:00:00Z");
+  f.put("a.txt", "not yet\n");
+  f.commit("work");
+  const c = gate(f);
+  assert.deepEqual([c.result, c.exit, /capped/.test(c.report), f.get("acceptance/s1/BLOCKED.md")], ["fail", 1, false, null]);
+  assert.deepEqual([verify(f.root, "s1").result, verify(f.root, "s1").exit], ["capped", 3]);
+  assert.equal(f.expect(1, "ci", "--base", "main").out.includes("capped"), false);
+}, FILES));
