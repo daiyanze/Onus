@@ -21,7 +21,7 @@ Before the agent writes any code, it turns your request into checks that can be 
 - 🔒 **Locked before the work.** Each check must fail at the lock. A check that passes already proves nothing and is refused.
 - 🧾 **A script decides.** `onus verify` gives exit code 0, 1, 2 or 3. No model judges the result.
 - 🚨 **Tamper is visible.** Changed checks, deleted tests, new `skip`/`only` marks, work hidden in the plan commit.
-- 🪶 **Small.** One core skill, three helper skills, one Node script, zero dependencies. Optional hooks (Stop, PreToolUse) and an optional GitHub gate.
+- 🪶 **Small.** One core skill, four helper skills, one Node script, zero dependencies. Optional hooks (Stop, PreToolUse) and an optional GitHub gate.
 
 ## See it
 
@@ -106,6 +106,7 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 | Skill | What it does |
 | --- | --- |
 | `checks` | Used by `/onus` at step 2: lists each requirement (also the implied ones) in `COVERAGE.md` as check, test or none, and makes each check fail for the cheapest wrong change. The lock holds the list. |
+| `split` | A requirement or issue larger than one sprint: asks the open questions in one message, cuts it into sprints of about 300 lines (with `after` and `parallel`) in `.onus/<epic>.md`, and locks each sprint's checks on `onus/<sprint>`. The person confirms all the lists once. |
 | `/onus:blast-radius` | What the change could break outside the diff, with the one safety fact proven by a run. A risk becomes a project test. |
 | `/onus:correct` | Mistakes that agents repeat become architecture, types, a lint or a test; each fix is a sprint whose check replays a real past mistake. |
 
