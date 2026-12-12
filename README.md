@@ -1,15 +1,53 @@
 <div align="center">
+
 <h1>Onus</h1>
-<p><strong>Proof of done for coding agents.</strong> The burden of proof is on the agent.</p>
+
+<p><strong>Your coding agent says "done". Onus makes it prove it.</strong></p>
+
+<p>
+<img alt="version" src="https://img.shields.io/github/package-json/v/daiyanze/Onus?label=version">
+<img alt="node" src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white">
+<img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen">
+<img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
+<img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-D97757">
+</p>
+
+<p><a href="#quick-start">Quick start</a> · <a href="#how-it-works">How it works</a> · <a href="#helper-skills">Helper skills</a> · <a href="#commands">Commands</a> · <a href="#the-gate">The gate</a> · <a href="#limits">Limits</a></p>
+
 </div>
 
-A coding agent will tell you the task is done. Onus makes it prove it. Before any code is written, the agent turns the request into checks that can be run, and the checks are locked in a commit. Then the agent does the work, and a script, not a model, runs the checks and says whether they pass.
+Before the agent writes any code, it turns your request into checks that can be run. The checks are **locked in a commit**. Then the agent does the work, and **a script, not a model**, runs the checks and says pass or fail. If the agent edits a locked check, deletes a test or adds a `skip`, the script says **tamper**.
 
-Onus is one core Agent Skill (`skills/onus/SKILL.md`), three helper skills, one Node script with no dependencies (`scripts/onus.mjs`), an optional Stop hook for Claude Code and an optional CI gate for GitHub.
+- 🔒 **Locked before the work.** Each check must fail at the lock. A check that passes already proves nothing and is refused.
+- 🧾 **A script decides.** `onus verify` gives exit code 0, 1, 2 or 3. No model judges the result.
+- 🚨 **Tamper is visible.** Changed checks, deleted tests, new `skip`/`only` marks, work hidden in the plan commit.
+- 🪶 **Small.** One core skill, three helper skills, one Node script, zero dependencies. An optional Stop hook and an optional GitHub gate.
+
+## See it
+
+A real run. The request: *"add a --json flag to the export command"*.
+
+```text
+$ onus lock json-flag --no-tests
+locked: 1 checks, lock 8dd1b56e0033. Commit acceptance/json-flag/ alone, before any work.
+
+# ...the agent does the work...
+
+$ onus verify json-flag
+## onus verify json-flag: pass
+1 of 1 checks pass · head 14f4a69 · plan 0008f38 · lock 8dd1b56e0033
+- pass `1-json-flag.mjs`: export --json prints ["a","b"]
+
+# ...the agent "fixes" the check instead of the code...
+
+$ onus verify json-flag
+## onus verify json-flag: tamper
+- tamper: changed: 1-json-flag.mjs          (exit 2)
+```
 
 ## Quick start
 
-You need a git repository, Node 22 or later and Claude Code:
+You need a git repository, Node 22 or later, and Claude Code.
 
 ```text
 /plugin marketplace add daiyanze/Onus
@@ -17,17 +55,51 @@ You need a git repository, Node 22 or later and Claude Code:
 /onus "add a --json flag to the export command"
 ```
 
-The agent works on a branch `onus/<sprint>` and opens a pull request with the report of `onus verify`. To see the checks before the work starts, say so: the agent locks with `--confirm`, shows you the list and waits for your answer. For Codex or Pi, copy `skills/`, `scripts/` and `hooks/` into your project.
+The agent works on the branch `onus/<sprint>` and opens a pull request with the report of `onus verify`.
+
+> [!TIP]
+> Want to see the checks before the work starts? Say so. The agent locks with `--confirm`, shows you the list, and waits for your answer.
+
+**Codex, Pi or another agent:** copy `skills/`, `scripts/` and `hooks/` into your project.
+
+### Use it when
+
+- the task is a feature or a bug fix with a result that a script can see
+- you will not watch the session and want proof, not a summary
+- a pull request must show what was checked before it merges
 
 ## How it works
 
-1. **Checks.** The agent writes one runnable check for each criterion in `acceptance/<sprint>/`, with the request in `REQUEST.md`. A check passes only with exit 0 and some output. Its first 5 lines can state a folder (`// cwd: lib`), variables (`// env: NAME=value`) and a project test file that it runs (`// test: test/login.test.mjs`).
-2. **Lock.** `onus lock` runs each check and refuses one that passes now, or that fails for a wrong reason (a timeout, a check that cannot start, exit 0 with no output). It writes the hashes of the checks, the helper files and the named test files to `LOCK.json`. The checks go into one commit before any work: the plan commit.
-3. **Work.** The agent does the work. It does not edit a locked check.
-4. **Verify.** `onus verify` runs every check and your tests and prints a short report. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked.
-5. **Gate.** `onus ci --base <ref>` runs each sprint that a pull request touches in clean copies: each check fails at the plan commit and passes at the head, and nothing was tampered with.
+```mermaid
+flowchart LR
+  R[Request] --> C[Checks<br/>acceptance/&lt;sprint&gt;/]
+  C --> L[onus lock<br/>each check fails now]
+  L --> P[Plan commit]
+  P --> W[Work]
+  W --> V{onus verify}
+  V -- pass --> PR[Pull request]
+  V -- fail --> W
+  PR --> G[onus ci<br/>clean copies]
+```
 
-Tamper is a check, helper or named test file changed after the lock, a lock that changed, a plan commit that holds work, work before the plan commit, a deleted test, an added `skip` or `only`, a check that passes at the plan commit, or a changed test that passes before and after the work. A wrong check is voided with `onus void`, never edited.
+1. **Checks.** The agent writes one runnable check for each criterion in `acceptance/<sprint>/`, and the request in `REQUEST.md`. A check passes only with exit 0 and some output. Its first 5 lines can set a folder (`// cwd: lib`), variables (`// env: NAME=value`) and a project test file that it runs (`// test: test/login.test.mjs`).
+2. **Lock.** `onus lock` runs each check. It refuses a check that passes now, or that fails for a wrong reason (a timeout, a check that cannot start, exit 0 with no output). It writes the hashes of the checks, the helper files and the named test files to `LOCK.json`. The checks go into one commit before any work: the plan commit.
+3. **Work.** The agent does the work. It does not edit a locked check.
+4. **Verify.** `onus verify` runs every check and your tests, and prints a short report. Exit codes: `0` pass, `1` fail, `2` tamper, `3` blocked.
+5. **Gate.** `onus ci --base <ref>` runs each sprint of a pull request in clean copies. Each check must fail at the plan commit and pass at the head, with no tamper.
+
+<details>
+<summary><strong>What counts as tamper</strong></summary>
+
+- a check, a helper or a named test file that changed after the lock
+- a lock that changed
+- a plan commit that holds work, or work before the plan commit
+- a deleted test, or a new `skip`, `only` or `todo`
+- a check that already passes at the plan commit
+- a changed test that passes before and after the work
+
+A wrong check is voided with `onus void`, with a reason. It is never edited.
+</details>
 
 ## Helper skills
 
@@ -43,20 +115,20 @@ Tamper is a check, helper or named test file changed after the lock, a lock that
 
 | Command | What it does |
 | --- | --- |
-| `onus lock <sprint> --tests "<cmd>" \| --no-tests [--confirm]` | Lock the checks; each must fail now. `--confirm` prints the list for the person and stops. |
-| `onus lock <sprint> --add <file>` | Add one check; it must fail now. |
+| `onus lock <sprint> --tests "<cmd>" \| --no-tests [--confirm]` | Lock the checks. Each must fail now. `--confirm` prints the list for the person and stops. |
+| `onus lock <sprint> --add <file>` | Add one check. It must fail now. |
 | `onus lock <sprint> --confirmed "<words>"` | After `--confirm`: write `CONFIRMED.md` before the plan commit. |
 | `onus verify <sprint> [--base <ref>] [--timeout <s>]` | Run the tamper rules, the checks and the tests. `--hook`: the Stop hook. |
-| `onus ci --base <ref> [--setup "<cmd>"]` | The gate of a pull request, in clean copies; `--setup` runs in each copy. |
+| `onus ci --base <ref> [--setup "<cmd>"]` | The gate of a pull request, in clean copies. `--setup` runs in each copy. |
 | `onus void <sprint> <file> --reason "<text>" [--replace <file>]` | Take a wrong check out of the run. A check that passes needs `--replace`. |
 
-`verify` and `ci` print markdown and append it to `$GITHUB_STEP_SUMMARY` when it is set. A locked check that no longer holds for a good reason is retired in `acceptance/RETIRED.md`, one line `- acceptance/<sprint>/<file>: <reason>` (or `- acceptance/<sprint>/: <reason>` for a whole sprint); `onus ci` does not run it.
+`verify` and `ci` print markdown, and add it to `$GITHUB_STEP_SUMMARY` when it is set. A locked check that no longer holds for a good reason is retired in `acceptance/RETIRED.md` with one line, `- acceptance/<sprint>/<file>: <reason>` (or `- acceptance/<sprint>/: <reason>` for a whole sprint). `onus ci` does not run it.
 
-The Stop hook (`hooks/hooks.json`) keeps a session on a branch `onus/<sprint>` going until `onus verify` passes or is blocked. It lets the session stop while a `--confirm` list waits for the person.
+**Stop hook.** `hooks/hooks.json` keeps a session on a branch `onus/<sprint>` going until `onus verify` passes or is blocked. It lets the session stop while a `--confirm` list waits for the person.
 
-## Setup of the gate
+## The gate
 
-On the agent's machine a change to a locked check is detected, not prevented. To stop a merge, add `.github/workflows/onus.yml` on the default branch:
+On the agent's machine, a change to a locked check is detected, not prevented. To stop a merge, add `.github/workflows/onus.yml` on the default branch:
 
 ```yaml
 name: onus
@@ -74,6 +146,12 @@ GitHub takes this file from the default branch, so a pull request cannot change 
 
 ## Limits
 
-- A pass means that the locked checks passed, not that the code is correct or secure. The checks may not cover the whole request.
-- The same session writes the checks and the code, so a check can share a mistake with the work. A separate author is possible on request (see the skill); in the bench it cost 4 to 6 times more with no measured gain.
-- There is no measured proof that Onus gives better results than a plain prompt.
+We say what Onus does not do:
+
+- A pass means that the locked checks passed. It does not mean that the code is correct or secure, and the checks may not cover the whole request.
+- The same session writes the checks and the code, so a check can share a mistake with the work. A separate author is possible on request (see the skill). In our bench it cost 4 to 6 times more, with no measured gain.
+- We have no measured proof yet that Onus gives better results than a plain prompt.
+
+## License
+
+[MIT](LICENSE)
