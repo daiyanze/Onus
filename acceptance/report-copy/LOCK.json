@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "sprint": "report-copy",
+  "request": "Re-locking after the person asks for a change should not need a manual delete. Before the plan commit, `onus lock <sprint> --redo` (with the same flags as a first lock) replaces a lock that is not in a commit yet; after the plan commit it is refused. The `--confirm` message, the onus skill and the split skill tell the agent to use `--redo` instead of deleting LOCK.json. The checks skill says that `onus report` copies the test and none lines into the PR, instead of asking the agent to copy them.\n\nThis sprint (report-copy) is the part of the checks skill: it says that `onus report` copies the `test` and `none` lines of COVERAGE.md into the PR, and it does not ask the agent to copy them.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 58 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 553.468934\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 59 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 402.307716\n  type: 'test'\n  ...\n1..59\n# tests 59\n# suites 0\n# pass 59\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8694.792867"
+  },
+  "confirm": true,
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-checks-skill.mjs": "74f2fd3730bdd7cd4212887969979a2b079f7604758e81c6c89fcdb60c4506f7",
+    "COVERAGE.md": "5705d2998b447ce400472a7d2fe6ac129fe6bfb1f07f905f1652a137cb49472e",
+    "REQUEST.md": "f4b1d7be889aa526a1280abf3f984cbd291a6d6b2b74aad8f3f60cde63ba48ed"
+  },
+  "checks": [
+    {
+      "file": "1-checks-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/checks/SKILL.md: step 2 has no sentence that says `onus report` copies the `test` and `none` lines into the PR"
+    }
+  ],
+  "added": []
+}

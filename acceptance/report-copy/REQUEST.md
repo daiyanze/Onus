@@ -1,0 +1,3 @@
+Re-locking after the person asks for a change should not need a manual delete. Before the plan commit, `onus lock <sprint> --redo` (with the same flags as a first lock) replaces a lock that is not in a commit yet; after the plan commit it is refused. The `--confirm` message, the onus skill and the split skill tell the agent to use `--redo` instead of deleting LOCK.json. The checks skill says that `onus report` copies the test and none lines into the PR, instead of asking the agent to copy them.
+
+This sprint (report-copy) is the part of the checks skill: it says that `onus report` copies the `test` and `none` lines of COVERAGE.md into the PR, and it does not ask the agent to copy them.
