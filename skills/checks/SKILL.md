@@ -30,8 +30,8 @@ the request implies and does not say:
 
 Write the list to `acceptance/<sprint>/COVERAGE.md`, one line each:
 `- <requirement> | check 2-json-flag.mjs` or `| test test/export.test.mjs` or `| none: <why>`.
-The lock holds this file, so the list cannot get shorter after the lock. Copy the `test` and
-`none` lines into the PR under "what no check proves".
+The lock holds this file, so the list cannot get shorter after the lock. `onus report` copies
+the `test` and `none` lines into the PR under "What no check proves".
 
 ## 3. Make each check tight
 

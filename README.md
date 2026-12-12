@@ -119,6 +119,7 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 | --- | --- |
 | `onus lock <sprint> --tests "<cmd>" \| --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>]` | Lock the checks. Each must fail now. `--confirm` prints the list for the person and stops. The caps (default 10 runs, 120 minutes, no token cap) are in the lock: the agent cannot raise them. |
 | `onus lock <sprint> --add <file>` | Add one check. It must fail now. |
+| `onus lock <sprint> --redo` (with the flags of a first lock) | Before the plan commit: replace the lock with a new one from the current checks and only these flags. It removes the old `CONFIRMED.md`. After the plan commit it is refused. |
 | `onus lock <sprint> --confirmed "<words>"` | After `--confirm`: write `CONFIRMED.md` before the plan commit. |
 | `onus verify <sprint> [--base <ref>] [--timeout <s>]` | Run the tamper rules, the checks and the tests. `--hook`: the Stop hook. |
 | `onus report <sprint> [--check <file>]` | Print a short report draft for the PR: the script writes the facts and what no check proves, the agent fills each `<...>`. `--check` exits 1 with one line for each fault of shape or length. |

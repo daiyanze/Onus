@@ -127,11 +127,14 @@ export function capsFor(given = {}) {
   return Object.fromEntries(Object.entries(CAPS).map(([k, v]) => [k, given[k] ?? v]));
 }
 const capsOf = (lock) => ({ ...CAPS, ...lock?.caps });
-/** Lock a sprint: every check must fail now. The tests run one time (testsAtLock). */
-export function lock(root, sprint, { tests = null, confirm = false, caps = {}, timeoutMs = TIMEOUT } = {}) {
+/** Lock a sprint: every check must fail now. The tests run one time (testsAtLock).
+ *  With redo, the sprint must have a lock that is in no commit: the new lock replaces it, from the given flags only, and the old CONFIRMED.md goes. A refused redo changes nothing. */
+export function lock(root, sprint, { tests = null, confirm = false, caps = {}, redo = false, timeoutMs = TIMEOUT } = {}) {
   const dir = dirOf(sprint), limits = capsFor(caps);
   if (!existsSync(join(root, dir, "REQUEST.md"))) throw new Stop(`no ${dir}/REQUEST.md: the owner's request, word for word`);
-  if (readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again.`);
+  if (redo && !readLock(root, sprint)) throw new Stop(`${dir} is not locked: --redo replaces a lock. Run \`onus lock ${sprint}\` with no --redo. No lock is written.`);
+  if (redo && lockVersions(root, sprint)) throw new Stop(`the lock of ${dir} is in a commit: the plan commit is made, so --redo is refused. Add a check with --add, or void a wrong check with onus void. The lock did not change.`);
+  if (!redo && readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again. Before the plan commit, \`onus lock ${sprint} --redo\` replaces the lock.`);
   const names = walk(root, dir).filter((f) => !UNLOCKED.has(f)), files = names.filter(isCheck);
   if (!files.length) throw new Stop(`no check in ${dir}: name each one <n>-<name>.<ext>`);
   const named = files.map((f) => namedTests(root, sprint, f)); // before any check runs
@@ -141,7 +144,7 @@ export function lock(root, sprint, { tests = null, confirm = false, caps = {}, t
     return { file, failExit: r.exit, failOutput: r.output, ...named[i] };
   });
   const testsAtLock = tests ? (({ exit, output }) => ({ exit, output }))(runTests(root, tests, timeoutMs)) : null;
-  if (confirm) rmSync(join(root, dir, "CONFIRMED.md"), { force: true });
+  if (confirm || redo) rmSync(join(root, dir, "CONFIRMED.md"), { force: true });
   const id = writeLock(root, sprint, { version: 2, sprint, request: readText(root, `${dir}/REQUEST.md`).trim(), tests, ...(testsAtLock && { testsAtLock }), ...(confirm && { confirm: true }), caps: limits,
     files: Object.fromEntries(names.map((f) => [f, hashOf(root, `${dir}/${f}`)])), checks, added: [] });
   return { id, checks: checks.length, testsAtLock };
@@ -251,7 +254,7 @@ export function checkSentence(text) {
 function confirmList(root, sprint) {
   const dir = dirOf(sprint);
   return ["The checks, for the person:", ...liveChecks(readLock(root, sprint)).map((c) => `- ${c.file}: ${checkSentence(readText(root, `${dir}/${c.file}`) ?? "") ?? "(no comment line says what it proves)"}`),
-    `Show this list to the person and stop: do not make the plan commit now. When the person agrees, run \`onus lock ${sprint} --confirmed "<the person's words>"\`, then make the plan commit. When the person wants a change, delete ${dir}/LOCK.json, correct the checks and lock again with --confirm.`].join("\n");
+    `Show this list to the person and stop: do not make the plan commit now. When the person agrees, run \`onus lock ${sprint} --confirmed "<the person's words>"\`, then make the plan commit. When the person wants a change, correct the checks and run \`onus lock ${sprint} --redo\` with the flags of this lock, to lock again with --confirm.`].join("\n");
 }
 function confirmStep(root, sprint, words) {
   const dir = dirOf(sprint), said = words.trim();
@@ -663,7 +666,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file>]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file>]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -673,13 +676,14 @@ function main(argv) {
   const timeout = flag(args, "--timeout"), timeoutMs = timeout ? Number(timeout) * 1000 : TIMEOUT;
   if (command === "lock") {
     const caps = Object.fromEntries(Object.keys(CAPS).map((k) => [k, flag(args, `--max-${k}`)]).filter(([, v]) => v !== null).map(([k, v]) => [k, /^[1-9]\d*$/.test(v) ? Number(v) : v]));
-    const add = flag(args, "--add"), tests = flag(args, "--tests"), confirmed = flag(args, "--confirmed"), confirm = flag(args, "--confirm", false), noTests = flag(args, "--no-tests", false), [sprint] = args;
+    const add = flag(args, "--add"), tests = flag(args, "--tests"), confirmed = flag(args, "--confirmed"), confirm = flag(args, "--confirm", false), noTests = flag(args, "--no-tests", false), redo = flag(args, "--redo", false), [sprint] = args;
     if (!sprint) throw new Stop(USAGE);
+    if (redo && (add || confirmed !== null)) throw new Stop("--redo goes with the flags of a first lock only: not with --add, and not with --confirmed. The lock did not change.");
     if ((confirm || confirmed !== null) && (add || (confirm && confirmed !== null))) throw new Stop("--confirm and --confirmed go alone: --confirm with the first lock, then --confirmed \"<the person's words>\" before the plan commit. Not with --add, and not together.");
     if (Object.keys(caps).length && (add || confirmed !== null)) throw new Stop("--max-runs, --max-minutes and --max-tokens go with the first lock only. The caps of a lock do not change.");
     if (confirmed !== null) return confirmStep(root, sprint, confirmed);
     if (!add && !tests && !noTests && gitPaths(root, "ls-files").some(isTest)) throw new Stop("this repository has test files. Give --tests \"<command>\" so that verify runs them, or --no-tests to lock with none.");
-    const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, confirm, caps, timeoutMs });
+    const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, confirm, caps, redo, timeoutMs });
     console.log(`locked: ${r.checks} checks, lock ${r.id}. ${commitLine(root, sprint)}`);
     if (confirm) console.log(confirmList(root, sprint));
     if (r.testsAtLock && r.testsAtLock.exit !== 0) console.error(`warning: the tests fail before the work (\`${tests}\`, ${r.testsAtLock.exit}). onus verify cannot pass until they pass.`);
@@ -715,7 +719,7 @@ function main(argv) {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
     if (!(e instanceof Stop)) throw e;
-    console.error(`onus: ${e.message}`);
+    console.error(e.message === USAGE ? `onus: the command is not complete or not known.\n${USAGE}` : `onus: ${e.message}`); // each usage line starts at the start of a line
     process.exitCode = e.code;
   }
 }
