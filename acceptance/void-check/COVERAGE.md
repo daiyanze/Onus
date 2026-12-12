@@ -1,8 +1,0 @@
-- not covered: `npm test` and `npm run test:bench` pass. (No check runs a whole test command; `onus verify --tests` runs `npm test`.)
-- not covered: Documents are in English, ASD-STE100 style, short.
-- not verified: Keep each tamper guarantee that holds now. (Check 5 sees the new tamper cases; the old guarantees are seen only by the earlier sprints' checks and the tests.)
-- not verified: Each new rule in a script has a test. (Check 10 sees a changed test file in scripts/ that names --void; it cannot see that each rule has a test.)
-- not verified: It must fail at the plan commit: run it in a clean copy of the plan commit that holds the sprint folder as the work tree has it. (Check 4 sees that a replacement that passes at the plan commit is refused and one that fails there is taken; it cannot see how the copy is made.)
-- not verified: The writer must not void a check to get past the gate. (Check 9 reads the words of the writer's brief and the skill; no script sees what a writer or a lead does.)
-- not verified: The writer never runs `--void`. (Check 9 reads the writer's brief; `onus lock --void` cannot tell who runs it.)
-- not verified: The skill says what the lead does then: a new author subagent, with no writer context, reads the request, the check and the writer's words, and decides. (Check 9 reads SKILL.md for one paragraph with the author, no writer context, --void and the lead; it cannot see that the decision is made that way.)

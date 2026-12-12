@@ -1,2 +1,0 @@
-- not verified: The skill `lead` costs less: it has two contexts, not three. (The checks read the wording of the skill. No bench is in the repository; `onus tokens` on a real run gives the cost.)
-- not verified: `skills/lead/writer.md` is for the two cases: the lead as the writer, and a writer subagent. (Check 2 sees that the brief names the two cases; it cannot see that an agent reads it right.)

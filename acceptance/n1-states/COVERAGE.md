@@ -1,3 +1,0 @@
-- not covered: Sprint N1, unit 3 (issue #302): the work states.
-- not covered: Plan: `docs/plans/assurance-layer.md`, revision 11, part B, item 5. Fault A4 of part A.
-- not covered: The number 5 does not change.
