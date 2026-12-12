@@ -6,7 +6,7 @@
 
 编码智能体会告诉你任务已经完成。Onus 让它拿出证明。在写任何代码之前，智能体先把需求变成可运行的检查，并把这些检查锁定在一次提交中。然后智能体开始工作，由脚本而不是模型运行这些检查，并判定它们是否通过。
 
-Onus 包括一个 Agent Skill（`skills/onus/SKILL.md`）、一个没有依赖的 Node 脚本（`scripts/onus.mjs`）、一个可选的 Claude Code Stop 钩子，以及一个可选的 GitHub CI 关卡。
+Onus 包括一个核心 Agent Skill（`skills/onus/SKILL.md`）、三个辅助 skill、一个没有依赖的 Node 脚本（`scripts/onus.mjs`）、一个可选的 Claude Code Stop 钩子，以及一个可选的 GitHub CI 关卡。
 
 ## 快速开始
 
@@ -29,6 +29,16 @@ Onus 包括一个 Agent Skill（`skills/onus/SKILL.md`）、一个没有依赖�
 5. **关卡。** `onus ci --base <ref>` 在干净副本中运行拉取请求涉及的每个 sprint：每个检查在计划提交时失败、在最新提交时通过，并且没有任何篡改。
 
 篡改包括：锁定后修改了检查、辅助文件或指定的测试文件；锁文件被改动；计划提交中含有工作；计划提交之前已有工作；删除了测试；新增了 `skip` 或 `only`；某个检查在计划提交时就已通过；或某个被修改的测试在工作前后都能通过。错误的检查用 `onus void` 作废，绝不直接修改。
+
+## 辅助 skill
+
+| Skill | 作用 |
+| --- | --- |
+| `checks` | `/onus` 第 2 步使用：把每条需求（包括隐含的）写进 `COVERAGE.md`，标为 check、test 或 none，并让每个检查挡住最省事的错误实现。锁定会锁住这个列表。 |
+| `/onus:blast-radius` | 改动在 diff 之外可能弄坏什么，并用一次运行证明它安全所依赖的那个事实。发现的风险变成项目测试。 |
+| `/onus:correct` | 把智能体反复犯的错误变成架构、类型、lint 或测试；每个修复是一个 sprint，其检查重放一个真实的历史错误。 |
+
+`blast-radius` 和 `correct` 改编自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)（MIT，Lauren Tan），许可证在各自的文件夹中。它们由你启动，智能体不会自己调用。
 
 ## 命令
 

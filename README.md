@@ -6,7 +6,7 @@
 
 A coding agent will tell you the task is done. Onus makes it prove it. Before any code is written, the agent turns the request into checks that can be run, and the checks are locked in a commit. Then the agent does the work, and a script, not a model, runs the checks and says whether they pass.
 
-Onus is one Agent Skill (`skills/onus/SKILL.md`), one Node script with no dependencies (`scripts/onus.mjs`), an optional Stop hook for Claude Code and an optional CI gate for GitHub.
+Onus is one core Agent Skill (`skills/onus/SKILL.md`), three helper skills, one Node script with no dependencies (`scripts/onus.mjs`), an optional Stop hook for Claude Code and an optional CI gate for GitHub.
 
 ## Quick start
 
@@ -29,6 +29,16 @@ The agent works on a branch `onus/<sprint>` and opens a pull request with the re
 5. **Gate.** `onus ci --base <ref>` runs each sprint that a pull request touches in clean copies: each check fails at the plan commit and passes at the head, and nothing was tampered with.
 
 Tamper is a check, helper or named test file changed after the lock, a lock that changed, a plan commit that holds work, work before the plan commit, a deleted test, an added `skip` or `only`, a check that passes at the plan commit, or a changed test that passes before and after the work. A wrong check is voided with `onus void`, never edited.
+
+## Helper skills
+
+| Skill | What it does |
+| --- | --- |
+| `checks` | Used by `/onus` at step 2: lists each requirement (also the implied ones) in `COVERAGE.md` as check, test or none, and makes each check fail for the cheapest wrong change. The lock holds the list. |
+| `/onus:blast-radius` | What the change could break outside the diff, with the one safety fact proven by a run. A risk becomes a project test. |
+| `/onus:correct` | Mistakes that agents repeat become architecture, types, a lint or a test; each fix is a sprint whose check replays a real past mistake. |
+
+`blast-radius` and `correct` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan); the license is in their folders. You start them; the agent does not.
 
 ## Commands
 
