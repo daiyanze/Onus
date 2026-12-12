@@ -63,7 +63,7 @@
 输入：一段需求或 issue 号。输出：`.onus/<epic>.md`（计划文件，放在 `acceptance/` 外，因为 ci 把 `acceptance/` 下每个目录当 sprint）。
 
 步骤：
-1. **澄清**：列出会改变做法的不确定点。有就一次性问（≤5 个问题，每个带推荐答案）；没有就跳过并写"假设"。
+1. **澄清**：列出会改变做法的不确定点。标准是上下文是否足够开始工作：不限问题数，每个带推荐答案，不够就再问，够了立即停；没有疑问就跳过并写"假设"。
 2. **拆分**：每个 sprint = 一个可独立验收的行为变化，≤ 约 300 行改动；写依赖（`after: a`）和能否并行。
 3. 每个 sprint 跑 `checks` skill：`REQUEST.md` + checks + `COVERAGE.md`。
 4. 每个 sprint `onus lock <s> --confirm`，把所有清单合并成一条给 Grant。
