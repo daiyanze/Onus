@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Onus: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
-// Commands: lock, verify, ci, void (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
+// Commands: lock, verify, ci, void, guard (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
 // checks named <n>-<name>.<ext>, helper files, LOCK.json. verify and ci print a markdown report (also to
 // $GITHUB_STEP_SUMMARY). Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
@@ -16,6 +16,9 @@ export const NO_PROGRESS = 5;
 export const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
 export const RETIRED = "acceptance/RETIRED.md";
 export const NOT_CONFIRMED = "the person did not confirm the checks before the work";
+export const NO_SPRINT = "no sprint: this pull request must go through /onus";
+/** The tools that the PreToolUse guard looks at: each names its file in file_path (NotebookEdit: notebook_path). */
+const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const TIMEOUT = 120_000, TAIL = 20, HEAD_LINES = 5;
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
 /** A line that switches tests off or narrows the run. */
@@ -336,6 +339,13 @@ function reportLines(r) {
 }
 const summary = (r) => `${r.rows.filter((x) => x.pass).length} of ${r.rows.length} checks pass · head ${r.head} · plan ${r.plan?.slice(0, 7) ?? "none"} · lock ${r.id ?? "none"}`;
 
+/** Work commits after the plan commit (first parent, none from `merged`) with an author date before the plan commit's: written before it (a cherry-pick). */
+export function lateCommits(root, plan, merged = null) {
+  const when = Number(tryGit(root, "log", "-1", "--format=%at", plan)), range = ["log", "--first-parent", "--reverse", "--format=%H %at", `${plan}..HEAD`];
+  const rows = lines((merged && tryGit(root, ...range, `^${merged}`, "--")) ?? tryGit(root, ...range, "--"));
+  return rows.map((row) => row.split(" ")).filter(([, at]) => Number(at) < when).map(([commit]) => commit);
+}
+
 /** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log (not in ci). */
 export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true } = {}) {
   const current = readLock(root, sprint), state = log && current ? workState(root) : null;
@@ -355,6 +365,7 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
       ...voidsOf(current).map((v) => `voided ${v.file}: ${v.replace ? `replaced by ${v.replace}` : "no check replaces it"}; reason: ${v.reason}`),
       ...(held.length ? [`Test files that the lock holds: ${held.map(([p, { by }]) => `\`${p}\` (${by})`).join(", ")}.`] : []),
       ...(words ? [`The person confirmed the checks before the work: "${words}" (\`${dirOf(sprint)}/CONFIRMED.md\` in the plan commit).`] : []),
+      ...(t.plan ? lateCommits(root, t.plan, merged).map((c) => `late (hint): ${c.slice(0, 7)} was written before the plan commit`) : []),
     ];
   }
   r.failing = [...r.rows.filter((x) => !x.pass).map((x) => x.file), ...(r.tests && !r.tests.pass ? ["project tests"] : [])];
@@ -444,7 +455,7 @@ function gateSprint(root, head, dir, sprint, { base, merged, setup, timeoutMs })
 }
 
 /** The gate of a pull request: each sprint that the diff from the common commit with `base` touches, in clean copies. */
-export function ci(root, { base, setup = null, timeoutMs = TIMEOUT } = {}) {
+export function ci(root, { base, setup = null, requireSprint = false, timeoutMs = TIMEOUT } = {}) {
   const from = tryGit(root, "merge-base", base, "HEAD"), blocks = [];
   if (!from) throw new Stop(`no common commit with ${base}`);
   const sprints = [...new Set(gitPaths(root, "diff", "--name-only", from, "HEAD").map((f) => /^acceptance\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
@@ -459,9 +470,10 @@ export function ci(root, { base, setup = null, timeoutMs = TIMEOUT } = {}) {
     rmSync(tmp, { recursive: true, force: true });
     tryGit(root, "worktree", "prune");
   }
-  const result = ["tamper", "fail", "blocked"].find((x) => blocks.some((b) => b.result === x)) ?? "pass";
+  const none = requireSprint && !sprints.length;
+  const result = none ? "fail" : ["tamper", "fail", "blocked"].find((x) => blocks.some((b) => b.result === x)) ?? "pass";
   const head1 = `Base \`${base}\` · ${sprints.length ? `${sprints.length === 1 ? "sprint" : "sprints"}: ${sprints.join(", ")}` : "no sprint in this pull request"}`;
-  const report = [`## onus ci: ${result}`, "", head1, ...blocks.flatMap((b) => ["", `### ${b.sprint}: ${b.result}`, ...(b.summary ? ["", b.summary] : []), "", ...b.lines])].join("\n");
+  const report = [`## onus ci: ${result}`, "", head1, ...(none ? ["", NO_SPRINT] : []), ...blocks.flatMap((b) => ["", `### ${b.sprint}: ${b.result}`, ...(b.summary ? ["", b.summary] : []), "", ...b.lines])].join("\n");
   return { result, exit: EXIT[result], sprints, report: `${report}\n` };
 }
 
@@ -479,9 +491,31 @@ function onusTurn() {
   return /<command-name>\/(?:onus:)?onus<\/command-name>/.test(texts.at(-1) ?? "");
 }
 
+/** The sprint of the session: ONUS_SPRINT, or the branch onus/<sprint>. */
+const sprintOf = (root) => process.env.ONUS_SPRINT || /^onus\/(.+)$/.exec(tryGit(root, "rev-parse", "--abbrev-ref", "HEAD") ?? "")?.[1];
+/** A path with its longest existing part made real (symbolic links, /tmp on macOS), so that it compares with the git root. */
+const realOf = (path) => (existsSync(path) ? realpathSync(path) : dirname(path) === path ? path : join(realOf(dirname(path)), basename(path)));
+/** The longest part of a path that exists. */
+const existing = (path) => (existsSync(path) || dirname(path) === path ? path : existing(dirname(path)));
+
+/** The PreToolUse hook: before the plan commit of the sprint, an edit tool changes only acceptance/<sprint>/. Exit 2 refuses the tool call. */
+function guard() {
+  let input = null;
+  try { input = process.stdin.isTTY ? null : JSON.parse(readFileSync(0, "utf8")); } catch { return 0; }
+  const file = input?.tool_input?.[input?.tool_name === "NotebookEdit" ? "notebook_path" : "file_path"];
+  if (!EDIT_TOOLS.has(input?.tool_name) || typeof file !== "string" || !file) return 0;
+  const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : process.cwd(), root = tryGit(existing(cwd), "rev-parse", "--show-toplevel");
+  const sprint = root && sprintOf(root);
+  if (!sprint || lockVersions(root, sprint)) return 0;
+  const rel = relative(root, realOf(resolve(cwd, file))).split(sep).join("/");
+  if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel) || rel.startsWith(`${dirOf(sprint)}/`)) return 0;
+  console.error(`onus guard: the plan commit comes first. Before it, change only ${dirOf(sprint)}/, not ${rel}: write the checks, run \`onus lock ${sprint}\`, and commit ${dirOf(sprint)}/ alone.`);
+  return 2;
+}
+
 /** The Stop hook: exit 0 outside an Onus run, when it passes, is blocked, or waits for the person; else exit 2 with what is not done. */
 function hook(root, timeoutMs) {
-  const sprint = process.env.ONUS_SPRINT || /^onus\/(.+)$/.exec(tryGit(root, "rev-parse", "--abbrev-ref", "HEAD") ?? "")?.[1];
+  const sprint = sprintOf(root);
   if (!sprint || !readLock(root, sprint)) { if (!onusTurn()) return 0; console.error(UNSTARTED); return 2; }
   if (waitsForPerson(root, sprint)) return 0;
   const r = verify(root, sprint, { timeoutMs });
@@ -501,10 +535,11 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
+  if (command === "guard") { if (!flag(args, "--hook", false)) throw new Stop(USAGE); return guard(); }
   const root = tryGit(process.cwd(), "rev-parse", "--show-toplevel");
   if (!root) throw new Stop("not in a git repository");
   const timeout = flag(args, "--timeout"), timeoutMs = timeout ? Number(timeout) * 1000 : TIMEOUT;
@@ -521,10 +556,10 @@ function main(argv) {
     return 0;
   }
   if (command === "verify" || command === "ci") {
-    const base = flag(args, "--base"), setup = flag(args, "--setup"), isCi = command === "ci";
+    const base = flag(args, "--base"), setup = flag(args, "--setup"), isCi = command === "ci", requireSprint = isCi && flag(args, "--require-sprint", false);
     if (!isCi && flag(args, "--hook", false)) return hook(root, timeoutMs);
     if (isCi ? !base : !args[0]) throw new Stop(USAGE);
-    const r = isCi ? ci(root, { base, setup, timeoutMs }) : verify(root, args[0], { base, timeoutMs });
+    const r = isCi ? ci(root, { base, setup, requireSprint, timeoutMs }) : verify(root, args[0], { base, timeoutMs });
     publish(r.report);
     return r.exit;
   }

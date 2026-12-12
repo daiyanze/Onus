@@ -6,7 +6,8 @@ name: onus-verify
 # were locked in a plan commit before the work, fail at the plan commit and
 # pass at the head, and that nothing was tampered with. The `setup` input
 # runs in each clean copy first (ONUS_ROOT: the checkout). The report goes
-# to the job summary; the exit code of `onus ci` is the one status.
+# to the job summary; the exit code of `onus ci` is the one status. A head
+# branch `onus/<sprint>` must touch a sprint (`--require-sprint`).
 #
 # Call it from a workflow that runs on pull_request_target, on the default
 # branch: the pull request cannot change its own gate, and the gate script
@@ -59,7 +60,9 @@ jobs:
         working-directory: pr
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
           SETUP: ${{ inputs.setup }}
         run: |
           if [ -n "$SETUP" ]; then set -- --setup "$SETUP"; fi
+          case "$HEAD_REF" in onus/*) set -- "$@" --require-sprint ;; esac
           node "$GITHUB_WORKSPACE/gate/scripts/onus.mjs" ci --base "origin/$BASE" "$@"

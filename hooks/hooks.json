@@ -1,6 +1,9 @@
 {
-  "description": "Onus, optional: keep the agent in one session until `onus verify` passes. It does nothing outside a branch `onus/<sprint>`.",
+  "description": "Onus, optional: refuse an edit outside acceptance/<sprint>/ before the plan commit, and keep the agent in one session until `onus verify` passes. Both do nothing outside a branch `onus/<sprint>`.",
   "hooks": {
+    "PreToolUse": [
+      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/onus.mjs\" guard --hook" }] }
+    ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/onus.mjs\" verify --hook" }] }
     ]
