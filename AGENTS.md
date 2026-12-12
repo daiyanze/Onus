@@ -7,21 +7,22 @@ true. If code and this file disagree, fix one of them in the same PR.
 
 Onus is proof of done for coding agents: the agent cannot say "done"; a
 script runs each acceptance check and writes the evidence. It ships as
-four Agent Skills under `skills/` (`onus`, `lead`, `spec`, `petition`), one
-script, `scripts/onus.mjs` (`lock`, `verify`, `run`), with the gate and the
-additions beside it in `scripts/onus-more.mjs`, the setup of each clean
-copy and `onus probe` in `scripts/onus-probe.mjs`, the commands above the
-core in `scripts/onus-lead.mjs`, a Stop hook in `hooks/`,
-and the reusable workflow `.github/workflows/onus-verify.yml`. The plans,
-the bench, `VALIDATION.md`, the sprint notes and the checks and evidence of
+two Agent Skills under `skills/` (`onus`, `lead`), one script,
+`scripts/onus.mjs` (`lock`, `verify`), with the gate (`ci`) and `status`
+beside it in `scripts/onus-more.mjs`, the setup of each clean copy and
+`onus probe` in `scripts/onus-probe.mjs`, a Stop hook in `hooks/`, and the
+reusable workflow `.github/workflows/onus-verify.yml`. The plans, the
+bench, `VALIDATION.md`, the sprint notes and the checks and evidence of
 the old sprints were removed on 2026-12-11; they are in the git history
-(commit `b238fe2`).
+(commit `b238fe2`). The skills spec and petition, the commands `run`,
+`examine`, `brief` and `tokens`, and the workflows and approaches of
+`lead` were removed on 2026-12-12 (sprint `slim-core`).
 
 ## Commands
 
 ```sh
 npm install --ignore-scripts      # or: bun install
-npm run check                     # must pass before any PR: the skills' form and the version
+npm run check                     # must pass before any PR: the versions agree
 npm test                          # the tests of the scripts
 node scripts/onus.mjs ci --base origin/<base>   # what the gate will say
 node scripts/onus.mjs ci --base origin/<base> --setup 'ln -s "$ONUS_ROOT/node_modules" node_modules'   # onus ci --setup: the packages in each clean copy
@@ -30,8 +31,7 @@ node scripts/onus.mjs probe --base origin/<base>   # onus probe, not the gate: t
 
 ## Protected paths
 
-`.github/`, `.claude-plugin/`, `package.json`, `scripts/check-agent-files.mjs`,
-`scripts/check-version.mjs`, `AGENTS.md`, `CLAUDE.md`. These hold
+`.github/`, `.claude-plugin/`, `package.json`, `scripts/check-version.mjs`, `AGENTS.md`, `CLAUDE.md`. These hold
 this repository's gate and its distribution. You may propose changes; the
 owner merges them, except on a sprint branch (below).
 
@@ -44,9 +44,8 @@ A sprint is a milestone (`A1`, `A2`, ...). The PRs of its issues use
   while that sprint's PR to `main` is still open.
 - The agent may merge its own PRs into the sprint branch when each status
   is green, protected paths included.
-- `main` changes only when the owner merges the sprint's PR. Its body is
-  the sprint note, `notes/<milestone>.md` (`skills/lead/workflows/sprint.md`).
-  It lists every protected file the sprint changed, with one line of reason.
+- `main` changes only when the owner merges the sprint's PR. Its body
+  lists every protected file the sprint changed, with one line of reason.
 
 ## How to work here
 
