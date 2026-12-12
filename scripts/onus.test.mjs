@@ -158,14 +158,14 @@ test("caps: tokens count only with a transcript (with the BLOCKED.md of a cap, v
   f.put("app.txt", "other\n");
   assert.equal(v(f, { tokens: 4 }).result, "fail");
   f.put("app.txt", "other 2\n");
-  assert.equal(v(f, { tokens: 5 }).result, "capped"); // BLOCKED.md is new: another state, a run with no transcript is blocked
-  assert.deepEqual([v(f).result, v(f).note], ["blocked", "see BLOCKED.md"]);
+  assert.equal(v(f, { tokens: 5 }).result, "capped"); // BLOCKED.md is not in the state: the same state, no new run; with no transcript it is blocked
+  assert.deepEqual([v(f).result, v(f).note, logOf(f).length], ["blocked", "see BLOCKED.md", 2]);
   assert.match(f.get("acceptance/s1/BLOCKED.md"), /^criterion: the cap tokens\nmissing: 1-hello\.sh\ntried: 2 runs, 0 minutes, 5 tokens$/m);
   rmSync(join(f.root, "acceptance/s1/BLOCKED.md"));
   f.put("acceptance/s1/1-hello.sh", "echo changed\n");
   const r = v(f, { tokens: 6 });
   assert.deepEqual([r.result, r.found, logOf(f).at(-1).result], ["capped", ["changed: 1-hello.sh"], "tamper"]);
-  assert.match(f.get("acceptance/s1/BLOCKED.md"), /^missing: tamper: changed: 1-hello\.sh\ntried: 4 runs, 0 minutes, 6 tokens$/m);
+  assert.match(f.get("acceptance/s1/BLOCKED.md"), /^missing: tamper: changed: 1-hello\.sh\ntried: 3 runs, 0 minutes, 6 tokens$/m);
 }, { caps: { tokens: 5, runs: 50 } }));
 
 test("transcriptTokens: input, cache creation and output tokens of each assistant message, once for each id; no cache reads; null with no file", () => withRepo((f) => {
