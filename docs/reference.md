@@ -152,7 +152,7 @@ it was ends the run with `fail (the agent did no work)`. The prompt is in `$ONUS
 
 | Runtime | Start | Continue the same session | Probe |
 | --- | --- | --- | --- |
-| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | confirmed by one [trial run](trial/README.md) (Claude Code 2.1.323, 2026-12-07) |
+| Claude Code | `claude -p --session-id "$ONUS_SESSION" "$ONUS_PROMPT"` | `claude -p --resume "$ONUS_SESSION" "$ONUS_PROMPT"` | confirmed by one [trial run](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md) (Claude Code 2.1.323, 2026-12-07) |
 | Codex | `codex exec "$ONUS_PROMPT"` | `codex exec resume --last "$ONUS_PROMPT"` | not confirmed yet |
 
 ```bash
@@ -190,5 +190,5 @@ when they differ. A skill has no version: its wording is named by its content ha
 - Matt Pocock's [`grill-me`](https://github.com/mattpocock/skills): the
   interview of `spec`.
 - The papers and posts behind each rule of the core are in
-  [the plan](plans/assurance-layer.md), "Method behind the core".
+  [the plan](https://github.com/daiyanze/Onus/blob/b238fe2/docs/plans/assurance-layer.md), "Method behind the core".
 - [Agent Skills specification](https://agentskills.io/specification).
