@@ -415,6 +415,80 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
   return r;
 }
 
+// onus report: a report that a person reads in 30 seconds. The script writes the facts and the copied lines; the agent fills each <...>.
+// A section: [name, kind, slot, the field of BLOCKED.md that fills it]. "copy": the test and none lines of COVERAGE.md.
+const DONE = [["What changed", "text", "<one sentence>"], ["What no check proves", "copy"], ["Choices", "list", "<choice>: <reason>"], ["Next", "text", "<one sentence; none when pass>"]];
+const STUCK = [["Stuck at", "text", "<the check or requirement, one sentence>", "criterion"], ["Missing", "text", "<what is missing, one sentence>", "missing"], ["Tried", "list", "<one try, one line>", "tried"], ["Needs you", "text", "<one question or decision>"]];
+export const REPORT_MAX = { items: 3, lines: 15, chars: 120, cjk: 80 };
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u, SLOT = /<[^<>\n]+>/;
+
+/** The draft of `onus report`: verify's result now (no run log line, no BLOCKED.md). { result, head, sections: [{ name, kind, script, lines }], text }. `outside`: the report file, not work. */
+export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {}) {
+  const dir = dirOf(sprint), l = readLock(root, sprint);
+  if (!l) throw new Stop(`${dir} is not locked`);
+  const r = verify(root, sprint, { timeoutMs, write: false, outside }), stuck = r.result === "blocked" || r.result === "capped";
+  const head = [`## ${sprint}: ${r.result}`, `${r.rows.filter((x) => x.pass).length}/${liveChecks(l).length} checks · ${r.used.runs} runs · ${r.used.minutes ?? 0} min`, ...voidsOf(l).map((v) => `voided ${v.file}: ${v.reason}`)];
+  const blocked = readText(root, `${dir}/BLOCKED.md`) ?? "", field = (f) => f && new RegExp(`^${f}:[ \\t]*(\\S.*?)\\s*$`, "im").exec(blocked)?.[1];
+  const copied = lines(readText(root, `${dir}/COVERAGE.md`)).map((x) => x.trimEnd()).filter((x) => /^- .*\|\s*(test|none)\b/.test(x));
+  const sections = (stuck ? STUCK : DONE).map(([name, kind, slot, from]) => {
+    if (kind === "copy") return { name, kind: "list", script: true, lines: copied.length ? copied : ["- none"] };
+    const got = field(from), text = got ?? slot;
+    return { name, kind, script: !!got, lines: [kind === "text" ? `${name}: ${text}` : `- ${text}`] };
+  });
+  const text = `${[...head, "", ...sections.flatMap((x) => (x.kind === "text" ? x.lines : [`${x.name}:`, ...x.lines]))].join("\n")}\n`;
+  return { result: r.result, head, sections, text };
+}
+
+/** The faults of a filled report against the draft of now, one line each; none: the report is filled. */
+export function reportFaults(text, draft) {
+  const faults = [], head = [], found = [];
+  let cur = null;
+  for (const row of text.split("\n").map((x) => x.trimEnd()).filter((x) => x.trim())) {
+    const m = /^([A-Z][A-Za-z ]*?):(?:[ \t]+(.*))?$/.exec(row);
+    if (m) found.push((cur = { name: m[1], row, value: m[2] ?? "", rest: [] }));
+    else (cur ? cur.rest : head).push(row);
+  }
+  /** Script lines: the same number of lines are compared one by one, else each line missing or added. */
+  const same = (where, got, want) => {
+    if (got.length === want.length) got.forEach((g, i) => g !== want[i] && faults.push(`${where}: a script line differs: "${g}"; onus report prints "${want[i]}"`));
+    else faults.push(...want.filter((w) => !got.includes(w)).map((w) => `${where}: a script line is missing: "${w}"`), ...got.filter((g) => !want.includes(g)).map((g) => `${where}: a line that onus report does not print: "${g}"`));
+  };
+  const slot = (name, v) => {
+    const n = [...v].length, cap = CJK.test(v) ? REPORT_MAX.cjk : REPORT_MAX.chars;
+    if (SLOT.test(v)) faults.push(`${name}: a slot is left: ${SLOT.exec(v)[0]}`);
+    else if (!v.trim()) faults.push(`${name}: empty`);
+    if (n > cap) faults.push(`${name}: ${n} characters, more than ${cap}${cap === REPORT_MAX.cjk ? " (CJK)" : ""}`);
+  };
+  same("the heading and facts", head, draft.head);
+  const names = draft.sections.map((x) => x.name), seen = new Set();
+  let last = -1, agent = head.filter((x) => !draft.head.includes(x)).length;
+  for (const f of found) {
+    const i = names.indexOf(f.name), s = i < 0 || seen.has(f.name) ? null : draft.sections[i];
+    if (!s) { faults.push(`section added: ${f.name}`); agent += 1 + f.rest.length; continue; }
+    seen.add(f.name);
+    if (i < last) faults.push(`section out of order: ${f.name}`); else last = i;
+    if (s.script) {
+      const got = s.kind === "text" ? [f.row, ...f.rest] : [...(f.value ? [f.row] : []), ...f.rest];
+      same(f.name, got, s.lines);
+      agent += got.filter((x) => !s.lines.includes(x)).length;
+    } else if (s.kind === "text") {
+      agent += 1 + f.rest.length;
+      slot(f.name, f.value);
+      if (f.rest.length) faults.push(`${f.name}: more than one line`);
+    } else {
+      const items = f.rest.filter((x) => x.startsWith("- "));
+      agent += f.rest.length + (f.value ? 1 : 0);
+      if (f.value || items.length < f.rest.length) faults.push(`${f.name}: an item is more than one line (each item is one line "- <item>")`);
+      if (items.length > REPORT_MAX.items) faults.push(`${f.name}: ${items.length} items, more than ${REPORT_MAX.items}`);
+      if (!items.length) faults.push(`${f.name}: no item`);
+      for (const x of items) slot(f.name, x.slice(2));
+    }
+  }
+  for (const n of names) if (!seen.has(n)) faults.push(`section missing: ${n}`);
+  if (agent > REPORT_MAX.lines) faults.push(`${agent} lines written by the agent, more than ${REPORT_MAX.lines}`);
+  return faults;
+}
+
 /** The locked checks that acceptance/RETIRED.md retires: a line `- acceptance/<sprint>/<file>:`, or `- acceptance/<sprint>/:` for each. */
 export function retiredChecks(root, sprint) {
   const text = readText(root, RETIRED), l = readLock(root, sprint);
@@ -617,6 +691,15 @@ function main(argv) {
     const r = isCi ? ci(root, { base, setup, requireSprint, timeoutMs }) : verify(root, args[0], { base, timeoutMs });
     publish(r.report);
     return r.exit;
+  }
+  if (command === "report") {
+    const file = flag(args, "--check"), [sprint] = args;
+    if (!sprint) throw new Stop(USAGE);
+    if (file === null) { process.stdout.write(report(root, sprint, { timeoutMs }).text); return 0; }
+    if (!existsSync(file) || !statSync(file).isFile()) throw new Stop(`--check ${file}: no such file`);
+    const faults = reportFaults(readFileSync(file, "utf8"), report(root, sprint, { timeoutMs, outside: resolve(file) }));
+    console.log(faults.length ? faults.join("\n") : `${file}: a filled report.`);
+    return faults.length ? 1 : 0;
   }
   if (command === "void") {
     const reason = flag(args, "--reason"), replace = flag(args, "--replace"), [sprint, file] = args;
