@@ -38,9 +38,9 @@ part: make each open choice, and write it with its reason in the PR.
    on time or on the machine) is voided only with `--replace`. A check that the work cannot
    satisfy and that is not wrong: write `acceptance/<sprint>/BLOCKED.md` (`criterion:`,
    `missing:`, `tried:`) and stop.
-8. **Deliver.** Push and open a PR to the base branch. Its body has the report of
-   `onus verify`, what no check proves (the `test` and `none` lines of `COVERAGE.md`), each void with its reason, and each choice with its
-   reason. The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you
+8. **Deliver.** Write `onus report <sprint>` to a file outside the work tree, fill each `<...>` with results in short, plain words, and run `onus report <sprint> --check <file>` until it exits 0.
+   Push and open a PR to the base branch. Its body is that file, then the report of `onus verify`.
+   The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you
    have the right and each status is green; else leave the PR open.
 
 ## A check

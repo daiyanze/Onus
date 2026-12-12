@@ -120,6 +120,7 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 | `onus lock <sprint> --add <file>` | Add one check. It must fail now. |
 | `onus lock <sprint> --confirmed "<words>"` | After `--confirm`: write `CONFIRMED.md` before the plan commit. |
 | `onus verify <sprint> [--base <ref>] [--timeout <s>]` | Run the tamper rules, the checks and the tests. `--hook`: the Stop hook. |
+| `onus report <sprint> [--check <file>]` | Print a short report draft for the PR: the script writes the facts and what no check proves, the agent fills each `<...>`. `--check` exits 1 with one line for each fault of shape or length. |
 | `onus ci --base <ref> [--setup "<cmd>"] [--require-sprint]` | The gate of a pull request, in clean copies. `--setup` runs in each copy. `--require-sprint`: a pull request that touches no sprint fails. |
 | `onus void <sprint> <file> --reason "<text>" [--replace <file>]` | Take a wrong check out of the run. A check that passes needs `--replace`. |
 | `onus guard --hook` | The PreToolUse hook: before the plan commit, refuse an edit outside `acceptance/<sprint>/`. |
