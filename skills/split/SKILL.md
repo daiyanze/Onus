@@ -12,8 +12,10 @@ command of the onus skill. The rules of a check are in "A check" of the onus ski
 ## 1. Clarify
 
 List only the open points that change the design (a choice of behaviour, data or interface, not
-a name or a style). Ask them in one message: at most 5 questions, each with a recommended
-answer. Then stop until the answer. With no such point, skip the questions and write the
+a name or a style). The test is one question: is the context enough to start the work? There is
+no limit on the number of questions. Ask them in one message, each with a recommended answer,
+and stop until the answer. When the answers leave the context not enough, ask again. Stop asking
+as soon as it is enough to start. With no such point, skip the questions and write the
 assumptions that you made.
 
 ## 2. Split
