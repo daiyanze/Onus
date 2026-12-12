@@ -1,7 +1,0 @@
-- not covered: MUST stay working, unchanged in behaviour (the core). (No check of this sprint can fail before the work for it. The 20 kept sprints' locked checks (the CI step of `check.yml`) and `npm test` (`--tests` of this lock) hold it.)
-- not covered: .github/workflows/onus-verify.yml (reusable workflow) — keep byte-identical unless unavoidable. (It is so before the work; the diff of the PR shows it.)
-- not covered: verify each by grep before deleting, and say what you kept and why. (The report says it.)
-- not covered: Keep the number of retired checks as small as possible; never retire a check that proves a core feature. (The report lists each line added to RETIRED.md with its reason.)
-- not covered: `onus run` and `onus probe` — your call. Report what you decided. (Check 2 sees `onus run` gone; `onus probe` stays, because onus-verify.yml calls it.)
-- not verified: Removing a field from the lock must not make existing LOCK.json files of the 20 kept sprints fail verification or tamper checks. (The test "each lock of this repository gives no fault of the lock chain" and `onus ci` see the locks of this repository only, not those of an adopting project.)
-- not verified: docs/reference.md shortened to the core. (Check 5 sees only that no removed feature is named.)

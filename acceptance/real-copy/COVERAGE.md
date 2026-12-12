@@ -1,3 +1,0 @@
-- not covered: `npm test` pass. (No check runs the whole test command; `onus verify --tests` runs it.)
-- not verified: Each place where the core names a copy that it made under the temp folder (`onus ci --setup`, `onus probe`) gives the real path. (Checks 1, 2 and 3 see the three copies that a failing setup names: the plan commit and the head in `onus ci`, the head in `onus probe`. `onus examine` uses the same probe; a place that names a copy only on some other path is not seen.)
-- not verified: The new rule has a test in `scripts/`. (Check 5 sees that a changed test in `scripts/` fails when the core files are put back as at the base; it cannot see that the test is about this rule and no other change.)

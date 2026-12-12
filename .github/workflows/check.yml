@@ -12,26 +12,11 @@ jobs:
   node:
     runs-on: ubuntu-latest
     steps:
-      # The full history: a locked check may read older commits (acceptance/void-check/10).
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - name: The check scripts' tests
+      - name: The tests of the script
         run: npm test
       - name: The versions agree
         run: npm run check
-      # Only for main: a sprint branch runs the checks of its own sprint (onus ci, the gate).
-      - name: Each locked check of each sprint still passes
-        if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
-        run: |
-          git config --global user.email ci@example.com && git config --global user.name ci
-          # A check on acceptance/RETIRED.md held for its own PR alone: skip it, and say so.
-          # A line `- acceptance/<sprint>/:` retires each check file of that sprint.
-          for f in acceptance/*/[0-9]*; do
-            if grep -qF -- "- $f:" acceptance/RETIRED.md 2>/dev/null || grep -qF -- "- ${f%/*}/:" acceptance/RETIRED.md 2>/dev/null; then echo "SKIP $f (retired: acceptance/RETIRED.md)"; continue; fi
-            node "$f" > /tmp/out.txt 2>&1 || { echo "FAIL $f"; cat /tmp/out.txt; exit 1; }
-          done

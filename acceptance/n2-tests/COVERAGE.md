@@ -1,6 +1,0 @@
-- not covered: Plan `docs/plans/assurance-layer.md`, revision 11, part C, item 2: changed tests.
-- not verified: `onus ci` does these steps for a sprint that passes, whose lock has a test command, and whose tests passed at the lock (a lock with no `testsAtLock` counts as one whose tests passed). (Check 4 sees a lock with no `testsAtLock`, tests that failed at the lock and no test command; no check sees a sprint that fails.)
-- not verified: 1. Make a copy of the head, with the plan commit's version of each such file. If the test command passes, stop: nothing to say. (Checks 1 to 3 see the steps after it; no check sees a pull request where this step stops the steps.)
-- not covered: The rule of the marks (`skip`, `only`, `todo`) and the rule of the deleted test file stay. (The checks of a3-marks and a5-removes prove these rules; no check of this sprint does.)
-- not verified: The code is in `scripts/onus-probe.mjs`. (Check 6 sees that the steps go away with no onus-probe.mjs; it cannot see that all the new code is in that file.)
-- not verified: Each new rule has a test in `scripts/`. (Check 7 sees passing tests, in a file that imports onus-probe.mjs, whose names point to the three rules; it cannot map each rule to a test.)
