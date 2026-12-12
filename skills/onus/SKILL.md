@@ -29,8 +29,8 @@ part: make each open choice, and write it with its reason in the PR.
    make the plan commit.
 5. **Work.** Do the work in small commits after the plan commit. Do not edit a locked check.
 6. **Verify.** Commit the work, then run `onus verify <sprint>`. Correct the work and run it
-   again, until it passes. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked. Nothing to commit:
-   the report goes to the PR.
+   again, until it passes. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of
+   the lock is reached: stop and report). Nothing to commit: the report goes to the PR.
 7. **A wrong check.** Do not change the work to satisfy a wrong check. Run
    `onus void <sprint> <file> --reason "<one line>"`, with `--replace <new file>` when a correct
    check can replace it, and commit `acceptance/<sprint>/` alone. A check that passes (it depends
