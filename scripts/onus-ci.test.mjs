@@ -35,8 +35,6 @@ test("ci: passes a pull request, and one that touches no sprint; a changed check
 }, FILES));
 
 test("ci: a check that passes at the plan commit is tamper; a sprint with no lock is tamper", () => withRepo((f) => {
-  f.put(".gitignore", "marker\n");
-  f.commit("ignore");
   f.put("marker", "x\n");
   // It fails in the work tree only: a clean copy has no marker.
   plan(f, { "1-marker.sh": 'test -f marker && echo "marker is there" && exit 1\necho "passes in a clean copy"\n' });
@@ -46,7 +44,7 @@ test("ci: a check that passes at the plan commit is tamper; a sprint with no loc
   assert.equal(r.result, "tamper");
   assert.match(r.report, /### s1: tamper\n[\s\S]*- tamper: passes at the plan commit: 1-marker\.sh/);
   assert.match(r.report, /### s2: tamper\n[\s\S]*- tamper: acceptance\/s2 is not locked/);
-}, FILES));
+}, { ...FILES, ".gitignore": "marker\n" }));
 
 test("earlyWork: a file changed before the plan commit; nothing once the plan commit is in the base; a squashed sprint", () => withRepo((f) => {
   f.put("b.txt", "zero\n");
@@ -173,8 +171,6 @@ test("ci: a retired check runs at no step and is not a failure; one line names i
 }));
 
 test("ci: a check that ends by a timeout in the copy of the plan commit makes the sprint fail, with no tamper line", () => withRepo((f) => {
-  f.put(".gitignore", "marker\n");
-  f.commit("ignore");
   f.put("marker", "x\n");
   // With the marker (the work tree only) the check fails by itself; in a clean copy it ends by the timeout.
   plan(f, { "1-slow.sh": 'grep -q hello a.txt && { echo "a.txt says hello"; exit 0; }\ntest -f marker && { echo "no hello"; exit 1; }\nexec sleep 5\n' });
@@ -184,7 +180,7 @@ test("ci: a check that ends by a timeout in the copy of the plan commit makes th
   assert.equal(r.result, "fail", r.report);
   assert.match(r.report, /^- FAIL proves nothing at the plan commit: 1-slow\.sh \(timeout\)$/m);
   assert.doesNotMatch(r.report, /tamper/);
-}, FILES));
+}, { ...FILES, ".gitignore": "marker\n" }));
 
 test("setup: runs in the folder it is given with ONUS_ROOT; a fault names the folder, the exit and the output", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "onus-setup-")));
