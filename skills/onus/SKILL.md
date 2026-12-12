@@ -42,6 +42,7 @@ part: make each open choice, and write it with its reason in the PR.
    Push and open a PR to the base branch. Its body is that file, then the report of `onus verify`.
    The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you
    have the right and each status is green; else leave the PR open.
+   The `ship` skill (`skills/ship/SKILL.md`) does this step: report, PR, CI, merge.
 
 ## A check
 

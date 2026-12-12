@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "sprint": "ship",
+  "request": "Ship, step 4 of the auto-dev plan: a helper skill `skills/ship/SKILL.md` (model-invocable) that takes one sprint from a passing `onus verify` to a merged PR and a short report. (1) Start only when `onus verify <sprint>` passes; else go back to the work (onus skill step 6). (2) The report: run `onus report <sprint>`, fill only its slots, and run `onus report <sprint> --check <file>` until it exits 0. Write only results that a person can see, not the process; no praise words; do not repeat numbers that the script gives. (3) Open the PR: base `sprint/<epic>` when the sprint is in a plan file `.onus/<epic>.md`, else the base branch. The PR body is the checked report, with the full `onus verify` report under it in a `<details>` block. (4) CI: wait for the events of the PR (no polling loop in a turn). When a status is red, change only the work, never a check, the lock or a test, run `onus verify <sprint>` again, and push. At most 3 rounds of CI fixes for one PR; then stop and report with the blocked form of the report. (5) Merge: when each required status is green and the PR has no conflict, merge it (to `sprint/<epic>`, and to the base branch too, because the person agreed to merge when green), unless the person said to wait. Never merge with a red or missing required status; never bypass a ruleset. (6) After the merge: set the sprint's status to `merged` in `.onus/<epic>.md` and post the one-line result: `<sprint>: <result>, <passed>/<total> checks, <runs> runs, <minutes> min, PR #<n>`. (7) When each sprint of an epic is merged into `sprint/<epic>`: open one PR from `sprint/<epic>` to the base with a table (sprint | result | PR | one sentence) and at most 3 lines of what the person must do, then merge it by rule (5). (8) README (helper skills), AGENTS.md (skill list) and the onus skill's step 8 (Deliver) name `ship` in one line each.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 58 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 872.100165\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 59 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 605.374057\n  type: 'test'\n  ...\n1..59\n# tests 59\n# suites 0\n# pass 59\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12309.722603"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-skill-file.mjs": "f27e14ecb7cc55e776fc40861d8bbac140c01d57333748c5de04b867788e61f4",
+    "2-start.mjs": "49426cf1527c54943e9713cbcf09e5c6b61e6fc184eb31fb9b5d31bc0333a478",
+    "3-report.mjs": "ed946c15c7dffdf6a3a9b1c4f9fde6bafce0c56f435f68545169bd70d78b7add",
+    "4-pr.mjs": "18388bc84b5550a264a9378329931baa10422543aa7da1a411b227b37f758e1b",
+    "5-ci.mjs": "690ab68ccd05b677d9a7d222de8e8eaf6a120f55ec91bcabeca4097c8a906c3e",
+    "6-merge.mjs": "693576d84d3f50f42b33a99420cd4ef7fa7c7de2c91024ca7c9976a2086cf9ad",
+    "7-after-merge.mjs": "7840f721844e39946a6e4e59975dab5cc296b748ec394b4fcb389691587fe07e",
+    "8-epic.mjs": "0173ae37f36477b14b6ae751eac3524fd8ad2a10fa58cbddc482a56f3985a5f3",
+    "9-docs.mjs": "8c46a36c392ad11503b68ae4a73b66f35b0b625fe545678a58ce8a682e95f1d2",
+    "COVERAGE.md": "4e4a303cef9e4610add17123167e5962275b4d55b00219a79b3df3187f6eb040",
+    "REQUEST.md": "4aba10e10e76dab01d275883711d882a50880f45b358013da6b92335845f19c7",
+    "skill.mjs": "93c96436913af8928c47bce12c3db6f268af1f0267747e0f1e3bfaffc159228f"
+  },
+  "checks": [
+    {
+      "file": "1-skill-file.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "2-start.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "3-report.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "4-pr.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "5-ci.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "6-merge.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "7-after-merge.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "8-epic.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/ship/SKILL.md"
+    },
+    {
+      "file": "9-docs.mjs",
+      "failExit": 1,
+      "failOutput": "the README helper skills table has no row for ship"
+    }
+  ],
+  "added": []
+}
