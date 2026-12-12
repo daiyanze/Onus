@@ -1,7 +1,7 @@
 // `onus ci --setup "<command>"`: the setup in each clean copy (scripts/onus-probe.mjs). Each rule here has its test.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -133,21 +133,6 @@ test("probe --setup: with TMPDIR through a link, the fault names the copy of the
   try {
     const { said, pwd } = withLinkedTmp((log) => probe(f.root, ["s1"], { runCheck, setup: setupLogs(log), say: quiet }).s1.skipped);
     assert.ok(said.startsWith(`the setup failed in the copy ${pwd} (exit 3)`), `${said} / ${pwd}`);
-  } finally { f.done(); }
-});
-
-test("ci --setup: a kept check that needs node_modules passes with a setup that links it, is tamper with no setup, and the link leaves node_modules", () => {
-  const f = fixture({ ".gitignore": "node_modules/\n", "old.txt": "dead\n", ".onus/approaches/refactor.md": "# Approach: refactor\n" });
-  try {
-    f.put("node_modules/foo/package.json", '{ "name": "foo", "type": "module", "main": "index.js" }\n');
-    f.put("node_modules/foo/index.js", 'export const word = () => "hello";\n');
-    proved(f, {
-      "1-uses-foo.mjs": 'import { word } from "foo";\nif (word() !== "hello") process.exit(1);\nconsole.log("foo says hello");\n',
-      "2-old-gone.sh": 'test ! -e old.txt && echo "old.txt is gone"\n',
-    }, { approach: "refactor", keep: ["1-uses-foo.mjs"] }, () => f.git("rm", "-q", "old.txt"));
-    assert.equal(ci(f.root, { base: "main", say: quiet }).result, "tamper");
-    assert.equal(ci(f.root, { base: "main", setup: 'ln -s "$ONUS_ROOT/node_modules" node_modules', say: quiet }).result, "pass");
-    assert.ok(existsSync(join(f.root, "node_modules", "foo", "index.js")), "the removal of the copy did not follow the link");
   } finally { f.done(); }
 });
 

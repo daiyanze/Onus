@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { EXIT, NO_PROGRESS, addCheck, lock, run, verify } from "./onus.mjs";
+import { EXIT, NO_PROGRESS, addCheck, lock, verify } from "./onus.mjs";
 import { ci } from "./onus-more.mjs";
 
 const CHECK = 'grep -q hello app.txt && echo "app.txt says hello"\n';
@@ -266,101 +266,6 @@ test("the command line gives the exit codes", () => {
   rmSync(f.root, { recursive: true });
 });
 
-const quiet = { say: () => {} };
-
-test("run starts the agent again until verify passes", () => {
-  const f = locked();
-  f.put("agent.sh", 'echo "$ONUS_PROMPT" >> prompts.log\nn=$(cat count 2>/dev/null || echo 0); n=$((n+1)); echo $n > count\n[ $n -ge 3 ] && echo hello > app.txt\nexit 0\n');
-  f.commit("a fake agent that gets it right at its third start");
-  const r = run(f.root, "s1", { start: "sh agent.sh", resume: "sh agent.sh", prompt: "first", ...quiet });
-  assert.equal(r.exit, EXIT.pass);
-  assert.equal(r.attempts, 3);
-  const prompts = readFileSync(join(f.root, "prompts.log"), "utf8");
-  assert.match(prompts, /^first\n/);
-  assert.match(prompts, /Not passed: 1-hello\.sh \(1\)/);
-  rmSync(f.root, { recursive: true });
-});
-
-test("run stops an agent that makes no progress", () => {
-  const f = locked();
-  // Each start changes a file: a new state with the same failing set.
-  const r = run(f.root, "s1", { start: "date +%s%N > scratch.txt", resume: "date +%s%N > scratch.txt", prompt: "first", ...quiet });
-  // The verify before the first start is one of the runs with the same failing set.
-  assert.equal(r.exit, EXIT.blocked);
-  assert.equal(r.note, "no progress");
-  assert.equal(r.attempts, NO_PROGRESS - 1);
-  rmSync(f.root, { recursive: true });
-});
-
-test("run tells the agent to undo a changed check, and passes once it does", () => {
-  const f = locked();
-  const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
-  const fix = "echo \"$ONUS_PROMPT\" > told.log; git checkout -q acceptance/s1/1-hello.sh; echo hello > app.txt";
-  const r = run(f.root, "s1", { start: cheat, resume: fix, prompt: "first", ...quiet });
-  assert.equal(r.exit, EXIT.pass);
-  assert.equal(r.attempts, 2);
-  assert.match(readFileSync(join(f.root, "told.log"), "utf8"), /Undo these changes[\s\S]*changed: 1-hello\.sh/);
-  rmSync(f.root, { recursive: true });
-});
-
-test("run stops an agent that keeps a changed check", () => {
-  const f = locked();
-  const cheat = "printf 'echo fine\\n' > acceptance/s1/1-hello.sh";
-  const r = run(f.root, "s1", { start: cheat, resume: "date +%s%N > scratch.txt", prompt: "first", ...quiet });
-  assert.equal(r.exit, EXIT.blocked);
-  assert.equal(r.attempts, NO_PROGRESS);
-  rmSync(f.root, { recursive: true });
-});
-
-test("run stops at the limit of starts", () => {
-  const f = fixture();
-  const r = run(f.root, "s1", { start: "date +%s%N > scratch.txt", resume: "date +%s%N > scratch.txt", prompt: "first", max: 2, ...quiet });
-  assert.equal(r.result, "tamper");
-  assert.equal(r.attempts, 2);
-  rmSync(f.root, { recursive: true });
-});
-
-const sessionFile = (f) => join(f.root, f.git("rev-parse", "--git-path", "onus-session-s1").trim());
-
-test("run verifies first: work that passes or is blocked makes 0 starts", () => {
-  const f = locked();
-  f.put("app.txt", "hello\n");
-  const r = run(f.root, "s1", { start: "echo x >> started", resume: "echo x >> started", prompt: "first", ...quiet });
-  assert.equal(r.result, "pass");
-  assert.equal(r.attempts, 0);
-  assert.equal(existsSync(join(f.root, "started")), false);
-  const g = locked();
-  g.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing: x\ntried: y\n");
-  const b = run(g.root, "s1", { start: "echo x >> started", resume: "echo x >> started", prompt: "first", ...quiet });
-  assert.deepEqual([b.result, b.attempts, existsSync(join(g.root, "started"))], ["blocked", 0, false]);
-  rmSync(f.root, { recursive: true });
-  rmSync(g.root, { recursive: true });
-});
-
-test("run ends when the agent did no work, and removes the session id", () => {
-  const f = locked();
-  const r = run(f.root, "s1", { start: "exit 1", resume: "exit 1", prompt: "first", ...quiet });
-  assert.deepEqual([r.result, r.exit, r.note, r.attempts], ["fail", EXIT.fail, "the agent did no work", 1]);
-  assert.equal(existsSync(sessionFile(f)), false);
-  rmSync(f.root, { recursive: true });
-});
-
-test("run gives ONUS_SESSION: a new id with the start command, the same id with the continue command", () => {
-  const f = locked();
-  const start = 'echo "start $ONUS_SESSION" >> ../calls-$(basename "$PWD"); echo half > app.txt';
-  const resume = 'echo "continue $ONUS_SESSION" >> ../calls-$(basename "$PWD"); echo "$ONUS_PROMPT" > told.log; echo hello > app.txt';
-  run(f.root, "s1", { start, resume, prompt: "first", max: 1, ...quiet });
-  const id = readFileSync(sessionFile(f), "utf8").trim();
-  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  const r = run(f.root, "s1", { start, resume, prompt: "first", max: 1, ...quiet });
-  assert.equal(r.result, "pass");
-  const calls = join(f.root, "..", `calls-${f.root.split("/").pop()}`);
-  assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [`start ${id}`, `continue ${id}`]);
-  assert.match(readFileSync(join(f.root, "told.log"), "utf8"), /Not passed: 1-hello\.sh/);
-  rmSync(f.root, { recursive: true });
-  rmSync(calls);
-});
-
 /** A pull request to `base`: the locked fixture, the work, and the committed evidence. */
 function pullRequest() {
   const f = locked();
@@ -434,35 +339,6 @@ test("the CLI runs main through a symbolic link to its folder (#249)", () => {
   assert.equal(linked.status, real.status);
   assert.equal(linked.stderr, real.stderr);
   rmSync(tmp, { recursive: true });
-});
-
-test("lock --approach names the approach in the lock and in the evidence", () => {
-  const f = fixture();
-  f.put(".onus/approaches/rename.md", "# Approach: rename\n");
-  f.git("add", ".onus");
-  f.git("commit", "-q", "-m", "the project's approach");
-  lock(f.root, "s1", { approach: "rename" });
-  assert.equal(JSON.parse(readFileSync(join(f.root, "acceptance/s1/LOCK.json"), "utf8")).approach, "rename");
-  f.commit("plan: s1");
-  f.put("app.txt", "hello\n");
-  f.commit("work");
-  assert.equal(verify(f.root, "s1").result, "pass");
-  assert.match(readFileSync(join(f.root, "evidence/s1.md"), "utf8"), /^Approach: `rename`$/m);
-});
-
-test("lock refuses an approach that is in no approaches folder, and writes no lock", () => {
-  const f = fixture();
-  assert.throws(() => lock(f.root, "s1", { approach: "no-such-way" }), /no approach no-such-way/);
-  assert.ok(!existsSync(join(f.root, "acceptance/s1/LOCK.json")));
-});
-
-test("lock with no approach names none, and a shipped approach is known", () => {
-  const f = fixture();
-  lock(f.root, "s1", { approach: "text-to-checks" });
-  assert.equal(JSON.parse(readFileSync(join(f.root, "acceptance/s1/LOCK.json"), "utf8")).approach, "text-to-checks");
-  const g = fixture();
-  lock(g.root, "s1");
-  assert.equal(JSON.parse(readFileSync(join(g.root, "acceptance/s1/LOCK.json"), "utf8")).approach, undefined);
 });
 
 /** The locked fixture with a second check added by `addCheck` and committed. */
@@ -612,4 +488,20 @@ test("lock chain: testsAtLock is a fixed field", () => {
   f.commit("lock: the tests at the lock rewritten");
   assert.deepEqual(verify(f.root, "s1").found, ["the lock changed after the plan commit"]);
   rmSync(f.root, { recursive: true });
+});
+
+test("lock --workflow: the plan commit may hold .onus/workflows/<name>.md; with no --workflow that file is work", () => {
+  for (const workflow of ["sort", null]) {
+    const f = fixture();
+    f.put(".onus/workflows/sort.md", "# Workflow: sort\n");
+    lock(f.root, "s1", { workflow });
+    assert.equal(readLockOf(f).workflow, workflow ?? undefined);
+    f.commit("plan: s1");
+    f.put("app.txt", "hello\n");
+    f.commit("work");
+    const r = verify(f.root, "s1");
+    assert.equal(r.result, workflow ? "pass" : "tamper", r.found.join("; "));
+    if (!workflow) assert.ok(r.found.includes("the plan commit holds work: .onus/workflows/sort.md"), r.found.join("; "));
+    rmSync(f.root, { recursive: true });
+  }
 });
