@@ -1,7 +1,6 @@
 <div align="center">
 <h1>Onus</h1>
 <p><strong>Proof of done for coding agents.</strong> The burden of proof is on the agent.</p>
-<p><a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 A coding agent will tell you the task is done. Onus makes it prove it. Before any code is written, the agent turns the request into checks that can be run, and the checks are locked in a commit. Then the agent does the work, and a script, not a model, runs the checks and says whether they pass.
