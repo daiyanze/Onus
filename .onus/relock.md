@@ -16,6 +16,6 @@
 
 | sprint | after | parallel | status | PR |
 | --- | --- | --- | --- | --- |
-| redo-flag | – | yes | planned | – |
-| redo-skills | redo-flag | no | planned | – |
-| report-copy | – | yes | planned | – |
+| redo-flag | – | yes | merged | #438 |
+| redo-skills | redo-flag | no | merged | #440 |
+| report-copy | – | yes | merged | #439 |
