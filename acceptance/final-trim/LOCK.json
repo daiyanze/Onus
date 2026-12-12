@@ -13,7 +13,9 @@
     "3-version-check.sh": "679381c68592fb063aac396e5015e54494a5a9442309e4431fcc57a5e05d7ca3",
     "4-version.sh": "04ef9794c2e35f66d990f77ad151bfdf00e64b0fc8bb6728bcda775daeb70b22",
     "5-agents.sh": "ba492d314b1593cb22f598e2fece85b5f8ec1cbd1066473e8e281c1abab0475e",
-    "REQUEST.md": "5046524fee4a3ab8a5e95bb1316ee3da30e6921d14100e23aad6751fe6e527eb"
+    "REQUEST.md": "5046524fee4a3ab8a5e95bb1316ee3da30e6921d14100e23aad6751fe6e527eb",
+    "6-no-zh.sh": "346e9c283ce854ed81859f0a079c9963e73b543c285f60fee072be610d96509a",
+    "7-version.sh": "ae3a2f9346924432430bf66ea706df48ae173ad7f3daba7c19b44a09cbd3732c"
   },
   "checks": [
     {
@@ -42,5 +44,25 @@
       "failOutput": "26:`.github/`, `.claude-plugin/`, `package.json`, `scripts/check-version.mjs`,"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "1-no-zh.sh",
+      "reason": "main moved to 1998c3b (helper skills changed README.md); the base of the line count moves with it",
+      "voidExit": 1,
+      "voidOutput": "README.md changed in 13 lines",
+      "replace": "6-no-zh.sh",
+      "failExit": 1,
+      "failOutput": "README.zh-CN.md exists"
+    },
+    {
+      "file": "4-version.sh",
+      "reason": "main took 0.27.0 in PR 429; this PR moves to 0.28.0",
+      "voidExit": 0,
+      "voidOutput": "The version is 0.27.0 in each place.",
+      "replace": "7-version.sh",
+      "failExit": 1,
+      "failOutput": "0.26.0 0.26.0 0.26.0 0.26.0"
+    }
+  ]
 }
