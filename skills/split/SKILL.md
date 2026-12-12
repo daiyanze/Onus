@@ -1,0 +1,80 @@
+---
+name: split
+description: Turn one requirement or GitHub issue that is larger than one sprint into Onus sprints with locked checks that the person confirms once; use it for such a requirement or issue, or when a person asks to split work.
+---
+
+# Split: one requirement, many sprints, one confirmation
+
+A large requirement in one sprint gives a large diff and loose checks. This skill cuts it into
+sprints, writes and locks the checks of each, and asks the person one time. `onus` is the
+command of the onus skill. The rules of a check are in "A check" of the onus skill.
+
+## 1. Clarify
+
+List only the open points that change the design (a choice of behaviour, data or interface, not
+a name or a style). The test is one question: is the context enough to start the work? There is
+no limit on the number of questions. Ask them in one message, each with a recommended answer,
+and stop until the answer. When the answers leave the context not enough, ask again. Stop asking
+as soon as it is enough to start. With no such point, skip the questions and write the
+assumptions that you made.
+
+## 2. Split
+
+- A sprint is one change that a user can observe and that can be accepted alone. Keep it to
+  about 300 changed lines or less; cut a larger one again.
+- For each sprint, write the sprints that it comes after (`after`), and if it can run in
+  parallel with the others (`parallel`: yes or no).
+- Give each sprint a short name (lower case, no spaces) and the epic a short name `<epic>`.
+
+## 3. The plan file
+
+Make the branch `sprint/<epic>` from the base branch. It holds the plan file
+`.onus/<epic>.md`. The plan file is outside `acceptance/`, because `onus ci` reads each folder
+of `acceptance/` as a sprint. It has:
+
+- the requirement, word for word;
+- the answers to the questions, or the assumptions;
+- one table:
+
+```markdown
+| sprint | after | parallel | status | PR |
+| --- | --- | --- | --- | --- |
+| json-flag | – | yes | planned | – |
+```
+
+Status is one of `planned`, `locked`, `pass`, `blocked`, `capped`, `merged`. Commit the plan file
+on `sprint/<epic>` and push it.
+
+## 4. Checks and lock, for each sprint
+
+1. Make the branch `onus/<sprint>` from `sprint/<epic>`. Write this sprint's files only while
+   you are on its branch (the guard hook refuses other paths before the plan commit).
+2. The `checks` skill (`skills/checks/SKILL.md`) writes `acceptance/<sprint>/REQUEST.md` (the
+   part of the requirement for this sprint), the checks and `COVERAGE.md`.
+3. Run `onus lock <sprint> --tests "<test command>" --confirm` (or `--no-tests`). When the
+   person gave other caps, add `--max-runs <n>`, `--max-minutes <n>` or `--max-tokens <n>`.
+   Do not make the plan commit yet.
+
+The sprint's PR goes to `sprint/<epic>`, not to the base. At the end, one PR goes from
+`sprint/<epic>` to the base.
+
+## 5. One confirmation
+
+Show the person all the check lists together in one message: for each sprint, its name,
+`after`, `parallel` and the list that `--confirm` printed. Then stop.
+
+After the one answer, for each sprint, on its branch:
+
+1. Run `onus lock <sprint> --confirmed "<the person's words>"`.
+2. Commit `acceptance/<sprint>/` alone: the plan commit.
+3. Push the branch `onus/<sprint>`, before any work.
+
+A change asked for one sprint: on its branch, delete that sprint's `LOCK.json`, correct its
+checks, lock again with `--confirm`, and show only that sprint again. The other sprints keep
+their answer.
+
+## Done
+
+This skill does not do the work and does not open PRs. It ends when each sprint is locked,
+confirmed and pushed, and the plan file says `locked` for each sprint (commit and push it on
+`sprint/<epic>`). The work of each sprint goes through the onus skill, from step 5.
