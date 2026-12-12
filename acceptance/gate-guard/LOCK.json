@@ -17,7 +17,8 @@
     "7-usage.mjs": "9feef2d39236515ae9683d5def619153ccc5aaeccfe3e40edee287208fa941f5",
     "COVERAGE.md": "05aedc8e54b8650beb53a2c3f4dddc2caeba57cb33d3a0c980a982bdb0697c72",
     "REQUEST.md": "11691d44b52448bc4b8b5b96be2e381d34f1bc90c2a5f0515f4ca9873e809e1b",
-    "repo.mjs": "0d429fdaed672e6c7b92e06252f1e7654f2754291adf63452c400ebfe0b5159c"
+    "repo.mjs": "0d429fdaed672e6c7b92e06252f1e7654f2754291adf63452c400ebfe0b5159c",
+    "8-late-hint.mjs": "ad2a18016b4a70e52c6d5ad257fa90d5b81cf732eae1c4d2fd105d4848252528"
   },
   "checks": [
     {
@@ -56,5 +57,16 @@
       "failOutput": "the usage does not name onus guard --hook:\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "4-late-hint.mjs",
+      "reason": "the default 120-minute cap makes its old fixture date capped, not fail",
+      "voidExit": 1,
+      "voidOutput": "a failing sprint with a late commit is not fail with exit 1 (exit 3)\n## onus verify m3-fail: capped\n\n0 of 1 checks pass · head 21f0ea4 · plan 97e4d5d · lock 7b05882aae36\n\n- FAIL `1-hello.sh` (1):\n  ```\n  (no output)\n  ```\n- late (hint): 21f0ea4 was written before the plan commit\n- capped: minutes 296701 of 120",
+      "replace": "8-late-hint.mjs",
+      "failExit": 1,
+      "failOutput": "verify: late lines [], expected [\"41933f5\",\"c799ecd\"]\n## onus verify m2-late: pass\n\n1 of 1 checks pass · head 6f27a4a · plan 4bac6dd · lock 71ade4aab0a8\n\n- pass `1-hello.sh`: app.txt says hello"
+    }
+  ]
 }
