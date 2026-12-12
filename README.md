@@ -21,7 +21,7 @@ Before the agent writes any code, it turns your request into checks that can be 
 - 🔒 **Locked before the work.** Each check must fail at the lock. A check that passes already proves nothing and is refused.
 - 🧾 **A script decides.** `onus verify` gives exit code 0, 1, 2 or 3. No model judges the result.
 - 🚨 **Tamper is visible.** Changed checks, deleted tests, new `skip`/`only` marks, work hidden in the plan commit.
-- 🪶 **Small.** One core skill, three helper skills, one Node script, zero dependencies. An optional Stop hook and an optional GitHub gate.
+- 🪶 **Small.** One core skill, three helper skills, one Node script, zero dependencies. Optional hooks (Stop, PreToolUse) and an optional GitHub gate.
 
 ## See it
 
@@ -119,12 +119,13 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 | `onus lock <sprint> --add <file>` | Add one check. It must fail now. |
 | `onus lock <sprint> --confirmed "<words>"` | After `--confirm`: write `CONFIRMED.md` before the plan commit. |
 | `onus verify <sprint> [--base <ref>] [--timeout <s>]` | Run the tamper rules, the checks and the tests. `--hook`: the Stop hook. |
-| `onus ci --base <ref> [--setup "<cmd>"]` | The gate of a pull request, in clean copies. `--setup` runs in each copy. |
+| `onus ci --base <ref> [--setup "<cmd>"] [--require-sprint]` | The gate of a pull request, in clean copies. `--setup` runs in each copy. `--require-sprint`: a pull request that touches no sprint fails. |
 | `onus void <sprint> <file> --reason "<text>" [--replace <file>]` | Take a wrong check out of the run. A check that passes needs `--replace`. |
+| `onus guard --hook` | The PreToolUse hook: before the plan commit, refuse an edit outside `acceptance/<sprint>/`. |
 
-`verify` and `ci` print markdown, and add it to `$GITHUB_STEP_SUMMARY` when it is set. A locked check that no longer holds for a good reason is retired in `acceptance/RETIRED.md` with one line, `- acceptance/<sprint>/<file>: <reason>` (or `- acceptance/<sprint>/: <reason>` for a whole sprint). `onus ci` does not run it.
+`verify` and `ci` print markdown, and add it to `$GITHUB_STEP_SUMMARY` when it is set. A locked check that no longer holds for a good reason is retired in `acceptance/RETIRED.md` with one line, `- acceptance/<sprint>/<file>: <reason>` (or `- acceptance/<sprint>/: <reason>` for a whole sprint). `onus ci` does not run it. A work commit with an author date before the plan commit (a cherry-pick) gets the line `late (hint)` in the report; the result does not change.
 
-**Stop hook.** `hooks/hooks.json` keeps a session on a branch `onus/<sprint>` going until `onus verify` passes or is blocked. It lets the session stop while a `--confirm` list waits for the person.
+**Stop hook.** `hooks/hooks.json` keeps a session on a branch `onus/<sprint>` going until `onus verify` passes or is blocked. It lets the session stop while a `--confirm` list waits for the person. Its PreToolUse hook (`onus guard --hook`) refuses Edit, Write, MultiEdit and NotebookEdit outside `acceptance/<sprint>/` until the plan commit. It does not see a file that a shell command writes.
 
 ## The gate
 
@@ -142,7 +143,7 @@ jobs:
     #   setup: npm ci   # runs in each clean copy
 ```
 
-GitHub takes this file from the default branch, so a pull request cannot change its own gate. In a public repository, allow `pull_request_target` in the Actions policy. Then add a ruleset with the required status check `onus / verify`.
+GitHub takes this file from the default branch, so a pull request cannot change its own gate. In a public repository, allow `pull_request_target` in the Actions policy. Then add a ruleset with the required status check `onus / verify`. A pull request from a branch `onus/<sprint>` that touches no sprint fails the gate (`--require-sprint`).
 
 ## Limits
 
@@ -150,6 +151,7 @@ We say what Onus does not do:
 
 - A pass means that the locked checks passed. It does not mean that the code is correct or secure, and the checks may not cover the whole request.
 - The same session writes the checks and the code, so a check can share a mistake with the work. A separate author is possible on request (see the skill). In our bench it cost 4 to 6 times more, with no measured gain.
+- The guard hook sees only the edit tools. A shell command that writes a file before the plan commit is not refused, and the `late` hint sees only an early author date.
 - We have no measured proof yet that Onus gives better results than a plain prompt.
 
 ## License
