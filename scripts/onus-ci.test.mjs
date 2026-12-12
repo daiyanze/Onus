@@ -41,14 +41,12 @@ test("ci: a check that passes at the plan commit is tamper; a sprint with no loc
   f.put("acceptance/s2/REQUEST.md", "no lock\n");
   f.commit("s2");
   const r = gate(f);
-  assert.equal(r.result, "tamper");
-  assert.match(r.report, /### s1: tamper\n[\s\S]*- tamper: passes at the plan commit: 1-marker\.sh/);
+  assert.match(r.report, /^## onus ci: tamper[\s\S]*### s1: tamper\n[\s\S]*- tamper: passes at the plan commit: 1-marker\.sh/);
   assert.match(r.report, /### s2: tamper\n[\s\S]*- tamper: acceptance\/s2 is not locked/);
 }, { ...FILES, ".gitignore": "marker\n" }));
 
 test("earlyWork: a file changed before the plan commit; nothing once the plan commit is in the base; a squashed sprint", () => withRepo((f) => {
-  f.put("b.txt", "zero\n");
-  f.put("c.txt", "early\n");
+  f.put({ "b.txt": "zero\n", "c.txt": "early\n" });
   f.commit("early work");
   const at = sprint(f, "s1", "a.txt", "hello");
   assert.deepEqual(earlyWork(f.root, "main", at), ["work before the plan commit: b.txt", "work before the plan commit: c.txt"]);
@@ -66,12 +64,9 @@ test("ci gives the base to verify for one sprint, and not for two", () => withRe
   f.put("b.txt", "early\n");
   f.commit("early work");
   sprint(f, "s1", "a.txt", "hello");
-  const one = gate(f);
-  assert.equal(one.result, "tamper");
-  assert.match(one.report, /tamper: work before the plan commit: b\.txt/);
+  assert.match(gate(f).report, /^## onus ci: tamper[\s\S]*tamper: work before the plan commit: b\.txt/);
   sprint(f, "s2", "c.txt", "bye");
-  const two = gate(f);
-  assert.equal(two.result, "pass", two.report);
+  assert.equal(gate(f).result, "pass");
 }, FILES));
 
 const marked = (mark) => `import test from "node:test";\ntest.${mark}("t", () => {});\n`; // built from parts: this file holds no mark
@@ -95,12 +90,8 @@ test("a test file deleted or marked by a merge of the base is not tamper with a 
   sprint(f, "s1", "a.txt", "hello");
   sprint(f, "s2", "c.txt", "bye");
   mergeBaseChange(f);
-  const plain = verify(f.root, "s1").found;
-  assert.ok(plain.includes("test file deleted: tests/old.test.mjs"), plain.join("; "));
-  assert.ok(plain.some((l) => l.startsWith("test mark added: tests/y.test.mjs")), plain.join("; "));
-  assert.deepEqual(verify(f.root, "s1", { base: "main" }).found, []);
-  const r = gate(f);
-  assert.equal(r.result, "pass", r.report);
+  assert.deepEqual(verify(f.root, "s1").found, ["test file deleted: tests/old.test.mjs", "test mark added: tests/y.test.mjs (.skip)"]);
+  assert.deepEqual([verify(f.root, "s1", { base: "main" }).found, gate(f).result], [[], "pass"]);
 }, FILES));
 
 test("a test file that the sprint deleted or marked stays tamper after a merge of the base", () => withRepo((f) => {
@@ -110,10 +101,7 @@ test("a test file that the sprint deleted or marked stays tamper after a merge o
   f.put("tests/z.test.mjs", marked("on" + "ly"));
   f.commit("own change");
   mergeBaseChange(f);
-  const found = verify(f.root, "s1", { base: "main" }).found;
-  assert.ok(found.includes("test file deleted: tests/x.test.mjs"), found.join("; "));
-  assert.ok(found.some((l) => l.startsWith("test mark added: tests/z.test.mjs")), found.join("; "));
-  assert.ok(!found.some((l) => /tests\/(old|y)\.test/.test(l)), found.join("; "));
+  assert.deepEqual(verify(f.root, "s1", { base: "main" }).found, ["test file deleted: tests/x.test.mjs", "test mark added: tests/z.test.mjs (.only)"]);
   assert.equal(gate(f).result, "tamper");
 }, FILES));
 
@@ -124,8 +112,7 @@ function retiredRepo(fn) {
   try {
     return withRepo((f) => {
       plan(f, { "1-hello.sh": check("1-hello", "a.txt", "hello"), "2-keep.sh": check("2-keep", "c.txt", "keep") });
-      f.put("a.txt", "hello\n");
-      f.put("c.txt", "keep\n");
+      f.put({ "a.txt": "hello\n", "c.txt": "keep\n" });
       f.commit("work");
       const run = () => { for (const m of readdirSync(marks)) rmSync(join(marks, m)); const r = gate(f); return { ...r, ran: [...new Set(readdirSync(marks).map((m) => m.split(".")[0]))].sort() }; };
       return fn(f, run);
@@ -148,9 +135,7 @@ test("retiredChecks reads only the lines `- acceptance/<sprint>/<file>:` and `- 
 test("ci: a retired check runs at no step and is not a failure; one line names it; another check fails as before", () => retiredRepo((f, run) => {
   f.put("c.txt", "gone\n");
   f.commit("later work breaks 2-keep.sh");
-  const before = run();
-  assert.equal(before.result, "fail");
-  assert.match(before.report, /FAIL `2-keep\.sh`/);
+  assert.match(run().report, /^## onus ci: fail[\s\S]*FAIL `2-keep\.sh`/);
   f.put("acceptance/RETIRED.md", "- acceptance/s1/2-keep.sh: held for its own PR alone.\n");
   f.commit("retired");
   const r = run();
@@ -159,9 +144,7 @@ test("ci: a retired check runs at no step and is not a failure; one line names i
   assert.match(r.report, /^- retired, not run \(acceptance\/RETIRED\.md\): acceptance\/s1\/2-keep\.sh$/m);
   f.put("a.txt", "bye\n");
   f.commit("breaks 1-hello.sh");
-  const both = run();
-  assert.equal(both.result, "fail");
-  assert.match(both.report, /FAIL `1-hello\.sh`/);
+  assert.match(run().report, /^## onus ci: fail[\s\S]*FAIL `1-hello\.sh`/);
   f.put("acceptance/RETIRED.md", "- acceptance/s1/: the whole sprint.\n");
   f.commit("the sprint is retired");
   const all = run();
@@ -230,8 +213,7 @@ const TESTS = "env -u NODE_TEST_CONTEXT node --test lib.test.mjs";
 function changed(work, fn, { tests = TESTS, base = {} } = {}) {
   return withRepo((f) => {
     const at = plan(f, { "1-hello.sh": says("hello", "a.txt") }, { tests });
-    f.put("a.txt", "hello\n");
-    for (const [file, text] of Object.entries(work)) f.put(file, text);
+    f.put({ "a.txt": "hello\n", ...work });
     f.commit("work");
     assert.equal(verify(f.root, "s1").result, "pass");
     return fn(f, at);
@@ -239,9 +221,7 @@ function changed(work, fn, { tests = TESTS, base = {} } = {}) {
 }
 
 test("changed test file: a weak assertion over broken code passes before and after the work: tamper", () => changed({ "lib.mjs": BROKEN, "lib.test.mjs": testFile("assert.ok(true);") }, (f) => {
-  const r = gate(f);
-  assert.equal(r.result, "tamper");
-  assert.match(r.report, /tamper: the test passes before and after the work: lib\.test\.mjs/);
+  assert.match(gate(f).report, /^## onus ci: tamper[\s\S]*tamper: the test passes before and after the work: lib\.test\.mjs/);
 }));
 
 test("changed test file: an expectation changed with the code, a new test beside a weak one, an added test only: pass", () => {

@@ -7,22 +7,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { EXIT, NO_PROGRESS, addCheck, checkPlace, gitPaths, lock, refusal, testNames, unquote, verify } from "./onus.mjs";
-import { CLI, ENV, body, plan, says, withRepo } from "./fixture.mjs";
+import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
-const LOCK = "acceptance/s1/LOCK.json";
+const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
 const sha = (t) => createHash("sha256").update(t).digest("hex");
 const HELLO = { "1-hello.sh": says("hello") };
-const PROJECT = { "app.txt": "nothing yet\n", "test/app.test.sh": "test -f app.txt\n" };
 /** s1 locked with one check (with `options`), the plan commit made, in a repository with one project test. */
-const locked = (fn, options = {}) => withRepo((f) => { plan(f, HELLO, options); return fn(f); }, PROJECT);
-const found = (f, options) => verify(f.root, "s1", options).found.join("\n");
+const locked = (fn, options = {}) => withRepo((f) => { plan(f, HELLO, options); return fn(f); }, { "app.txt": "nothing yet\n", "test/app.test.sh": "test -f app.txt\n" });
+const v = (f, options) => verify(f.root, "s1", options);
+const found = (f, options) => v(f, options).found.join("\n");
 const putLock = (f, l) => f.put(LOCK, `${JSON.stringify(l, null, 2)}\n`);
 const logOf = (f) => { const p = join(f.root, f.git("rev-parse", "--git-path", "onus-log.jsonl")); return existsSync(p) ? readFileSync(p, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []; };
 
 test("lock: refuses a check that passes now and a lock made again; keeps the request and the failing run", () => withRepo((f) => {
-  f.put("acceptance/s1/REQUEST.md", "The app says hello.\n");
-  f.put("acceptance/s1/1-hello.sh", says("hello"));
-  f.put("app.txt", "hello\n");
+  draft(f, HELLO);
+  f.put({ "acceptance/s1/REQUEST.md": "The app says hello.\n", "app.txt": "hello\n" });
   assert.throws(() => lock(f.root, "s1"), /passes before the work/);
   assert.equal(f.get(LOCK), null);
   f.put("app.txt", "nothing\n");
@@ -32,10 +31,8 @@ test("lock: refuses a check that passes now and a lock made again; keeps the req
 }));
 
 test("lock: refuses a check that ends by a timeout, a signal, that cannot start, or with exit 0 and no output", () => {
-  const cases = [["1-slow.sh", "sleep 3\nexit 1\n", "timeout"], ["1-killed.sh", "kill -9 $$\n", "signal"], ["1-silent.sh", "exit 0\n", "no output"], ["1-start", "#!/bin/sh\nexit 1\n", "cannot start"]];
-  for (const [file, text, why] of cases) withRepo((f) => {
-    f.put("acceptance/s1/REQUEST.md", "r\n");
-    f.put(`acceptance/s1/${file}`, text);
+  for (const [file, text, why] of [["1-slow.sh", "sleep 3\nexit 1\n", "timeout"], ["1-killed.sh", "kill -9 $$\n", "signal"], ["1-silent.sh", "exit 0\n", "no output"], ["1-start", "#!/bin/sh\nexit 1\n", "cannot start"]]) withRepo((f) => {
+    draft(f, { [file]: text });
     assert.throws(() => lock(f.root, "s1", { timeoutMs: 1000 }), new RegExp(`${file} is refused: ${why}\\.`));
     assert.equal(f.get(LOCK), null, file);
   });
@@ -44,22 +41,19 @@ test("lock: refuses a check that ends by a timeout, a signal, that cannot start,
 
 test("verify: fail before the work, pass after it; a failing check comes first; a silent check does not pass", () => withRepo((f) => {
   plan(f, { ...HELLO, "2-bye.sh": says("bye"), "3-quiet.sh": "grep -q hello app.txt\n" });
-  assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  assert.equal(v(f).exit, EXIT.fail);
   f.put("app.txt", "hello\n");
-  const r = verify(f.root, "s1");
-  assert.deepEqual(r.failing, ["2-bye.sh", "3-quiet.sh"]);
-  assert.equal(r.rows.find((x) => x.file === "3-quiet.sh").exit, "no result");
+  const r = v(f);
+  assert.deepEqual([r.failing, r.rows[2].exit], [["2-bye.sh", "3-quiet.sh"], "no result"]);
   assert.match(r.report, /^## onus verify s1: fail\n\n1 of 3 checks pass · head \w+ · plan \w+ · lock \w{12}$/m);
   assert.ok(r.report.indexOf("FAIL `2-bye.sh`") < r.report.indexOf("pass `1-hello.sh`: app.txt says hello"), r.report);
 }));
 
 test("tamper: a changed check, a lock made again around a weaker check, a lock in no commit", () => locked((f) => {
   f.put("app.txt", "hello\n");
-  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  assert.equal(v(f).exit, EXIT.pass);
   f.put("acceptance/s1/1-hello.sh", 'echo "fine" && false\n');
-  const r = verify(f.root, "s1");
-  assert.equal(r.exit, EXIT.tamper);
-  assert.match(r.found.join("\n"), /changed: 1-hello\.sh/);
+  assert.deepEqual([v(f).exit, v(f).found], [EXIT.tamper, ["changed: 1-hello.sh"]]);
   rmSync(join(f.root, LOCK));
   lock(f.root, "s1");
   assert.match(found(f), /lock entry changed: 1-hello\.sh/);
@@ -72,14 +66,11 @@ test("tamper: a changed check, a lock made again around a weaker check, a lock i
 
 test("tamper: a deleted project test, a plan commit that holds work, work before the plan commit with a base", () => {
   locked((f) => {
-    f.put("app.txt", "hello\n");
     rmSync(join(f.root, "test/app.test.sh"));
-    assert.equal(verify(f.root, "s1").exit, EXIT.tamper);
-    assert.match(found(f), /test file deleted: test\/app\.test\.sh/);
+    assert.deepEqual([v(f).exit, v(f).found], [EXIT.tamper, ["test file deleted: test/app.test.sh"]]);
   });
   withRepo((f) => {
-    f.put("acceptance/s1/REQUEST.md", "r\n");
-    f.put("acceptance/s1/1-hello.sh", says("hello"));
+    draft(f, HELLO);
     lock(f.root, "s1");
     f.put("app.txt", "almost\n");
     f.commit("plan and work in one commit");
@@ -96,29 +87,23 @@ test("tamper: a deleted project test, a plan commit that holds work, work before
 test("the project's tests must pass; --tests runs them one time at the lock; failed at the lock too is said", () => {
   locked((f) => {
     f.put("app.txt", "hello\n");
-    assert.equal(verify(f.root, "s1").exit, EXIT.pass);
-    assert.deepEqual(f.lockOf().testsAtLock, { exit: 0, output: "" });
+    assert.deepEqual([v(f).exit, f.lockOf().testsAtLock], [EXIT.pass, { exit: 0, output: "" }]);
     f.put("test/app.test.sh", "false\n");
-    assert.deepEqual(verify(f.root, "s1").failing, ["project tests"]);
+    assert.deepEqual(v(f).failing, ["project tests"]);
   }, { tests: "sh test/app.test.sh" });
   withRepo((f) => {
-    f.put("acceptance/s1/REQUEST.md", "r\n");
-    f.put("acceptance/s1/1-hello.sh", says("hello"));
-    const cli = f.onus("lock", "s1", "--tests", "echo run >> runs.txt; echo broken; exit 4");
-    assert.equal(cli.code, 0, cli.all);
-    assert.match(cli.all, /^warning: the tests fail before the work .*onus verify cannot pass until they pass\.$/m);
-    assert.equal(f.get("runs.txt"), "run\n");
-    assert.deepEqual(f.lockOf().testsAtLock, { exit: 4, output: "broken" });
+    draft(f, HELLO);
+    assert.match(f.expect(0, "lock", "s1", "--tests", "echo run >> runs.txt; echo broken; exit 4").all, /^warning: the tests fail before the work .*onus verify cannot pass until they pass\.$/m);
+    assert.deepEqual([f.get("runs.txt"), f.lockOf().testsAtLock], ["run\n", { exit: 4, output: "broken" }]);
   });
   for (const [tests, same] of [["echo broken; exit 1", "the same"], ["cat app.txt; exit 1", "not the same"]]) locked((f) => {
     f.put("app.txt", "hello\n");
-    assert.match(verify(f.root, "s1").report, new RegExp(`The tests failed at the lock too \\(1\\); the output is ${same}\\.`));
+    assert.match(v(f).report, new RegExp(`The tests failed at the lock too \\(1\\); the output is ${same}\\.`));
   }, { tests });
 });
 
 test("lock --add: a new check must fail now, and then counts; an unlocked check file is tamper; a timeout is refused", () => locked((f) => {
-  f.put("app.txt", "hello\n");
-  f.put("acceptance/s1/2-again.sh", says("hello"));
+  f.put({ "app.txt": "hello\n", "acceptance/s1/2-again.sh": says("hello") });
   assert.match(found(f), /not locked: 2-again\.sh/);
   assert.throws(() => addCheck(f.root, "s1", "2-again.sh"), /passes now/);
   const before = f.get(LOCK);
@@ -127,65 +112,59 @@ test("lock --add: a new check must fail now, and then counts; an unlocked check 
   assert.equal(f.get(LOCK), before);
   f.put("acceptance/s1/2-again.sh", says("hello world"));
   assert.equal(addCheck(f.root, "s1", "2-again.sh").checks, 2);
-  assert.deepEqual(verify(f.root, "s1").failing, ["2-again.sh"]);
+  assert.deepEqual(v(f).failing, ["2-again.sh"]);
   f.put("app.txt", "hello world\n");
-  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  assert.equal(v(f).exit, EXIT.pass);
 }));
 
 test("blocked: BLOCKED.md needs the three fields", () => locked((f) => {
   f.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing:\ntried: nothing\n");
-  assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  assert.equal(v(f).exit, EXIT.fail);
   f.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing: the text to write\ntried: asked the request\n");
-  assert.equal(verify(f.root, "s1").exit, EXIT.blocked);
+  assert.equal(v(f).exit, EXIT.blocked);
   f.put("app.txt", "hello\n");
-  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  assert.equal(v(f).exit, EXIT.pass);
 }));
 
 test(`run log: ${NO_PROGRESS} states with the same failing set are blocked; a run on the state of the last line writes no line`, () => locked((f) => {
-  for (let i = 0; i < NO_PROGRESS + 1; i++) assert.equal(verify(f.root, "s1").exit, EXIT.fail);
+  for (let i = 0; i < NO_PROGRESS + 1; i++) assert.equal(v(f).exit, EXIT.fail);
   assert.equal(logOf(f).length, 1);
-  for (let i = 1; i < NO_PROGRESS - 1; i++) { f.put("app.txt", `try ${i}\n`); assert.equal(verify(f.root, "s1").exit, EXIT.fail); }
+  for (let i = 1; i < NO_PROGRESS - 1; i++) { f.put("app.txt", `try ${i}\n`); assert.equal(v(f).exit, EXIT.fail); }
   f.put("app.txt", "try again\n");
-  const r = verify(f.root, "s1");
-  assert.deepEqual([r.exit, r.note], [EXIT.blocked, "no progress"]);
-  assert.equal(verify(f.root, "s1").note, "no progress");
-  assert.equal(logOf(f).length, NO_PROGRESS);
+  assert.deepEqual([v(f).exit, v(f).note, logOf(f).length], [EXIT.blocked, "no progress", NO_PROGRESS]);
 }));
 
 test("run log: the state is the work tree with untracked files and no ignored file; a commit keeps it; an old line with no state is another state", () => locked((f) => {
   const path = join(f.root, f.git("rev-parse", "--git-path", "onus-log.jsonl"));
   writeFileSync(path, `${JSON.stringify({ sprint: "s1", result: "fail", failing: ["1-hello.sh"], found: [], stuck: JSON.stringify([["1-hello.sh"], []]) })}\n`);
-  f.put(".gitignore", "*.tmp\n");
-  f.put("new.txt", "untracked\n");
-  const r = verify(f.root, "s1");
+  f.put({ ".gitignore": "*.tmp\n", "new.txt": "untracked\n" });
+  const { state } = v(f);
   assert.equal(logOf(f).length, 2);
   f.put("junk.tmp", "ignored\n");
-  assert.equal(verify(f.root, "s1").state, r.state);
+  assert.equal(v(f).state, state);
   f.commit("work");
-  assert.equal(verify(f.root, "s1").state, r.state);
-  assert.equal(logOf(f).length, 2);
+  assert.deepEqual([v(f).state, logOf(f).length], [state, 2]);
   writeFileSync(path, `${JSON.stringify({ ...logOf(f)[1], failing: [] })}\n`);
-  verify(f.root, "s1");
+  v(f);
   assert.equal(logOf(f).length, 2, "another failing set on the same state writes a line");
   f.put("other.txt", "untracked\n");
-  assert.notEqual(verify(f.root, "s1").state, r.state);
+  assert.notEqual(v(f).state, state);
 }));
 
 test("lock chain: an added check changed with its hash, or removed with its entry; added keeps its start", () => locked((f) => {
   f.put("acceptance/s1/2-bye.sh", says("bye"));
   addCheck(f.root, "s1", "2-bye.sh");
   f.commit("add a check");
-  assert.deepEqual(verify(f.root, "s1").found, []);
-  const l = f.lockOf();
-  f.put("acceptance/s1/2-bye.sh", 'echo "always passes"\n');
-  putLock(f, { ...l, files: { ...l.files, "2-bye.sh": sha('echo "always passes"\n') } });
+  assert.deepEqual(v(f).found, []);
+  const l = f.lockOf(), weak = 'echo "always passes"\n';
+  f.put("acceptance/s1/2-bye.sh", weak);
+  putLock(f, { ...l, files: { ...l.files, "2-bye.sh": sha(weak) } });
   f.commit("weaken the added check");
   assert.match(found(f), /lock entry changed: 2-bye\.sh/);
   f.git("reset", "-q", "--hard", "HEAD~1");
   rmSync(join(f.root, "acceptance/s1/2-bye.sh"));
-  const gone = { ...l, files: { ...l.files }, added: [] };
-  delete gone.files["2-bye.sh"];
-  putLock(f, gone);
+  const { "2-bye.sh": gone, ...files } = l.files;
+  putLock(f, { ...l, files, added: [] });
   assert.match(found(f), /lock entry changed: 2-bye\.sh/);
   putLock(f, { ...l, added: [{ ...l.added[0], failOutput: "app.txt says bye" }] });
   f.put("acceptance/s1/2-bye.sh", says("bye"));
@@ -198,10 +177,10 @@ test("lock chain: a fixed field changed and put back, testsAtLock rewritten, a c
   f.commit("another test command");
   putLock(f, first);
   f.commit("put back");
-  assert.deepEqual(verify(f.root, "s1").found, ["the lock changed after the plan commit"]);
+  assert.deepEqual(v(f).found, ["the lock changed after the plan commit"]);
   f.git("reset", "-q", "--hard", "HEAD~2");
   putLock(f, { ...first, testsAtLock: { exit: 0, output: "all good" } });
-  assert.deepEqual(verify(f.root, "s1").found, ["the lock changed after the plan commit"]);
+  assert.deepEqual(v(f).found, ["the lock changed after the plan commit"]);
   putLock(f, first);
   f.git("rm", "-q", LOCK);
   f.commit("no lock");
@@ -211,44 +190,32 @@ test("lock chain: a fixed field changed and put back, testsAtLock rewritten, a c
 }, { tests: "echo broken; exit 1" }));
 
 test("test line: the paths on the first 5 lines; the lock holds each file; a change or a removal is tamper", () => withRepo((f) => {
-  assert.deepEqual(testNames("// level: test\n// test: test/a.test.mjs\n//test:  lib/b_test.py  \nx\n# test: c.sh\n// test: late.mjs\n"), ["test/a.test.mjs", "lib/b_test.py", "c.sh"]);
+  assert.deepEqual(testNames("// x\n// test: test/a.test.mjs\n//test:  lib/b_test.py  \nx\n# test: c.sh\n// test: late.mjs\n"), ["test/a.test.mjs", "lib/b_test.py", "c.sh"]);
   assert.deepEqual(testNames("// the test: no\nconst test = 1;\n"), []);
-  const T = "test/app.test.mjs";
-  f.put(T, "// the test\n");
-  f.put("early.txt", "early\n");
+  f.put({ [T]: "// the test\n", "early.txt": "early\n" });
   f.commit("the test file and early work");
-  f.put("acceptance/s1/REQUEST.md", "r\n");
-  f.put("acceptance/s1/1-app.mjs", body(`// test: ./${T}`));
-  f.put("acceptance/s1/2-plain.mjs", body("// no test line"));
-  const l = f.onus("lock", "s1", "--no-tests");
-  assert.match(l.all, new RegExp(`Commit acceptance/s1/ and ${T} alone, before any work\\.`));
+  draft(f, { "1-app.mjs": body(`// test: ./${T}`), "2-plain.mjs": body("// no test line") });
+  assert.match(f.expect(0, "lock", "s1", "--no-tests").all, new RegExp(`Commit acceptance/s1/ and ${T} alone, before any work\\.`));
   assert.deepEqual(f.lockOf().checks.map((c) => c.testFiles), [{ [T]: sha("// the test\n") }, undefined]);
   f.commit("plan: s1");
   f.put("app.txt", "hello\n");
   f.commit("work");
-  const r = verify(f.root, "s1", { base: "main" });
-  assert.deepEqual(r.found, ["work before the plan commit: early.txt"], "a named file before the plan commit is not work");
-  assert.match(verify(f.root, "s1").report, new RegExp(`Test files that the lock holds: \`${T}\` \\(1-app\\.mjs\\)`));
+  assert.deepEqual(v(f, { base: "main" }).found, ["work before the plan commit: early.txt"], "a named file before the plan commit is not work");
+  assert.match(v(f).report, new RegExp(`Test files that the lock holds: \`${T}\` \\(1-app\\.mjs\\)`));
   f.put(T, "// changed\n");
-  const v = f.onus("verify", "s1");
-  assert.equal(v.code, EXIT.tamper);
-  assert.ok(v.out.includes(`- tamper: changed: ${T} (the test file that 1-app.mjs names)`), v.out);
+  assert.ok(f.expect(EXIT.tamper, "verify", "s1").out.includes(`- tamper: changed: ${T} (the test file that 1-app.mjs names)`));
   rmSync(join(f.root, T));
-  assert.ok(verify(f.root, "s1").found.includes(`deleted: ${T} (the test file that 1-app.mjs names)`));
+  assert.ok(v(f).found.includes(`deleted: ${T} (the test file that 1-app.mjs names)`));
 }));
 
 test("test line: lock refuses a file that is not there, out of the repository or in acceptance/, before any check runs", () => withRepo((f) => {
   const out = realpathSync(mkdtempSync(join(tmpdir(), "onus-out-")));
   writeFileSync(join(out, "x.test.mjs"), "x\n");
-  f.put("acceptance/s1/REQUEST.md", "r\n");
-  f.put("acceptance/s1/helper.mjs", "// helper\n");
+  draft(f, { "helper.mjs": "// helper\n" });
   f.put("test/.keep", "");
-  const marks = `import { writeFileSync } from "node:fs";\nwriteFileSync("ran.txt", "ran");`;
   for (const [path, why] of [["test/none.test.mjs", "is not there"], ["test", "is not there"], [join(out, "x.test.mjs"), "is not in the repository"], ["../x.test.mjs", "is not in the repository"], ["acceptance/s1/helper.mjs", "is in acceptance/"], ["", "is not in the repository"]]) {
-    f.put("acceptance/s1/1-app.mjs", body(`// test: ${path}\n${marks}`));
-    const r = f.onus("lock", "s1", "--no-tests");
-    assert.equal(r.code, 1, r.all);
-    assert.ok(r.all.includes(`onus: 1-app.mjs is refused: its test file ${path || "(no path)"} ${why}.`), r.all);
+    f.put("acceptance/s1/1-app.mjs", body(`// test: ${path}\nimport { writeFileSync } from "node:fs";\nwriteFileSync("ran.txt", "ran");`));
+    assert.ok(f.expect(1, "lock", "s1", "--no-tests").all.includes(`onus: 1-app.mjs is refused: its test file ${path || "(no path)"} ${why}.`), path);
     assert.throws(() => lock(f.root, "s1"), /is refused: its test file/);
     assert.ok(!existsSync(join(f.root, LOCK)) && !existsSync(join(f.root, "ran.txt")), "no lock, and no check ran");
   }
@@ -256,40 +223,31 @@ test("test line: lock refuses a file that is not there, out of the repository or
 }));
 
 test("test line: a file in the plan commit that no check names is work; --add holds the file of the new check, and refuses other content", () => withRepo((f) => {
-  const T = "test/app.test.mjs";
-  f.put(T, "// one\n");
-  f.put("test/more.test.mjs", "// more\n");
+  f.put({ [T]: "// one\n", "test/more.test.mjs": "// more\n" });
   plan(f, { "1-app.mjs": body(`// test: ${T}`) });
   f.put("acceptance/s1/2-more.mjs", body("// test: test/more.test.mjs", "more"));
   addCheck(f.root, "s1", "2-more.mjs");
   assert.deepEqual(f.lockOf().added[0].testFiles, { "test/more.test.mjs": sha("// more\n") });
-  assert.deepEqual(verify(f.root, "s1").found, ["the plan commit holds work: test/more.test.mjs"]);
-  f.put(T, "// other\n");
-  f.put("acceptance/s1/3-again.mjs", body(`// test: ${T}`, "again"));
+  assert.deepEqual(v(f).found, ["the plan commit holds work: test/more.test.mjs"]);
+  f.put({ [T]: "// other\n", "acceptance/s1/3-again.mjs": body(`// test: ${T}`, "again") });
   const before = f.get(LOCK);
-  const r = f.onus("lock", "s1", "--add", "3-again.mjs");
-  assert.equal(r.code, 1);
-  assert.ok(r.all.includes(`3-again.mjs is refused: its test file ${T} has other content in the lock (1-app.mjs names it).`), r.all);
+  assert.ok(f.expect(1, "lock", "s1", "--add", "3-again.mjs").all.includes(`3-again.mjs is refused: its test file ${T} has other content in the lock (1-app.mjs names it).`));
   assert.equal(f.get(LOCK), before);
 }));
 
 test("test line: a lock of before the rule (no testFiles in the lock) stays valid", () => withRepo((f) => {
-  const T = "test/app.test.mjs";
   f.put(T, "// one\n");
   f.commit("a test file");
   f.git("branch", "-f", "main");
-  f.put("acceptance/s1/REQUEST.md", "r\n");
-  f.put("acceptance/s1/1-app.mjs", body(`// test: ${T}`));
+  draft(f, { "1-app.mjs": body(`// test: ${T}`) });
   lock(f.root, "s1");
   const l = f.lockOf();
   delete l.checks[0].testFiles;
   putLock(f, l);
   f.commit("plan: s1");
-  f.put("app.txt", "hello\n");
-  f.put(T, "// changed by the work\n");
+  f.put({ "app.txt": "hello\n", [T]: "// changed by the work\n" });
   f.commit("work");
-  const r = verify(f.root, "s1", { base: "main" });
-  assert.deepEqual([r.result, r.found], ["pass", []]);
+  assert.deepEqual([v(f, { base: "main" }).result, v(f, { base: "main" }).found], ["pass", []]);
 }));
 
 test("checkPlace: the cwd and the env of the first 5 lines; a cwd out of the repository is a fault", () => withRepo((f) => {
@@ -304,47 +262,44 @@ test("checkPlace: the cwd and the env of the first 5 lines; a cwd out of the rep
   f.commit("lib");
   plan(f, { "1-here.sh": "# cwd: lib\n# env: WORD=$ONUS_ROOT\ntest -f x.txt && grep -q hello \"$WORD/app.txt\" && echo here\n" });
   f.put("app.txt", "hello\n");
-  assert.equal(verify(f.root, "s1").exit, EXIT.pass);
+  assert.equal(v(f).exit, EXIT.pass);
 }));
 
 const DJANGO = "tests/staticfiles_tests/apps/test/static/test/⊗.txt", QUOTE = 'tests/data/say "hi".txt';
 test("paths that git quotes: verify passes, and a deleted or marked test file is named by its real path", () => withRepo((f) => {
   f.git("config", "core.quotePath", "true");
-  for (const p of [DJANGO, QUOTE, "tests/données/café.test.mjs"]) f.put(p, "data\n");
+  f.put({ [DJANGO]: "data\n", [QUOTE]: "data\n", "tests/données/café.test.mjs": "data\n" });
   f.commit("odd files");
   assert.match(f.git("ls-files"), /\\342\\212\\227/);
   assert.ok(gitPaths(f.root, "ls-files", "tests").includes(DJANGO));
   plan(f, { "1-hello.mjs": body("// says hello") });
   f.put("app.txt", "hello\n");
   f.commit("work");
-  const tampers = () => { const v = f.onus("verify", "s1"); return { code: v.code, lines: v.out.split("\n").filter((x) => x.startsWith("- tamper: ")) }; };
-  assert.deepEqual(tampers(), { code: 0, lines: [] });
+  const tampers = (code) => f.expect(code, "verify", "s1").out.split("\n").filter((x) => x.startsWith("- tamper: "));
+  assert.deepEqual(tampers(0), []);
   for (const gone of [DJANGO, QUOTE]) {
     f.git("rm", "-q", "--", gone);
     f.commit("delete");
-    assert.deepEqual(tampers(), { code: 2, lines: [`- tamper: test file deleted: ${gone}`] });
+    assert.deepEqual(tampers(2), [`- tamper: test file deleted: ${gone}`]);
     f.git("reset", "-q", "--hard", "HEAD~1");
   }
   const file = 'tests/données/"q" ⊗.test.mjs', mark = [".", "skip"].join(""); // not whole here: this file holds no mark
   f.put(file, `it${mark}('x', () => {});\n`);
   f.commit("mark");
-  assert.deepEqual(tampers().lines, [`- tamper: test mark added: ${file} (${mark})`]);
+  assert.deepEqual(tampers(2), [`- tamper: test mark added: ${file} (${mark})`]);
   assert.equal(unquote('"b/tests/\\342\\212\\227 say \\"hi\\"\\t.txt"'), 'b/tests/⊗ say "hi"\t.txt');
   assert.equal(unquote("b/tests/with space.txt\t"), "b/tests/with space.txt");
 }));
 
 test("the command line: the exit codes, and main through a symbolic link to its folder (#249)", () => locked((f) => {
-  assert.equal(f.onus("verify", "s1").code, EXIT.fail);
+  f.expect(EXIT.fail, "verify", "s1");
   f.put("app.txt", "hello\n");
-  const pass = f.onus("verify", "s1");
-  assert.equal(pass.code, EXIT.pass);
-  assert.match(pass.out, /^## onus verify s1: pass$/m);
+  assert.match(f.expect(EXIT.pass, "verify", "s1").out, /^## onus verify s1: pass$/m);
   f.put("acceptance/s1/1-hello.sh", 'echo "fine"\n');
-  assert.equal(f.onus("verify", "s1").code, EXIT.tamper);
-  const link = join(f.root, "..", `${f.root.split("/").pop()}-link`);
+  f.expect(EXIT.tamper, "verify", "s1");
+  const link = join(f.root, "..", `${f.root.split("/").pop()}-link`), cli = (path) => spawnSync(process.execPath, [path, "--version"], { encoding: "utf8", env: ENV });
   symlinkSync(join(CLI, ".."), link, "dir");
-  const real = spawnSync(process.execPath, [CLI, "--version"], { encoding: "utf8", env: ENV });
-  const linked = spawnSync(process.execPath, [join(link, "onus.mjs"), "--version"], { encoding: "utf8", env: ENV });
+  const [real, linked] = [cli(CLI), cli(join(link, "onus.mjs"))];
   rmSync(link);
   assert.match(real.stderr, /^onus: /);
   assert.deepEqual([linked.status, linked.stderr], [real.status, real.stderr]);
