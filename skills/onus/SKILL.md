@@ -66,7 +66,7 @@ part: make each open choice, and write it with its reason in the PR.
   `- not verified: <sentence>` when its check cannot see the real thing,
   for example a text check on a rule about a hosted service.
 
-## The limit, and the options
+## The limit, and the full method
 
 The session that writes the checks also does the work, so a check can share a mistake with the
 work. The lock proves that the checks came first and did not change; `onus ci` proves it again
@@ -74,4 +74,3 @@ where the session cannot edit it.
 
 - `lead`: the full method. A subagent with no context from the work writes the checks, and
   the lead does the work. With a writer subagent too, it cost 4 to 6 times more. Use it only when a person asks for it.
-- `spec`: the survey before a large project. `petition`: report a problem with Onus.

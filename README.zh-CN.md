@@ -35,7 +35,6 @@ A change to a named test file after the lock, or its removal, is tamper in onus 
 
 ```text
 **pass** · 6 of 6 checks pass · head 6b59821 · plan b5290ff · lock 8f142ca38bea
-Levels, stated by the author (no script sees if a check drives the real thing): 5 surface, 0 test, 1 structure.
 ```
 
 紧接在结果下面、排在其他内容之前的，是这些检查证明不了的事。原文有五行，这里摘两行：
@@ -97,11 +96,9 @@ flowchart TD
 | Skill | 作用 |
 | --- | --- |
 | `onus` | 核心：同一个会话写检查、锁定、实现、验证，不用子 agent。 |
-| `lead` | `lead` 是完整的方法，只在你要求时使用：由一个上下文隔开的 author（子 agent）写检查，主会话自己干活。只有你要求、或者一个 sprint 里有多个需求时，才另起 writer 子 agent。带有新功能、修 bug、评判 diff、多 PR sprint 的 workflow，以及 `refactor`、`root-cause` 等做法。 |
-| `spec` | 大项目开始前的调研：最多问 8 个问题，结果写进 `acceptance/SPEC.md`。 |
-| `petition` | Onus 本身碍事时，帮你起草一份问题报告。 |
+| `lead` | `lead` 是完整的方法，只在你要求时使用：由一个上下文隔开的 author（子 agent）写检查，主会话自己干活。只有你要求、或者一个 sprint 里有多个需求时，才另起 writer 子 agent。 |
 
-各条命令、参数和 workflow 见[参考文档](docs/reference.md)（英文）。
+各条命令和参数见[参考文档](docs/reference.md)（英文）。
 
 ## 证明了什么，没证明什么
 
@@ -116,13 +113,13 @@ flowchart TD
 
 | Agent | 安装方式 | 状态 |
 | --- | --- | --- |
-| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 在用：这个仓库就是这样开发的。agent 之外的循环 `onus run` 做过一次[试运行](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md)（Claude Code 2.1.323，2026-12-07）。 |
+| Claude Code | [快速开始](#快速开始)里的两条 `/plugin` 命令 | 在用：这个仓库就是这样开发的。 |
 | Claude（Cowork） | 把 `daiyanze/Onus` 添加为插件市场，或上传 `onus.plugin`（`npm run plugin`） | 未试过。 |
 | Codex、Pi | 把 `skills/`、`scripts/` 和 `hooks/` 复制到你的项目里 | 未在真机上试过。Stop hook 是为 Claude Code 插件写的。 |
 
 ## 文档
 
-- [参考文档](docs/reference.md)（英文）：各条命令及其参数、workflow、CI 关卡的配置、`onus run` 支持的 runtime、版本。
+- [参考文档](docs/reference.md)（英文）：各条命令及其参数、CI 关卡的配置、版本。
 - [`skills/`](skills)：各个 skill，也就是 agent 实际读到的内容。
 - [`evidence/`](evidence) 和 [`acceptance/`](acceptance)：这个仓库里每项工作的证据和锁定的检查。
 - 旧材料（bench、`VALIDATION.md`、计划文档、旧 sprint 的证据）已于 2026-12-11 删除，保留在提交 [`b238fe2`](https://github.com/daiyanze/Onus/tree/b238fe2)。

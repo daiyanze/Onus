@@ -1,20 +1,14 @@
 // Onus, beside the core: the gate of a pull request and the additions.
-// scripts/onus.mjs hands the command line to `main` here. `onus examine`, `onus tokens` and `onus brief` are in
-// onus-lead.mjs: `main` loads that file only for these commands.
+// scripts/onus.mjs hands the command line to `main` here.
 //
 //   onus ci --base <ref> [--memory <dir>] [--require-sprint] [--setup "<command>"]   verify each sprint the pull request touches, with no check on a line of acceptance/RETIRED.md (a check file, or a whole sprint); the memory keeps each lock it saw; the setup runs in each clean copy (onus-probe.mjs)
 //   onus probe <sprint> | --base <ref> [--setup "<command>"] [--blocks]  the files (and with --blocks the paragraphs) of the work that no check depends on (onus-probe.mjs); exit 0
 //   onus lock <sprint> --confirm | --confirmed "<words>"      the person sees the list of the checks one time and agrees, before the plan commit; verify and ci read the confirmation at the plan commit
-//   onus spec                                                  check acceptance/SPEC.md, the spec survey's result
-//   onus lock <sprint> --workflow <name>                      the rules of a project's own workflow in a lock (the fallback no-fit); verify reads them at the plan commit
-//   onus workflow <file>                                       check a workflow file (five parts) or an approach file (five parts, and its `Uses` line)
-//   onus note <file>                                           check a sprint note: its length, its parts, its evidence
 import { spawnSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { EXIT, NO_PROGRESS, Stop, flag, git, gitPaths, isTest, lines, runCheck, sprintDir, tail, tryGit, tryPaths, verify } from "./onus.mjs";
 /** The paths that `git status` names (changed, staged, not tracked), both paths of a move; none when git fails. */
 export function statusPaths(root) {
@@ -101,19 +95,6 @@ export function passedBefore(root, sprint, { state, id }) {
 export const stateLine = (state) => `Work state (git tree): \`${state ?? "none"}\``;
 
 /**
- * The session id of a sprint for `onus run` ($ONUS_SESSION): a UUID in `onus-session-<sprint>` of the git folder, where
- * no commit takes it. With no id there, one is made now (`fresh`: the start command); with one, the continue command.
- */
-export function session(root, sprint) {
-  const path = resolve(root, git(root, "rev-parse", "--git-path", `onus-session-${sprint}`));
-  const id = existsSync(path) ? readFileSync(path, "utf8").trim() : "";
-  if (id) return { path, id, fresh: false };
-  const made = randomUUID();
-  writeFileSync(path, `${made}\n`);
-  return { path, id: made, fresh: true };
-}
-
-/**
  * Why `onus lock` refuses the run of a check (`runCheck`), or null. A check fails only when it ends by itself with an
  * exit code that is not 0: a timeout, a check that cannot start, a signal, and exit 0 with no output prove nothing.
  */
@@ -145,25 +126,6 @@ export function runTests(root, command, timeoutMs) {
  */
 export function runTimes(rows, tests) {
   return { ms: { checks: Object.fromEntries(rows.map((r) => [r.file, r.ms])), ...(tests ? { tests: tests.ms } : {}) } };
-}
-
-const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
-
-/**
- * The time lines of `onus tokens`, from the run log lines of a sprint: the count of runs and their seconds (each
- * run: its checks and its test command), then the three slowest checks by their mean time in a run. A line with no
- * times (an old line) counts as a run with no seconds.
- */
-export function runTimeLines(runs) {
-  const timed = runs.filter((r) => r.ms && typeof r.ms === "object");
-  const each = timed.map((r) => Object.values(r.ms.checks ?? {}).reduce((t, ms) => t + ms, 0) + (r.ms.tests ?? 0));
-  const all = each.reduce((t, ms) => t + ms, 0);
-  const count = `Verify runs in the run log: ${runs.length}${timed.length === runs.length ? "" : `, ${timed.length} with times`}`;
-  const by = new Map();
-  for (const r of timed) for (const [file, ms] of Object.entries(r.ms.checks ?? {})) by.set(file, [...(by.get(file) ?? []), ms]);
-  const slow = [...by].map(([file, t]) => [file, t.reduce((a, b) => a + b, 0) / t.length]).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return [timed.length ? `${count}; ${secs(all)} in all (${each.map(secs).join(", ")})` : count,
-    `Slowest checks (mean time in one verify): ${slow.length ? slow.map(([f, ms]) => `${f} ${secs(ms)}`).join(", ") : "none with times"}`];
 }
 
 /**
@@ -198,6 +160,7 @@ function firstLock(root, sprint) {
   return chain ? { plan: chain.plan, rel: chain.rel, id: chain.versions[0].id } : null;
 }
 
+// approach: a field of older locks (the removed `lock --approach`); it stays fixed, as before.
 const fixedFields = (l) => JSON.stringify([l.request, l.tests, l.testsAtLock, l.checks, l.removes, l.approach, l.workflow, l.confirm]);
 
 /**
@@ -257,9 +220,9 @@ function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
     git(root, "worktree", "add", "--detach", "--force", dir, first.plan);
     const fault = setup ? (probe ? probe.setupFault(dir, root, setup, timeoutMs) : NO_PROBE) : null;
     if (fault) return { faults: [], refused: [], setup: fault };
-    const { checks, approach } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
-    // A kept check (`lock --keep`) is the one that must pass there; each other check must fail there. A run that
-    // `refusal` names proves nothing, kept or not: it is not tamper and not a proof, and the sprint is fail.
+    const { checks } = JSON.parse(git(root, "show", `${first.plan}:${first.rel}`));
+    // Each check must fail there; a kept check of an older lock (`keep: true`, the removed `lock --keep`) must pass there.
+    // A run that `refusal` names proves nothing: it is not tamper and not a proof, and the sprint is fail.
     // A voided check (`lock --void`) runs here neither. Each replacement must fail here too, with the sprint folder as the work tree has it.
     const head = JSON.parse(readFileSync(join(root, first.rel), "utf8")), voided = voidsOf(head).map((v) => v.file);
     const runs = checks.filter((c) => !skip.includes(c.file) && !voided.includes(c.file)).map((c) => ({ ...c, run: runCheck(dir, `${sprintDir(sprint)}/${c.file}`, timeoutMs) }));
@@ -268,7 +231,7 @@ function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
     runs.push(...replacements.map((file) => ({ file, replacement: true, run: runCheck(dir, `${sprintDir(sprint)}/${file}`, timeoutMs) })));
     const refused = runs.filter((c) => refusal(c.run)).map((c) => `${REFUSED_AT_PLAN}: ${c.file} (${refusal(c.run)})`);
     const wrong = runs.filter((c) => !refusal(c.run) && c.run.pass !== Boolean(c.keep));
-    return { faults: [...keepFaults(approach, checks.map((c) => c.file), checks.filter((c) => c.keep).map((c) => c.file)), ...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `${c.replacement ? "a replacement " : ""}passes at the plan commit: ${c.file}`))], refused, setup: null };
+    return { faults: [...wrong.map((c) => (c.keep ? `a kept check fails at the plan commit: ${c.file}` : `${c.replacement ? "a replacement " : ""}passes at the plan commit: ${c.file}`))], refused, setup: null };
   } finally {
     tryGit(root, "worktree", "remove", "--force", dir);
     rmSync(dir, { recursive: true, force: true });
@@ -278,60 +241,9 @@ function provePlan(root, sprint, first, timeoutMs, setup = null, skip = []) {
 /** The words of the line of `onus ci` for a check whose run in the copy of the plan commit proves nothing. */
 export const REFUSED_AT_PLAN = "proves nothing at the plan commit";
 
-/** The approach whose behaviour checks pass before the work. No other approach takes `--keep`. */
-export const KEEP_APPROACH = "refactor";
-
-/**
- * The faults of the kept checks of a lock (`onus lock --keep <file>`). `checks` and `kept` are file names. A kept
- * check passes at the plan commit, so it proves nothing by a fail: only a refactor has them, each is a check of
- * the sprint, and one check must still fail before the work (guarantee 1).
- */
-export function keepFaults(approach, checks, kept) {
-  if (!kept.length) return [];
-  const faults = approach === KEEP_APPROACH ? [] : [`--keep is for the approach ${KEEP_APPROACH} only (this lock: ${approach ?? "no approach"}). A check must fail before the work.`];
-  for (const f of kept) if (!checks.includes(f)) faults.push(`--keep ${f}: not a check of the sprint`);
-  if (checks.every((f) => kept.includes(f))) faults.push("each check is kept. One check must fail before the work.");
-  return faults;
-}
-
-/** `onus lock <sprint> --keep <file>`: stop before the lock when a rule of the kept checks does not hold. */
-export function keepRules(root, sprint, { approach = null, keep = [], add = null } = {}) {
-  if (add) throw new Stop("--keep is for the first lock. A check that --add brings must fail now.");
-  const dir = join(root, sprintDir(sprint));
-  const checks = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d+-/.test(f)) : [];
-  const faults = keepFaults(approach, checks, keep);
-  if (faults.length) throw new Stop(faults.join("\n"));
-}
-
-/** The file of a project's own workflow. `onus lock --workflow <name>` names it when no workflow fits (the fallback no-fit). */
-export const workflowPath = (name) => `.onus/workflows/${name}.md`;
-
-/** The faults of a project's own workflow that a lock names: those of `onus workflow`, and a copy of TEMPLATE.md with nothing filled in. */
-export function ownWorkflowFaults(text) {
-  return [...workflowFaults(text), ...(/^# Workflow: <name>\s*$/m.test(text) ? ["it is still the template: give it a name and fill its five parts"] : [])];
-}
-
-/** `onus lock <sprint> --workflow <name>`: stop before the lock when the file is not there, or when `onus workflow` refuses it. */
-export function workflowRules(root, name, add = null) {
-  if (add) throw new Stop("--workflow is for the first lock. The lock names its workflow one time.");
-  if (!/^[\w-]+$/.test(name)) throw new Stop(`--workflow ${name}: give the name of the file, with no folder and no .md`);
-  const file = join(root, workflowPath(name));
-  if (!existsSync(file)) throw new Stop(`no ${workflowPath(name)}. Copy workflows/TEMPLATE.md there and fill its five parts; --workflow is for a project's own workflow.`);
-  const faults = ownWorkflowFaults(readFileSync(file, "utf8"));
-  if (faults.length) throw new Stop(`onus workflow refuses ${workflowPath(name)}:\n${faults.join("\n")}`);
-}
-
-/** The rules of `onus lock` that live beside the core: the kept checks, the named workflow and the levels. */
-export function lockRules(root, sprint, { approach = null, keep = [], add = null, workflow = null } = {}) {
-  if (keep.length) keepRules(root, sprint, { approach, keep, add });
-  if (workflow) workflowRules(root, workflow, add);
-  levelRules(root, sprint, add);
-  testFileRules(root, sprint, add);
-}
-
-/** The three levels of a check: the three proofs of the author's brief. The level is a claim of the author, locked with the check. */
+/** The three levels of a check, the strongest first. A replacement (`lock --void --replace`) states the level of the voided check or a stronger one. */
 export const LEVELS = ["surface", "test", "structure"];
-/** The lines of a check in which it states its level. */
+/** The lines of a check in which it states its level, its cwd, its env and its test files. */
 export const LEVEL_LINES = 5;
 
 /** The word that a check states as its level in its first lines (`// level: <level>`, or `# level: <level>`), or null. */
@@ -366,53 +278,6 @@ export function checkPlace(root, file) {
 const levelWord = (path) => (existsSync(path) ? statedLevel(readFileSync(path, "utf8")) : null);
 /** The level of a check file, or null when it states none or a word that is not a level. */
 export const levelOf = (path) => { const w = levelWord(path); return LEVELS.includes(w) ? w : null; };
-
-/**
- * `onus lock`: a lock states levels when any of its checks states a level (a level line, with a level or another
- * word). Then each new check must state one of the three levels: stop before the lock, with a line for each
- * check that does not. With `add`, the lock's checks and the new one decide; else the checks of the sprint. A
- * lock in which no check states a level is a lock of before this rule: it is taken as before, and stays valid.
- */
-export function levelRules(root, sprint, add = null) {
-  const dir = join(root, sprintDir(sprint));
-  if (!existsSync(dir)) return;
-  const lockFile = join(dir, "LOCK.json");
-  if (!add && existsSync(lockFile)) return;
-  const all = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && /^\d+-/.test(e.name)).map((e) => e.name);
-  const name = add?.split("/").pop();
-  const locked = add && existsSync(lockFile) ? (({ checks = [], added = [] }) => [...checks, ...added].map((c) => c.file))(JSON.parse(readFileSync(lockFile, "utf8"))) : [];
-  const fresh = add ? [name].filter((f) => all.includes(f)) : all;
-  if (![...locked, ...fresh].some((f) => levelWord(join(dir, f)) !== null)) return;
-  const faults = fresh.filter((f) => !levelOf(join(dir, f))).map((f) => {
-    const w = levelWord(join(dir, f));
-    return `${f} is refused: ${w === null ? "it states no level" : `"${w}" is not a level`}, and this lock states levels. In its first ${LEVEL_LINES} lines, a check states one level: "// level: surface", "test" or "structure" ("#" in a shell or Python check).`;
-  });
-  if (faults.length) throw new Stop(faults.join("\n"));
-}
-
-/**
- * The lines of the evidence next to the result line: the count of each level, as the author stated it, and a line
- * when each check is a `structure` check. When no check states a level (a lock of before the rule), a line says so.
- */
-export function levelLines(root, sprint, files) {
-  const levels = files.map((f) => levelOf(join(root, sprintDir(sprint), f)));
-  if (!levels.some(Boolean)) return ["Levels: no level is stated by the checks (a lock of before the level rule)."];
-  const none = levels.filter((l) => !l).length;
-  const counts = LEVELS.map((l) => `${levels.filter((x) => x === l).length} ${l}`).join(", ");
-  return [`Levels, stated by the author (no script sees if a check drives the real thing): ${counts}${none ? `; ${none} locked before the rule have none` : ""}.`,
-    ...(levels.every((l) => l === "structure") ? ["Each check is a structure check: no check drives the real surface or runs a behaviour test."] : [])];
-}
-
-/**
- * For `onus verify`: the faults of the workflow that the lock names, read from the plan commit. The file must be
- * in that commit, and `onus workflow` must accept it as it is there: a file that the work brings or mends is late.
- */
-export function planWorkflowFaults(root, plan, name) {
-  if (!name) return [];
-  const text = plan ? tryGit(root, "show", `${plan}:${workflowPath(name)}`) : null;
-  if (text === null) return [`workflow ${name}: ${workflowPath(name)} is not in the plan commit`];
-  return ownWorkflowFaults(text).map((f) => `workflow ${name}: the file of the plan commit: ${f}`);
-}
 
 /**
  * The work before the plan commit (`onus verify --base`): each file outside acceptance/ that differs from the common
@@ -511,125 +376,10 @@ export function ci(root, { base, memory = null, requireSprint = false, setup = n
     for (const line of [...r.found, ...early, ...(foreign ? [FOREIGN_LOCK] : []), ...tested.tamper].map((f) => `tamper: ${f}`).concat(r.failing.map((f) => `FAIL ${f}`), [proof.setup, ...proof.refused, tested.setup].filter(Boolean).map((f) => `FAIL ${f}`), tested.notes)) say(`  ${line}`);
     return result;
   });
-  // A sprint note that the pull request changes must be a good note.
-  for (const f of changed.filter((c) => /^notes\/[^/]+\.md$/.test(c) && existsSync(join(root, c)))) {
-    const text = readFileSync(join(root, f), "utf8");
-    if (!NOTE_PARTS.some((l) => text.includes(`**${l}`))) continue; // a file in notes/ that is not a sprint note
-    const faults = noteFaults(root, text);
-    say(`ci: ${f}: ${faults.length ? "fail" : "pass"}`);
-    for (const line of faults) say(`  FAIL ${line}`);
-    if (faults.length) results.push("fail");
-  }
   // With --require-sprint, a pull request that changes more than documents must bring a sprint.
   if (requireSprint && !sprints.length && !changed.every((f) => /\.md$|^docs\//.test(f))) results.push("fail");
   const result = ["tamper", "fail", "blocked"].find((x) => results.includes(x)) ?? "pass";
   return { result, exit: EXIT[result], sprints };
-}
-
-const count = (text) => text.trimEnd().split("\n").length;
-/** Faults in the order of parts: `at` gives the line index of each label, or -1. */
-function partFaults(labels, at, optional = []) {
-  const faults = labels.filter((l, i) => at[i] < 0 && !optional.includes(l)).map((l) => `no part ${l}`);
-  const there = labels.filter((_, i) => at[i] >= 0);
-  const wrong = there.find((l, i) => i > 0 && at[labels.indexOf(l)] < at[labels.indexOf(there[i - 1])]);
-  if (wrong) faults.push(`the parts are not in order: ${wrong} is before ${there[there.indexOf(wrong) - 1]}`);
-  return faults;
-}
-
-export const NOTE_PARTS = ["Adds", "Why this shape", "Ideas", "Choices", "Try it", "Evidence", "Not done", "Protected files"];
-
-/** The faults of a sprint note (`notes/<name>.md`, the body of the sprint's one PR). Empty when it is good. */
-export function noteFaults(root, text) {
-  const rows = text.split("\n");
-  const at = NOTE_PARTS.map((l) => rows.findIndex((r) => r.startsWith(`**${l}`)));
-  const faults = partFaults(NOTE_PARTS, at, ["Protected files"]);
-  if (count(text) > 40) faults.unshift(`${count(text)} lines: a note is 40 lines at most`);
-  const start = at[NOTE_PARTS.indexOf("Ideas")];
-  if (start >= 0) {
-    const end = Math.min(...at.filter((i) => i > start), rows.length);
-    const ideas = rows.slice(start + 1, end).filter((r) => r.startsWith("- ")).length;
-    if (ideas > 3) faults.push(`${ideas} ideas: 3 at most`);
-  }
-  for (const f of new Set(text.match(/evidence\/[\w.-]+\.md/g) ?? [])) if (!existsSync(join(root, f))) faults.push(`${f} is not in the repository`);
-  return faults;
-}
-
-const SPEC_PARTS = ["Direction", "Core problems", "Non-goals", "Done looks like", "Areas"];
-const STATES = ["decided", "left to the model", "later"];
-
-/** The faults of `acceptance/SPEC.md`: its length, its five parts, a state for each area, a check file for each scene. */
-export function specFaults(root, text) {
-  const rows = text.split("\n");
-  const at = SPEC_PARTS.map((l) => rows.findIndex((r) => r.trim().toLowerCase() === `## ${l.toLowerCase()}`));
-  const faults = partFaults(SPEC_PARTS, at);
-  if (count(text) > 50) faults.unshift(`${count(text)} lines: a spec is 50 lines at most`);
-  const table = at[4] < 0 ? [] : rows.slice(at[4] + 1).filter((r) => r.startsWith("|")).map((r) => r.split("|").slice(1, -1).map((c) => c.trim())).filter((c) => !/^-+$/.test(c[0]) && !/^area$/i.test(c[0]));
-  for (const [area, state = "", third = ""] of table) {
-    if (!state) faults.push(`area ${area}: no state (decided, left to the model, or later)`);
-    else if (!STATES.includes(state.toLowerCase())) faults.push(`area ${area}: the state \`${state}\` is not decided, left to the model or later`);
-    else if (state.toLowerCase() === "later" && !third) faults.push(`area ${area}: later names no sprint`);
-  }
-  if (at[4] >= 0 && table.length < 10) faults.push(`${table.length} areas in the table: each of the 10 areas needs a row`);
-  for (const f of new Set(text.match(/acceptance\/[\w.-]+\/\d+-[\w.-]+/g) ?? [])) if (!existsSync(join(root, f))) faults.push(`${f} is not there: each scene names a check that exists`);
-  return faults;
-}
-
-const WORKFLOW_PARTS = ["When", "Proof", "Steps", "Note", "Reply"];
-
-/** The faults of a workflow file (`skills/lead/workflows/<name>.md`, or a project's `.onus/workflows/<name>.md`). */
-export function workflowFaults(text) {
-  const rows = text.split("\n");
-  const at = WORKFLOW_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
-  const faults = partFaults(WORKFLOW_PARTS, at);
-  if (count(text) > 40) faults.unshift(`${count(text)} lines: a workflow is 40 lines at most`);
-  const part = (i) => (at[i] < 0 ? "" : rows.slice(at[i] + 1, Math.min(...at.filter((x) => x > at[i]), rows.length)).join("\n"));
-  if (at[1] >= 0 && !/\bfails?\b/i.test(part(1))) faults.push("Proof does not say when a check must fail");
-  if (at[2] >= 0 && !/^\s*\d+[.)]\s/m.test(part(2))) faults.push("Steps has no numbered step");
-  // Reply: the lines of the final report in the chat. Each line of text counts, a wrapped one too.
-  const reply = part(4).split("\n").filter((r) => r.trim());
-  if (at[4] >= 0 && reply.length > 6) faults.push(`Reply has ${reply.length} lines: 6 at most`);
-  if (at[4] >= 0 && !/\bresult\b/i.test(reply[0] ?? "")) faults.push("Reply does not start with the result: its first line names the result line of `onus verify`");
-  return faults;
-}
-
-const APPROACH_PARTS = ["When", "Steps", "Proof", "Do not", "Source"];
-/** A file is an approach when it is in an `approaches/` folder or its title says so. INDEX.md is not one. */
-export const isApproach = (file, text) => (/(^|\/)approaches\/[^/]+\.md$/.test(file) && !/(^|\/)INDEX\.md$/.test(file)) || /^# Approach\b/m.test(text);
-
-/** The faults of an approach file (`skills/lead/approaches/<name>.md`, or a project's `.onus/approaches/<name>.md`). */
-export function approachFaults(text) {
-  const rows = text.split("\n");
-  const at = APPROACH_PARTS.map((l) => rows.findIndex((r) => r.trim() === `## ${l}`));
-  const faults = partFaults(APPROACH_PARTS, at);
-  if (count(text) > 60) faults.unshift(`${count(text)} lines: an approach is 60 lines at most`);
-  const proof = at[2] < 0 ? "" : rows.slice(at[2] + 1, Math.min(...at.filter((x) => x > at[2]), rows.length)).join("\n");
-  if (at[2] >= 0 && !/\bfail(s|ed)?\b/i.test(proof)) faults.push("Proof names no check that can fail");
-  return faults;
-}
-
-const SHIPPED_APPROACHES = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "lead", "approaches");
-/** The names on each `Uses:` line of an approach file; one array for each such line. */
-const usesLines = (text) => text.split("\n").filter((r) => /^Uses:/.test(r)).map((r) => r.slice(5).split(",").map((n) => n.trim().replace(/^`|`$/g, "")).filter(Boolean));
-
-/**
- * The faults of the `Uses` line of an approach file in the project `root`: one line at most, 2 names at most, each
- * name in an index (the project's `.onus/approaches/INDEX.md`, then the shipped one), and one level: a named
- * approach has no `Uses` line of its own. `shipped` is the folder of the shipped approaches.
- */
-export function usesFaults(root, text, shipped = SHIPPED_APPROACHES) {
-  const found = usesLines(text);
-  if (!found.length) return [];
-  const faults = found.length > 1 ? [`${found.length} Uses lines: one at most`] : [];
-  const names = found[0];
-  if (names.length > 2) faults.push(`Uses has ${names.length} names: 2 at most`);
-  const dirs = [join(root, ".onus", "approaches"), shipped];
-  const indexed = new Set(dirs.map((d) => join(d, "INDEX.md")).filter((f) => existsSync(f)).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/^- `([^`]+)`:/gm)].map((m) => m[1])));
-  for (const name of names) {
-    if (!indexed.has(name)) { faults.push(`Uses names \`${name}\`, which is not in the approaches index`); continue; }
-    const file = dirs.map((d) => join(d, `${name}.md`)).find((f) => existsSync(f));
-    if (file && usesLines(readFileSync(file, "utf8")).length) faults.push(`Uses is one level at most: \`${name}\` has a Uses line of its own`);
-  }
-  return faults;
 }
 
 /** The lines of COVERAGE.md that say what no check proves: `- not covered: ...` and `- not verified: ...`. */
@@ -768,16 +518,7 @@ export function statusAll(root) {
   });
 }
 
-/** Commands of the method and the long tail: in onus-lead.mjs, beside this file. The gate works with no such file. */
-export const LEAD = ["examine", "tokens", "brief"];
-
 export function main(command, args, root, timeoutMs) {
-  if (LEAD.includes(command)) {
-    return import("./onus-lead.mjs").then((lead) => lead.main(command, args, root, timeoutMs), (e) => {
-      if (e.code === "ERR_MODULE_NOT_FOUND") throw new Stop(`onus ${command} needs scripts/onus-lead.mjs beside scripts/onus.mjs`);
-      throw e;
-    });
-  }
   if (command === "status") {
     const all = flag(args, "--all", false);
     if (args.length) throw new Stop("usage: onus status [--all]");
@@ -800,32 +541,6 @@ export function main(command, args, root, timeoutMs) {
     if (!base === !sprint) throw new Stop("usage: onus probe <sprint> | onus probe --base <ref> [--setup \"<command>\"] [--timeout <seconds>] [--blocks]");
     probe.probe(root, base ? touched(root, base).sprints : [sprint], { runCheck, setup, timeoutMs, blocks });
     return 0;
-  }
-  if (command === "spec") {
-    const file = join(root, "acceptance", "SPEC.md");
-    if (!existsSync(file)) throw new Stop("no acceptance/SPEC.md");
-    const faults = specFaults(root, readFileSync(file, "utf8"));
-    for (const f of faults) console.error(`spec: ${f}`);
-    if (!faults.length) console.log("spec: ok, acceptance/SPEC.md");
-    return faults.length ? 1 : 0;
-  }
-  if (command === "workflow") {
-    const [file] = args;
-    if (!file || !existsSync(file)) throw new Stop("usage: onus workflow <file>");
-    const text = readFileSync(file, "utf8");
-    const kind = isApproach(file, text) ? "approach" : "workflow";
-    const faults = kind === "approach" ? [...approachFaults(text), ...usesFaults(root, text)] : workflowFaults(text);
-    for (const f of faults) console.error(`${kind}: ${f}`);
-    if (!faults.length) console.log(`${kind}: ok, ${file}`);
-    return faults.length ? 1 : 0;
-  }
-  if (command === "note") {
-    const [file] = args;
-    if (!file || !existsSync(file)) throw new Stop("usage: onus note <file>");
-    const faults = noteFaults(root, readFileSync(file, "utf8"));
-    for (const f of faults) console.error(`note: ${f}`);
-    if (!faults.length) console.log(`note: ok, ${file}`);
-    return faults.length ? 1 : 0;
   }
   throw new Stop(`no command ${command}`);
 }
@@ -879,7 +594,7 @@ export function liveChecks(lock) {
   return [...lock.checks, ...(lock.added ?? []), ...replacements].filter((c) => !voided.has(c.file));
 }
 
-/** The part "Voided checks" of the evidence: one line for each void, or no line. `onus brief` shows its lines in "Look at these". */
+/** The part "Voided checks" of the evidence: one line for each void, or no line. */
 export function voidLines(lock) {
   const all = voidsOf(lock);
   return all.length ? ["## Voided checks", "", ...all.map((v) => `- voided ${v.file}: ${v.replace ? `replaced by ${v.replace}` : "no check replaces it"}; reason: ${v.reason}`), ""] : [];

@@ -6,11 +6,10 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-reporter=tap scripts/*.test.mjs",
-    "check": "node scripts/check-agent-files.mjs --skills skills && node scripts/check-version.mjs",
-    "plugin": "rm -f onus.plugin && zip -rq onus.plugin .claude-plugin/plugin.json skills hooks output-styles scripts/onus.mjs scripts/onus-more.mjs scripts/onus-probe.mjs scripts/onus-lead.mjs scripts/token-audit.mjs README.md README.zh-CN.md -x '*.DS_Store'"
+    "check": "node scripts/check-version.mjs",
+    "plugin": "rm -f onus.plugin && zip -rq onus.plugin .claude-plugin/plugin.json skills hooks output-styles scripts/onus.mjs scripts/onus-more.mjs scripts/onus-probe.mjs README.md README.zh-CN.md -x '*.DS_Store'"
   },
   "devDependencies": {
-    "markdown-it": "^14.0.0",
     "yaml": "^2.0.0"
   }
 }

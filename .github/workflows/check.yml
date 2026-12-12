@@ -22,7 +22,7 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - name: The check scripts' tests
         run: npm test
-      - name: This repository's skills pass the check
+      - name: The versions agree
         run: npm run check
       # Only for main: a sprint branch runs the checks of its own sprint (onus ci, the gate).
       - name: Each locked check of each sprint still passes
@@ -35,21 +35,3 @@ jobs:
             if grep -qF -- "- $f:" acceptance/RETIRED.md 2>/dev/null || grep -qF -- "- ${f%/*}/:" acceptance/RETIRED.md 2>/dev/null; then echo "SKIP $f (retired: acceptance/RETIRED.md)"; continue; fi
             node "$f" > /tmp/out.txt 2>&1 || { echo "FAIL $f"; cat /tmp/out.txt; exit 1; }
           done
-
-  # The same script with Bun's own YAML parser and no dependency installed.
-  bun:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun test scripts/check-agent-files.test.mjs
-      - run: bun scripts/check-agent-files.mjs --skills skills
-
-  # Bun with the yaml package present: the script must prefer yaml, Pi's parser.
-  bun-with-yaml:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-      - run: bun test scripts/check-agent-files.test.mjs

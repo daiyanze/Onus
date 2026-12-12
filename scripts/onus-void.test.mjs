@@ -1,6 +1,6 @@
 // `onus lock <sprint> --void <file> --reason "<text>" [--replace <file>]` (onus-more.mjs): a locked check with a wrong
 // assertion goes out of the run. Each rule of the void has a test here: the reason, the failing check, the
-// replacement (new, its level, it fails at the plan commit), the lock chain, verify, the evidence, brief and ci.
+// replacement (new, its level, it fails at the plan commit), the lock chain, verify, the evidence and ci.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -11,7 +11,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { lock, verify } from "./onus.mjs";
 import { chainFaults, ci, levelFault, liveChecks, voidCheck, voidLines } from "./onus-more.mjs";
-import { brief } from "./onus-lead.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "onus.mjs");
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && !k.startsWith("ONUS_")));
@@ -132,7 +131,7 @@ test("--void: the lock chain keeps each void; removing or changing one is tamper
   } finally { f.done(); }
 });
 
-test("--void: verify does not run or count a voided check; the evidence and brief list each void", () => {
+test("--void: verify does not run or count a voided check; the evidence lists each void", () => {
   const f = fixture();
   try {
     f.put("acceptance/s1/4-pages.mjs", body("surface", "pages 25"));
@@ -145,10 +144,6 @@ test("--void: verify does not run or count a voided check; the evidence and brie
     const ev = readFileSync(join(f.root, "evidence/s1.md"), "utf8");
     assert.match(ev, /^- voided 1-pages\.mjs: replaced by 4-pages\.mjs; reason: 26 was the old off-by-one$/m);
     assert.match(ev, /^- voided 3-colour\.mjs: no check replaces it; reason: no colour in the request$/m);
-    const page = brief(f.root, "s1").join("\n");
-    assert.doesNotMatch(page, /passed, safe to merge/);
-    assert.match(page, /passed, look at 2 things first/);
-    assert.match(page, /- voided 1-pages\.mjs/);
   } finally { f.done(); }
 });
 

@@ -35,7 +35,6 @@ The evidence file opens with the result:
 
 ```text
 **pass** · 6 of 6 checks pass · head 6b59821 · plan b5290ff · lock 8f142ca38bea
-Levels, stated by the author (no script sees if a check drives the real thing): 5 surface, 0 test, 1 structure.
 ```
 
 Right below the result, before anything else, it says what the checks do not prove. Two of its five lines:
@@ -97,11 +96,9 @@ The plugin also ships a Stop hook. On a branch `onus/<name>`, it keeps a Claude 
 | Skill | What it does |
 | --- | --- |
 | `onus` | The core: one session writes the checks, locks them, does the work and verifies. No subagent. |
-| `lead` | The full method, only when you ask for it: an author in a separate context (a subagent) writes the checks, and the main session does the work. A writer subagent only on your ask or in a sprint of more than one request. Workflows for a feature, a bug fix, judging a diff, and a sprint of several pull requests; approaches such as `refactor` and `root-cause`. |
-| `spec` | A survey before a large project: at most 8 questions, the result in `acceptance/SPEC.md`. |
-| `petition` | A draft report when something in Onus itself gets in the way. |
+| `lead` | The full method, only when you ask for it: an author in a separate context (a subagent) writes the checks, and the main session does the work. A writer subagent only on your ask or in a sprint of more than one request. |
 
-The commands, their flags and the workflows are in the [reference](docs/reference.md).
+The commands and their flags are in the [reference](docs/reference.md).
 
 ## What is shown, and what is not
 
@@ -116,13 +113,13 @@ The commands, their flags and the workflows are in the [reference](docs/referenc
 
 | Agent | How to install | Status |
 | --- | --- | --- |
-| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Used: this repository is built this way. `onus run`, the loop outside the agent, had one [trial run](https://github.com/daiyanze/Onus/blob/b238fe2/docs/trial/README.md) (Claude Code 2.1.323, 2026-12-07). |
+| Claude Code | The two `/plugin` commands of [Quick start](#quick-start) | Used: this repository is built this way. |
 | Claude (Cowork) | Add `daiyanze/Onus` as a plugin marketplace, or upload `onus.plugin` (`npm run plugin`) | Not tried. |
 | Codex, Pi | Copy `skills/`, `scripts/` and `hooks/` into your project | Not tried on a machine. The Stop hook is written for the Claude Code plugin. |
 
 ## Documentation
 
-- [Reference](docs/reference.md): the commands and their flags, the workflows, the setup of the CI gate, the runtimes for `onus run`, the versions.
+- [Reference](docs/reference.md): the commands and their flags, the setup of the CI gate, the versions.
 - [`skills/`](skills): the skills, as the agent reads them.
 - [`evidence/`](evidence) and [`acceptance/`](acceptance): the evidence and the locked checks of each piece of work in this repository.
 - Older material (the bench, `VALIDATION.md`, the plans, the evidence of the old sprints) was removed on 2026-12-11. It is at commit [`b238fe2`](https://github.com/daiyanze/Onus/tree/b238fe2).
