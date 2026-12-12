@@ -16,7 +16,8 @@ part: make each open choice, and write it with its reason in the PR.
 
 1. **Branch.** Give the work a short name, `<sprint>` (lower case, no spaces). Make the branch
    `onus/<sprint>` from the base branch.
-2. **Checks.** Write the checks from the request, before you design the work: "A check" below.
+2. **Checks.** Write the checks from the request, before you design the work: "A check" below,
+   and the `checks` skill (`skills/checks/SKILL.md`) for the coverage list and tight checks.
    Read the code only to learn how a user reaches the behaviour.
 3. **Lock.** Run `onus lock <sprint> --tests "<test command>"`, or `--no-tests` when the project
    has none. When it refuses a check, correct the check and lock again. Commit
@@ -37,7 +38,7 @@ part: make each open choice, and write it with its reason in the PR.
    satisfy and that is not wrong: write `acceptance/<sprint>/BLOCKED.md` (`criterion:`,
    `missing:`, `tried:`) and stop.
 8. **Deliver.** Push and open a PR to the base branch. Its body has the report of
-   `onus verify`, what no check proves, each void with its reason, and each choice with its
+   `onus verify`, what no check proves (the `test` and `none` lines of `COVERAGE.md`), each void with its reason, and each choice with its
    reason. The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you
    have the right and each status is green; else leave the PR open.
 
