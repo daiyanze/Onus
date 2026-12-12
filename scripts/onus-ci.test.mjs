@@ -1,12 +1,12 @@
 // onus ci: the gate of a pull request, in clean copies of the head and of each plan commit.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { changedTests, ci, earlyWork, retiredChecks, setupFault, verify } from "./onus.mjs";
-import { plan, says, withRepo } from "./fixture.mjs";
+import { NO_SPRINT, changedTests, ci, earlyWork, lateCommits, retiredChecks, setupFault, verify } from "./onus.mjs";
+import { ENV, plan, says, withRepo } from "./fixture.mjs";
 
 /** Sprint `name` with one check on `file`: plan commit, then the work. Returns the plan commit. */
 function sprint(f, name, file, word, options = {}) {
@@ -244,6 +244,48 @@ test("workflows: the gate runs onus ci and writes the step summary; check.yml ru
   const wf = (name) => readFileSync(join(import.meta.dirname, "..", ".github", "workflows", name), "utf8");
   assert.match(wf("onus-verify.yml"), /scripts\/onus\.mjs" ci --base "origin\/\$BASE"/);
   assert.match(wf("onus-verify.yml"), /pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(wf("onus-verify.yml"), /HEAD_REF: \$\{\{ github\.event\.pull_request\.head\.ref \}\}[\s\S]*case "\$HEAD_REF" in onus\/\*\) set -- "\$@" --require-sprint ;; esac/);
   assert.match(wf("check.yml"), /npm test[\s\S]*npm run check/);
   assert.doesNotMatch(wf("check.yml"), /acceptance\//);
 });
+
+test("ci --require-sprint: no sprint is fail with one line; a sprint gives the result as before; without the flag no sprint is pass", () => withRepo((f) => {
+  f.put("b.txt", "docs\n");
+  f.commit("docs");
+  const strict = gate(f, { requireSprint: true });
+  assert.deepEqual([strict.result, strict.exit], ["fail", 1]);
+  assert.match(strict.report, new RegExp(`^## onus ci: fail\n\nBase \`main\` · no sprint in this pull request\n\n${NO_SPRINT}\n$`));
+  assert.deepEqual([gate(f).result, gate(f).report.includes(NO_SPRINT)], ["pass", false]);
+  assert.match(f.expect(1, "ci", "--base", "main", "--require-sprint").out, new RegExp(`^${NO_SPRINT}$`, "m"));
+  f.git("checkout", "-q", "-b", "onus/s1", "main");
+  sprint(f, "s1", "a.txt", "hello");
+  assert.equal(gate(f, { requireSprint: true }).result, "pass");
+  f.expect(0, "ci", "--base", "main", "--require-sprint");
+}, FILES));
+
+test("late: a work commit with an author date before the plan commit is one hint line in verify and ci; the result stays; a merged base commit is none", () => withRepo((f) => {
+  const at = (d, c = d) => { f.git("add", "-A"); execFileSync("git", ["commit", "-q", "--allow-empty", "-m", d], { cwd: f.root, env: { ...ENV, GIT_AUTHOR_DATE: d, GIT_COMMITTER_DATE: c } }); return f.git("rev-parse", "HEAD"); };
+  f.git("checkout", "-q", "main");
+  f.put("c.txt", "main\n");
+  at("2026-02-01T00:00:00Z");
+  f.git("checkout", "-q", "work");
+  plan(f, { "1-check.sh": says("hello", "a.txt") });
+  f.git("commit", "-q", "--amend", "--no-edit", "--date", "2026-02-10T00:00:00Z");
+  const p = f.git("rev-parse", "HEAD");
+  f.put("b.txt", "later\n");
+  at("2026-02-11T00:00:00Z");
+  f.put("a.txt", "hello\n");
+  const early = at("2026-02-09T00:00:00Z", "2026-02-12T00:00:00Z");
+  assert.deepEqual(lateCommits(f.root, p), [early]);
+  const line = `- late (hint): ${early.slice(0, 7)} was written before the plan commit`;
+  const v = verify(f.root, "s1", { log: false });
+  assert.deepEqual([v.result, v.lines.filter((l) => l.includes("late")).join("\n")], ["pass", line]);
+  f.git("merge", "-q", "--no-ff", "-m", "merge main", "main");
+  assert.deepEqual(lateCommits(f.root, p, "main"), [early]);
+  const c = gate(f);
+  assert.deepEqual([c.result, c.report.split("\n").filter((l) => l.includes("late")).join("\n")], ["pass", line]);
+  f.put("a.txt", "nothing\n");
+  f.commit("undo");
+  const failed = verify(f.root, "s1", { log: false });
+  assert.deepEqual([failed.result, failed.exit, failed.lines.includes(line)], ["fail", 1, true]);
+}, FILES));

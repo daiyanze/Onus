@@ -1,8 +1,8 @@
-// lock --confirm and --confirmed, onus void, and the Stop hook (onus verify --hook).
+// lock --confirm and --confirmed, onus void, the Stop hook (onus verify --hook) and the PreToolUse guard (onus guard --hook).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { NOT_CONFIRMED, chainFaults, checkSentence, ci, verify, voidCheck } from "./onus.mjs";
@@ -229,3 +229,44 @@ test("hook: the agent may stop while a lock with --confirm waits for the person,
   f.expect(0, "lock", "s1", "--confirmed", "ok");
   assert.match(f.expect(2, "verify", "--hook").all, /the lock is not in a commit/);
 }));
+
+// The PreToolUse guard (onus guard --hook): before the plan commit, an edit tool changes only acceptance/<sprint>/.
+const guard = (f, tool, input, { cwd = f.root, env = {} } = {}) => spawnSync(process.execPath, [CLI, "guard", "--hook"], { cwd: f.root, encoding: "utf8", env: { ...ENV, ...env },
+  input: typeof input === "string" ? input : JSON.stringify({ cwd, tool_name: tool, tool_input: input }) });
+
+test("guard: on onus/<sprint> before the plan commit, an edit outside acceptance/<sprint>/ is refused with one line; inside it passes", () => withRepo((f) => {
+  f.git("checkout", "-q", "-b", "onus/s1");
+  for (const [tool, input, cwd] of [["Edit", { file_path: "app.txt" }], ["Write", { file_path: join(f.root, "src/new.js") }], ["MultiEdit", { file_path: "acceptance/s10/1-x.sh" }],
+    ["NotebookEdit", { notebook_path: "n.ipynb" }], ["Write", { file_path: "../../app.txt" }, join(f.root, "acceptance/s1")], ["Write", { file_path: "acceptance/s1/../x" }]]) {
+    const r = guard(f, tool, input, { cwd });
+    assert.equal(r.status, 2, `${tool} ${JSON.stringify(input)}`);
+    assert.match(r.stderr, /^onus guard: the plan commit comes first\. [^\n]*\n$/);
+  }
+  for (const [tool, input] of [["Write", { file_path: "acceptance/s1/1-hello.mjs" }], ["NotebookEdit", { notebook_path: join(f.root, "acceptance/s1/n.ipynb") }], ["NotebookEdit", { file_path: "app.txt" }],
+    ["Bash", { command: "echo > app.txt" }], ["Write", { file_path: "/elsewhere/notes.md" }], ["Write", {}]]) {
+    const r = guard(f, tool, input);
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""], `${tool} ${JSON.stringify(input)}`);
+  }
+  for (const input of ["", "not json", "null", "[]"]) assert.deepEqual([guard(f, null, input).status, guard(f, null, input).stderr], [0, ""]);
+  f.put("acceptance/s1/REQUEST.md", "Sprint s1.\n");
+  f.put("acceptance/s1/1-hello.mjs", body("// app.txt has hello."));
+  f.expect(0, "lock", "s1", "--no-tests");
+  assert.equal(guard(f, "Edit", { file_path: "app.txt" }).status, 2, "a lock that is in no commit");
+  f.commit("plan");
+  assert.deepEqual([guard(f, "Edit", { file_path: "app.txt" }).status, guard(f, "Edit", { file_path: "app.txt" }).stderr], [0, ""]);
+}));
+
+test("guard: another branch passes; ONUS_SPRINT names the sprint; a cwd that is in no repository passes; onus guard needs --hook", () => withRepo((f) => {
+  assert.equal(guard(f, "Edit", { file_path: "app.txt" }).status, 0);
+  assert.equal(guard(f, "Edit", { file_path: "app.txt" }, { env: { ONUS_SPRINT: "s2" } }).status, 2);
+  assert.equal(guard(f, "Edit", { file_path: "acceptance/s2/1-a.sh" }, { env: { ONUS_SPRINT: "s2" } }).status, 0);
+  assert.equal(guard(f, "Edit", { file_path: "x" }, { cwd: "/", env: { ONUS_SPRINT: "s2" } }).status, 0);
+  assert.match(f.expect(1, "guard").all, /onus guard --hook/);
+}));
+
+test("hooks.json: guard --hook under PreToolUse for the edit tools, verify --hook under Stop", () => {
+  const h = JSON.parse(readFileSync(join(import.meta.dirname, "..", "hooks", "hooks.json"), "utf8")).hooks;
+  assert.equal(h.PreToolUse[0].matcher, "Edit|Write|MultiEdit|NotebookEdit");
+  assert.match(h.PreToolUse[0].hooks[0].command, /onus\.mjs" guard --hook$/);
+  assert.match(h.Stop[0].hooks[0].command, /onus\.mjs" verify --hook$/);
+});
