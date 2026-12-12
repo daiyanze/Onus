@@ -69,9 +69,9 @@ After the one answer, for each sprint, on its branch:
 2. Commit `acceptance/<sprint>/` alone: the plan commit.
 3. Push the branch `onus/<sprint>`, before any work.
 
-A change asked for one sprint: on its branch, delete that sprint's `LOCK.json`, correct its
-checks, lock again with `--confirm`, and show only that sprint again. The other sprints keep
-their answer.
+A change asked for one sprint: on its branch, correct its checks, run
+`onus lock <sprint> --redo --tests "<test command>" --confirm` (the flags of its first lock), and
+show only that sprint again. The other sprints keep their answer.
 
 ## Done
 
