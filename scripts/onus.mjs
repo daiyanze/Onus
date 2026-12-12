@@ -314,14 +314,15 @@ function tamper(root, sprint, current, { base, merged }) {
   return { plan, first, found };
 }
 
-/** The state of the work: the git tree id of the work tree (tracked and untracked, not ignored), through a temporary index. */
-function workState(root) {
+/** The state of the work: the git tree id of the work tree (tracked and untracked, not ignored, not `skip`), through a temporary index. */
+function workState(root, skip = null) {
   const dir = mkdtempSync(join(tmpdir(), "onus-state-")), env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
   const g = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env });
-  try { return g("add", "-A", "--", ".").status === 0 ? g("write-tree").stdout.trim() || null : null; } finally { rmSync(dir, { recursive: true, force: true }); }
+  const out = skip && relative(root, resolve(skip)).split(sep).join("/"), not = out && !out.startsWith("../") && !isAbsolute(out) ? [`:(exclude,literal)${out}`] : [];
+  try { return g("add", "-A", "--", ".", ...not).status === 0 ? g("write-tree").stdout.trim() || null : null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
-/** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. `runs`: the lines of the sprint. */
-function runLog(root, sprint, { state, result, note, failing, found }) {
+/** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. `runs`: the lines of the sprint. `write`: false adds no line. */
+function runLog(root, sprint, { state, result, note, failing, found, write = true }) {
   const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   const before = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
   const key = JSON.stringify([failing, found]), last = before.at(-1);
@@ -329,7 +330,7 @@ function runLog(root, sprint, { state, result, note, failing, found }) {
   const same = before.slice(-(NO_PROGRESS - 1));
   if (result !== "pass" && result !== "blocked" && same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) [result, note] = ["blocked", "no progress"];
   const line = { when: new Date().toISOString(), sprint, state, result, failing, found, stuck: result === "pass" ? null : key, note };
-  appendFileSync(path, `${JSON.stringify(line)}\n`);
+  if (write) appendFileSync(path, `${JSON.stringify(line)}\n`);
   return { result, note, runs: [...before, line] };
 }
 /** The first cap of the lock that `used` reaches ({ name, used, cap }), or null. A use of null (not known) reaches no cap. */
@@ -367,9 +368,10 @@ export function lateCommits(root, plan, merged = null) {
   return rows.map((row) => row.split(" ")).filter(([, at]) => Number(at) < when).map(([commit]) => commit);
 }
 
-/** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log and apply the caps (not in ci); `tokens`: used so far (Stop hook). */
-export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true, tokens = null } = {}) {
-  const current = readLock(root, sprint), state = log && current ? workState(root) : null;
+/** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log and apply the caps (not in ci);
+ * `write`: false gives the same result and `used` with no line in the run log and no BLOCKED.md (onus report); `outside`: a file that is not work; `tokens`: used so far (Stop hook). */
+export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true, write = true, outside = null, tokens = null } = {}) {
+  const current = readLock(root, sprint), state = log && current ? workState(root, outside) : null;
   const r = { found: [], rows: [], tests: null, info: [], state, head: tryGit(root, "rev-parse", "--short", "HEAD") ?? "none" };
   if (!current) r.found.push(`${dirOf(sprint)} is not locked`);
   else {
@@ -394,15 +396,16 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
   if (result === "fail" && blockedNote(root, sprint)) [result, note] = ["blocked", "see BLOCKED.md"];
   if (log && current) {
     let runs;
-    ({ result, note, runs } = runLog(root, sprint, { state, result, note, failing: r.failing, found: r.found }));
-    const at = r.plan ? Number(tryGit(root, "log", "-1", "--format=%at", r.plan)) : NaN;
-    const used = { runs: runs.length, minutes: Number.isFinite(at) ? Math.max(0, Math.floor((Date.now() / 1000 - at) / 60)) : null, tokens };
-    r.runs = runs;
+    ({ result, note, runs } = runLog(root, sprint, { state, result, note, failing: r.failing, found: r.found, write }));
+    const at = r.plan ? Number(tryGit(root, "log", "-1", "--format=%at", r.plan)) : NaN, minutes = (ms) => (Number.isFinite(at) ? Math.max(0, Math.floor((ms / 1000 - at) / 60)) : null);
+    const used = { runs: runs.length, minutes: minutes(Date.now()), tokens };
+    // used at the run of this state (the last line of the log): what a report says, the same until the work changes
+    Object.assign(r, { runs, used: { runs: runs.length, minutes: minutes(Date.parse(runs.at(-1).when)) } });
     r.capped = result === "pass" ? null : capReached(current, used);
     if (r.capped) {
       [result, note] = ["capped", ""];
       r.info.push(`capped: ${r.capped.name} ${r.capped.used} of ${r.capped.cap}`);
-      writeCapped(root, sprint, r, r.capped, used);
+      if (write) writeCapped(root, sprint, r, r.capped, used);
     }
   }
   Object.assign(r, { result, note, exit: EXIT[result], summary: summary(r) });
