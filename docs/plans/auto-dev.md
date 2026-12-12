@@ -1,6 +1,6 @@
 # 方案：基于 Onus 的自动化开发（auto）
 
-状态：方案，未实现。基于 main 0.28.0（`scripts/onus.mjs` 547 行，4 个命令）。
+状态：方案已定（2026-12-12），按 1→7 顺序实现，每步一个 PR。基于 main 0.28.0（`scripts/onus.mjs` 547 行，4 个命令）。
 原则：核心仍只有 lock/verify/ci/void；编排全部放在新 skill 里。凡是"必须守住"的规则由脚本或 GitHub 执行，prose 只负责"怎么做"。
 
 ## 总流程
@@ -173,7 +173,4 @@
 - 文档语言：方案用中文，实现时改为英文。
 - 门禁：`onus / verify`、`node` 设为必需检查；删 sprint 的 PR 由 Grant 走 bypass。
 - interrogate：每个 sprint 在 verify 通过之后、合并之前跑一次；只改文档或改动 <50 行时跳过。
-
-## 待 Grant 决定
-
-1. 汇报模板（第 8 节）：行数上限和 `onus report --check` 由脚本检查，这个程度可以吗？
+- 汇报模板：按第 8 节，长度和格式由 `onus report --check` 强制。
