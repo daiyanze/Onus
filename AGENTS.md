@@ -7,8 +7,8 @@ true. If code and this file disagree, fix one of them in the same PR.
 
 Onus is proof of done for coding agents: the agent cannot say "done"; a
 script locks the acceptance checks before the work and proves them after it.
-It ships as the core skill (`skills/onus/SKILL.md`), four helper skills
-(`checks`, `split`, `blast-radius`, `correct`; the last two adapted from pstack,
+It ships as the core skill (`skills/onus/SKILL.md`), five helper skills
+(`checks`, `split`, `ship`, `blast-radius`, `correct`; the last two adapted from pstack,
 MIT, with its LICENSE in their folders), one script,
 `scripts/onus.mjs` (`lock`, `verify`, `ci`, `void`, `guard`), a Stop hook and a
 PreToolUse guard in `hooks/`,

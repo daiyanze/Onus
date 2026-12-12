@@ -24,7 +24,8 @@
     "COVERAGE.md": "6319a91a71a7438bf3e1b9d6821e7859287000002f53e487b46eef7876fb8a12",
     "REQUEST.md": "ed251547078abca6baa06639a219887f15249ee3a1982a042483a552874d6564",
     "skill.mjs": "b9bcaad85a1bf5610ad78bb9e5d05d97d8b22198d2318cbda85b433f4f96ba27",
-    "9-clarify-enough.mjs": "d65a32bc48976f8212d7ebcadcd87346b5ba2e6f6e675dc374c0ab7462406158"
+    "9-clarify-enough.mjs": "d65a32bc48976f8212d7ebcadcd87346b5ba2e6f6e675dc374c0ab7462406158",
+    "10-docs.mjs": "464dfef35db00015c1f7ee696c35df72b2b101f350bf33e0af138caaa967b27e"
   },
   "checks": [
     {
@@ -78,6 +79,15 @@
       "replace": "9-clarify-enough.mjs",
       "failExit": 1,
       "failOutput": "no skills/split/SKILL.md"
+    },
+    {
+      "file": "8-docs.mjs",
+      "reason": "it pins four helper skills; ship makes five",
+      "voidExit": 1,
+      "voidOutput": "README.md does not count four helper skills",
+      "replace": "10-docs.mjs",
+      "failExit": 1,
+      "failOutput": "the README helper skills table has no row for split"
     }
   ]
 }
