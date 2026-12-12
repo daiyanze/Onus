@@ -19,7 +19,7 @@ onus skill). Exit 3 (blocked or capped): open no PR; stop and report with the bl
 1. Run `onus report <sprint>`. It prints a draft: the facts are filled; you fill only its slots.
    Write it to a file outside the repository.
 2. Fill only the slots. Do not add, move or remove a section, and do not change a fact line.
-3. Run `onus report <sprint> --check <file>`. Correct the file and run it again until it exits 0.
+3. Run `onus report <sprint> --check <file>` until it exits 0; correct the file between runs.
 
 How to write a slot:
 - Write only results that a person can see, not the process ("`--json` prints one object", not
@@ -32,16 +32,8 @@ How to write a slot:
 
 Push the branch `onus/<sprint>`. The base is `sprint/<epic>` when the sprint is in a plan file
 `.onus/<epic>.md` (the `split` skill made it); else the base branch. The PR body is the checked
-report, and under it the full `onus verify` report in a `<details>` block:
-
-```markdown
-<the checked report>
-
-<details><summary>onus verify</summary>
-
-<the full report of onus verify>
-</details>
-```
+report, and under it the full `onus verify` report in a `<details>` block
+(`<details><summary>onus verify</summary>`, a blank line, the report, `</details>`).
 
 ## 4. CI
 
