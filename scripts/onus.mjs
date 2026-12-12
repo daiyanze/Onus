@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Onus: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
-// Commands: lock, verify, ci, void, guard (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
+// Commands: lock, verify, report, ci, void, guard (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
 // checks named <n>-<name>.<ext>, helper files, LOCK.json. verify and ci print a markdown report (also to
 // $GITHUB_STEP_SUMMARY). Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of the lock is reached).
 import { execFileSync, spawnSync } from "node:child_process";
@@ -662,7 +662,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file>]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
