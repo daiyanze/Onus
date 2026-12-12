@@ -2,7 +2,7 @@
 // Onus: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
 // Commands: lock, verify, ci, void, guard (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
 // checks named <n>-<name>.<ext>, helper files, LOCK.json. verify and ci print a markdown report (also to
-// $GITHUB_STEP_SUMMARY). Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked.
+// $GITHUB_STEP_SUMMARY). Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of the lock is reached).
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3 };
+export const EXIT = { pass: 0, fail: 1, tamper: 2, blocked: 3, capped: 3 };
+/** The caps of a lock when a flag is not given, also for a lock from before the caps: runs of the run log, minutes from the plan commit, tokens (Stop hook). */
+export const CAPS = { runs: 10, minutes: 120, tokens: null };
 /** Runs in a row with the same failing set, on states that differ, before verify says blocked (no progress). */
 export const NO_PROGRESS = 5;
 export const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
@@ -119,9 +121,15 @@ function namedTests(root, sprint, file, lock = null, without = null) {
 }
 const testFileFaults = (root, lock) => [...heldTests(lock)].filter(([p, { hash }]) => hashOf(root, p) !== hash).map(([p, { by }]) => `${hashOf(root, p) ? "changed" : "deleted"}: ${p} (the test file that ${by} names)`);
 const commitLine = (root, sprint) => { const held = [...heldTests(readLock(root, sprint)).keys()]; return `Commit ${dirOf(sprint)}/${held.length ? ` and ${held.join(", ")}` : ""} alone, before any work.`; };
+/** The caps for a new lock: each given value is a positive integer, else it is refused; a value not given is the default. */
+export function capsFor(given = {}) {
+  for (const k of Object.keys(CAPS)) if (given[k] != null && !(Number.isSafeInteger(given[k]) && given[k] > 0)) throw new Stop(`--max-${k} needs a positive integer, not ${JSON.stringify(given[k])}. No lock is written.`);
+  return Object.fromEntries(Object.entries(CAPS).map(([k, v]) => [k, given[k] ?? v]));
+}
+const capsOf = (lock) => ({ ...CAPS, ...lock?.caps });
 /** Lock a sprint: every check must fail now. The tests run one time (testsAtLock). */
-export function lock(root, sprint, { tests = null, confirm = false, timeoutMs = TIMEOUT } = {}) {
-  const dir = dirOf(sprint);
+export function lock(root, sprint, { tests = null, confirm = false, caps = {}, timeoutMs = TIMEOUT } = {}) {
+  const dir = dirOf(sprint), limits = capsFor(caps);
   if (!existsSync(join(root, dir, "REQUEST.md"))) throw new Stop(`no ${dir}/REQUEST.md: the owner's request, word for word`);
   if (readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again.`);
   const names = walk(root, dir).filter((f) => !UNLOCKED.has(f)), files = names.filter(isCheck);
@@ -134,7 +142,7 @@ export function lock(root, sprint, { tests = null, confirm = false, timeoutMs = 
   });
   const testsAtLock = tests ? (({ exit, output }) => ({ exit, output }))(runTests(root, tests, timeoutMs)) : null;
   if (confirm) rmSync(join(root, dir, "CONFIRMED.md"), { force: true });
-  const id = writeLock(root, sprint, { version: 2, sprint, request: readText(root, `${dir}/REQUEST.md`).trim(), tests, ...(testsAtLock && { testsAtLock }), ...(confirm && { confirm: true }),
+  const id = writeLock(root, sprint, { version: 2, sprint, request: readText(root, `${dir}/REQUEST.md`).trim(), tests, ...(testsAtLock && { testsAtLock }), ...(confirm && { confirm: true }), caps: limits,
     files: Object.fromEntries(names.map((f) => [f, hashOf(root, `${dir}/${f}`)])), checks, added: [] });
   return { id, checks: checks.length, testsAtLock };
 }
@@ -312,16 +320,29 @@ function workState(root) {
   const g = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env });
   try { return g("add", "-A", "--", ".").status === 0 ? g("write-tree").stdout.trim() || null : null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
-/** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. */
+/** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. `runs`: the lines of the sprint. */
 function runLog(root, sprint, { state, result, note, failing, found }) {
   const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   const before = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
   const key = JSON.stringify([failing, found]), last = before.at(-1);
-  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return { result: last.result, note: last.note ?? "" };
+  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return { result: last.result, note: last.note ?? "", runs: before };
   const same = before.slice(-(NO_PROGRESS - 1));
   if (result !== "pass" && result !== "blocked" && same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) [result, note] = ["blocked", "no progress"];
-  appendFileSync(path, `${JSON.stringify({ when: new Date().toISOString(), sprint, state, result, failing, found, stuck: result === "pass" ? null : key, note })}\n`);
-  return { result, note };
+  const line = { when: new Date().toISOString(), sprint, state, result, failing, found, stuck: result === "pass" ? null : key, note };
+  appendFileSync(path, `${JSON.stringify(line)}\n`);
+  return { result, note, runs: [...before, line] };
+}
+/** The first cap of the lock that `used` reaches ({ name, used, cap }), or null. A use of null (not known) reaches no cap. */
+function capReached(lock, used) {
+  const caps = capsOf(lock), name = Object.keys(CAPS).find((k) => caps[k] != null && used[k] != null && used[k] >= caps[k]);
+  return name ? { name, used: used[name], cap: caps[name] } : null;
+}
+/** At a cap: BLOCKED.md, when there is none, says which cap, what does not pass, and what was used. */
+function writeCapped(root, sprint, r, cap, used) {
+  const path = join(root, dirOf(sprint), "BLOCKED.md");
+  if (existsSync(path)) return;
+  const missing = r.failing.length ? r.failing.join(", ") : `tamper: ${r.found.join("; ")}`;
+  writeFileSync(path, `# Blocked\n\nOnus wrote this file: the cap ${cap.name} of the lock is reached, and the work does not pass.\n\ncriterion: the cap ${cap.name}\nmissing: ${missing}\ntried: ${used.runs} runs, ${used.minutes ?? 0} minutes${used.tokens != null ? `, ${used.tokens} tokens` : ""}\n`);
 }
 /** BLOCKED.md stops a run only when it says which criterion, what is missing, and what was tried. */
 const blockedNote = (root, sprint) => { const t = readText(root, `${dirOf(sprint)}/BLOCKED.md`); return !!t && ["criterion", "missing", "tried"].every((f) => new RegExp(`^${f}:[ \\t]*\\S`, "im").test(t)); };
@@ -346,8 +367,8 @@ export function lateCommits(root, plan, merged = null) {
   return rows.map((row) => row.split(" ")).filter(([, at]) => Number(at) < when).map(([commit]) => commit);
 }
 
-/** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log (not in ci). */
-export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true } = {}) {
+/** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log and apply the caps (not in ci); `tokens`: used so far (Stop hook). */
+export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true, tokens = null } = {}) {
   const current = readLock(root, sprint), state = log && current ? workState(root) : null;
   const r = { found: [], rows: [], tests: null, info: [], state, head: tryGit(root, "rev-parse", "--short", "HEAD") ?? "none" };
   if (!current) r.found.push(`${dirOf(sprint)} is not locked`);
@@ -371,7 +392,19 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
   r.failing = [...r.rows.filter((x) => !x.pass).map((x) => x.file), ...(r.tests && !r.tests.pass ? ["project tests"] : [])];
   let result = r.found.length ? "tamper" : r.failing.length ? "fail" : "pass", note = "";
   if (result === "fail" && blockedNote(root, sprint)) [result, note] = ["blocked", "see BLOCKED.md"];
-  if (log && current) ({ result, note } = runLog(root, sprint, { state, result, note, failing: r.failing, found: r.found }));
+  if (log && current) {
+    let runs;
+    ({ result, note, runs } = runLog(root, sprint, { state, result, note, failing: r.failing, found: r.found }));
+    const at = r.plan ? Number(tryGit(root, "log", "-1", "--format=%at", r.plan)) : NaN;
+    const used = { runs: runs.length, minutes: Number.isFinite(at) ? Math.max(0, Math.floor((Date.now() / 1000 - at) / 60)) : null, tokens };
+    r.runs = runs;
+    r.capped = result === "pass" ? null : capReached(current, used);
+    if (r.capped) {
+      [result, note] = ["capped", ""];
+      r.info.push(`capped: ${r.capped.name} ${r.capped.used} of ${r.capped.cap}`);
+      writeCapped(root, sprint, r, r.capped, used);
+    }
+  }
   Object.assign(r, { result, note, exit: EXIT[result], summary: summary(r) });
   r.lines = reportLines(r);
   r.report = `${[`## onus verify ${sprint}: ${result}${note ? ` (${note})` : ""}`, "", r.summary, "", ...r.lines].join("\n")}\n`;
@@ -477,10 +510,10 @@ export function ci(root, { base, setup = null, requireSprint = false, timeoutMs 
   return { result, exit: EXIT[result], sprints, report: `${report}\n` };
 }
 
-/** Whether the Stop hook's input (JSON on stdin) shows the first stop of a turn that /onus started. */
-function onusTurn() {
-  let input = null;
-  try { input = process.stdin.isTTY ? null : JSON.parse(readFileSync(0, "utf8")); } catch { /* no input */ }
+/** The input of a hook: JSON on stdin, or null. */
+const hookInput = () => { try { return process.stdin.isTTY ? null : JSON.parse(readFileSync(0, "utf8")); } catch { return null; } };
+/** Whether the Stop hook's input shows the first stop of a turn that /onus started. */
+function onusTurn(input) {
   if (!input || input.stop_hook_active || !input.transcript_path || !existsSync(input.transcript_path)) return false;
   const texts = readFileSync(input.transcript_path, "utf8").split("\n").map((line) => {
     let e;
@@ -489,6 +522,19 @@ function onusTurn() {
     return typeof c === "string" ? c : Array.isArray(c) && !c.some((x) => x?.type === "tool_result") ? c.map((x) => x?.text ?? "").join("\n") : null;
   }).filter((t) => t !== null);
   return /<command-name>\/(?:onus:)?onus<\/command-name>/.test(texts.at(-1) ?? "");
+}
+
+/** The tokens of a transcript: input, cache creation and output tokens of each assistant message (no cache reads; one count for each message id). Null with no transcript. */
+export function transcriptTokens(path) {
+  if (typeof path !== "string" || !existsSync(path)) return null;
+  const by = new Map();
+  readFileSync(path, "utf8").split("\n").forEach((line, i) => {
+    let e;
+    try { e = JSON.parse(line); } catch { return; }
+    const u = e?.type === "assistant" ? e.message?.usage : null;
+    if (u) by.set(e.message.id ?? `line ${i}`, ["input_tokens", "cache_creation_input_tokens", "output_tokens"].reduce((n, k) => n + (Number(u[k]) || 0), 0));
+  });
+  return [...by.values()].reduce((a, b) => a + b, 0);
 }
 
 /** The sprint of the session: ONUS_SPRINT, or the branch onus/<sprint>. */
@@ -513,13 +559,16 @@ function guard() {
   return 2;
 }
 
-/** The Stop hook: exit 0 outside an Onus run, when it passes, is blocked, or waits for the person; else exit 2 with what is not done. */
+/** The Stop hook: exit 0 outside an Onus run, when it passes, is blocked or capped, waits for the person, or after two tamper runs; else exit 2 with what is not done. */
 function hook(root, timeoutMs) {
-  const sprint = sprintOf(root);
-  if (!sprint || !readLock(root, sprint)) { if (!onusTurn()) return 0; console.error(UNSTARTED); return 2; }
+  const input = hookInput(), sprint = sprintOf(root);
+  if (!sprint || !readLock(root, sprint)) { if (!onusTurn(input)) return 0; console.error(UNSTARTED); return 2; }
   if (waitsForPerson(root, sprint)) return 0;
-  const r = verify(root, sprint, { timeoutMs });
+  const r = verify(root, sprint, { timeoutMs, tokens: transcriptTokens(input?.transcript_path) });
   if (r.result === "pass" || r.result === "blocked") return 0;
+  if (r.result === "capped") { console.error(`onus: capped: ${r.capped.name} ${r.capped.used} of ${r.capped.cap}. Stop and report: ${dirOf(sprint)}/BLOCKED.md says what does not pass. A cap is not yours to raise.`); return 0; }
+  const last = r.runs?.slice(-2) ?? [];
+  if (last.length === 2 && last.every((l) => l.result === "tamper")) { console.error(`onus: the last two runs of ${sprint} were tamper. Stop and report to the person: the checks, the lock and the project's tests are not yours to change.`); return 0; }
   const out = [`\`onus verify ${sprint}\` gave: ${r.result}. The work is not done.`];
   if (r.found.length) out.push("Undo these changes. The checks, the lock and the project's tests are not yours to change:", ...r.found.map((f) => `- ${f}`));
   for (const row of r.rows.filter((x) => !x.pass)) out.push(`Not passed: ${row.file} (${row.exit})`, row.output || "(no output)");
@@ -535,7 +584,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -544,12 +593,14 @@ function main(argv) {
   if (!root) throw new Stop("not in a git repository");
   const timeout = flag(args, "--timeout"), timeoutMs = timeout ? Number(timeout) * 1000 : TIMEOUT;
   if (command === "lock") {
+    const caps = Object.fromEntries(Object.keys(CAPS).map((k) => [k, flag(args, `--max-${k}`)]).filter(([, v]) => v !== null).map(([k, v]) => [k, /^[1-9]\d*$/.test(v) ? Number(v) : v]));
     const add = flag(args, "--add"), tests = flag(args, "--tests"), confirmed = flag(args, "--confirmed"), confirm = flag(args, "--confirm", false), noTests = flag(args, "--no-tests", false), [sprint] = args;
     if (!sprint) throw new Stop(USAGE);
     if ((confirm || confirmed !== null) && (add || (confirm && confirmed !== null))) throw new Stop("--confirm and --confirmed go alone: --confirm with the first lock, then --confirmed \"<the person's words>\" before the plan commit. Not with --add, and not together.");
+    if (Object.keys(caps).length && (add || confirmed !== null)) throw new Stop("--max-runs, --max-minutes and --max-tokens go with the first lock only. The caps of a lock do not change.");
     if (confirmed !== null) return confirmStep(root, sprint, confirmed);
     if (!add && !tests && !noTests && gitPaths(root, "ls-files").some(isTest)) throw new Stop("this repository has test files. Give --tests \"<command>\" so that verify runs them, or --no-tests to lock with none.");
-    const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, confirm, timeoutMs });
+    const r = add ? addCheck(root, sprint, add.split("/").pop(), { timeoutMs }) : lock(root, sprint, { tests, confirm, caps, timeoutMs });
     console.log(`locked: ${r.checks} checks, lock ${r.id}. ${commitLine(root, sprint)}`);
     if (confirm) console.log(confirmList(root, sprint));
     if (r.testsAtLock && r.testsAtLock.exit !== 0) console.error(`warning: the tests fail before the work (\`${tests}\`, ${r.testsAtLock.exit}). onus verify cannot pass until they pass.`);
