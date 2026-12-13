@@ -21,7 +21,7 @@ Before the agent writes any code, it turns your request into checks that can be 
 - 🔒 **Locked before the work.** Each check must fail at the lock. A check that passes already proves nothing and is refused.
 - 🧾 **A script decides.** `onus verify` gives exit code 0, 1, 2 or 3. No model judges the result.
 - 🚨 **Tamper is visible.** Changed checks, deleted tests, new `skip`/`only` marks, work hidden in the plan commit.
-- 🪶 **Small.** One core skill, six helper skills, one Node script, zero dependencies. Optional hooks (Stop, PreToolUse) and an optional GitHub gate.
+- 🪶 **Small.** One core skill, seven helper skills, one Node script, zero dependencies. Optional hooks (Stop, PreToolUse) and an optional GitHub gate.
 
 ## See it
 
@@ -109,10 +109,11 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 | `split` | A requirement or issue larger than one sprint: asks the open questions in one message, cuts it into sprints of about 300 lines (with `after` and `parallel`) in `.onus/<epic>.md`, and locks each sprint's checks on `onus/<sprint>`. The person confirms all the lists once. |
 | `ship` | After `onus verify` passes: fills the slots of `onus report`, opens the PR (to `sprint/<epic>` or the base), fixes red CI in at most 3 rounds, merges when each required status is green, and posts a one-line result. |
 | `auto` | One requirement to merged work with one confirmation: runs `split`, starts one `claude -p` worker for each ready sprint in its worktree (at most 3 at a time), verifies each sprint itself, and ships it with `ship`. |
+| `interrogate` | After `onus verify` passes and before merge: two fresh adversaries try to break the sprint's diff. A finding that a run proves becomes a new locked check. |
 | `/onus:blast-radius` | What the change could break outside the diff, with the one safety fact proven by a run. A risk becomes a project test. |
 | `/onus:correct` | Mistakes that agents repeat become architecture, types, a lint or a test; each fix is a sprint whose check replays a real past mistake. |
 
-`blast-radius` and `correct` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan); the license is in their folders. You start them; the agent does not.
+`interrogate`, `blast-radius` and `correct` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan); the license is in their folders. `ship` and `auto` run `interrogate`; you start `blast-radius` and `correct`, the agent does not.
 
 ## Commands
 
