@@ -11,12 +11,13 @@ command of the onus skill. The rules of a check are in "A check" of the onus ski
 
 ## 1. Clarify
 
-List only the open points that change the design (a choice of behaviour, data or interface, not
-a name or a style). The test is one question: is the context enough to start the work? There is
-no limit on the number of questions. Ask them in one message, each with a recommended answer,
-and stop until the answer. When the answers leave the context not enough, ask again. Stop asking
-as soon as it is enough to start. With no such point, skip the questions and write the
-assumptions that you made.
+List the open points that change the design. When a choice changes what the person gets (a
+behaviour, data or interface), ask it; do not write an assumption for it. The test is one
+question: is the context enough to start the work? There is no limit on the number of
+questions. Ask them in one message, each with a recommended answer, and stop until the answer.
+When the answers leave the context not enough, ask again. Stop asking as soon as it is enough to
+start. Write an assumption only for a choice that does not change what the person gets (a name,
+a style, an internal detail). With no open point, skip the questions.
 
 ## 2. Split
 
@@ -43,9 +44,13 @@ of `acceptance/` as a sprint. It has:
 ```
 
 Status is one of `planned`, `locked`, `pass`, `blocked`, `capped`, `merged`. A sprint is `planned`
-until the confirmation. Commit the plan file on `sprint/<epic>` and push it.
+until the confirmation. Commit the plan file on `sprint/<epic>` and push it. Commit each later
+status change of the plan file on `sprint/<epic>` too, not in a sprint worktree.
 
 ## 4. Checks and lock, for each sprint
+
+The order for each sprint: checks → `onus lock --confirm` → the person confirms →
+`onus lock --confirmed` → plan commit → push.
 
 1. Make one git worktree for each sprint, with the branch `onus/<sprint>` from `sprint/<epic>`:
    `git worktree add <path> -b onus/<sprint> sprint/<epic>`. In one work tree, a sprint folder that
@@ -62,8 +67,8 @@ The sprint's PR goes to `sprint/<epic>`, not to the base. At the end, one PR goe
 
 ## 5. One confirmation
 
-Show the person all the check lists together in one message: for each sprint, its name,
-`after`, `parallel` and the list that `--confirm` printed. Then stop.
+Show the person, in one message, the assumptions of step 1 and all the check lists: for each
+sprint, its name, `after`, `parallel` and the list that `--confirm` printed. Then stop.
 
 After the one answer, for each sprint, in its worktree:
 
@@ -74,6 +79,10 @@ After the one answer, for each sprint, in its worktree:
 A change asked for one sprint: in its worktree, correct its checks, run
 `onus lock <sprint> --redo --tests "<test command>" --confirm` (the flags of its first lock), and
 show only that sprint again. The other sprints keep their answer.
+
+A wrong lock before its plan commit is pushed: correct it with `onus lock <sprint> --redo`; do not
+rewrite the git history (no amend, no reset). Never force-push a plan commit that is pushed: a
+wrong check after the push is voided (`onus void`, step 7 of the onus skill).
 
 ## Done
 
