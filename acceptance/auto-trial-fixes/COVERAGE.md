@@ -1,0 +1,23 @@
+# Coverage: auto-trial-fixes
+
+- checks: before the lock, each check passes on a correct implementation in a temp copy, which is then discarded | check 1-checks-correct-impl.mjs
+- checks: an unclear edge case is a question to the person; `none` is not a way to go on | check 2-checks-ask-edge.mjs
+- checks: each check still fails now for lack of the work | test npm test (the onus skill and lock refuse a check that passes at lock; scripts/onus.test.mjs)
+- split: the order checks -> lock --confirm -> the person confirms -> --confirmed -> plan commit -> push | check 3-split-order.mjs
+- split: a wrong lock before the push uses `onus lock --redo`, not a history rewrite; a pushed plan commit is never force-pushed | check 3-split-order.mjs
+- split: a status change of `.onus/<epic>.md` is committed on `sprint/<epic>`, not in a sprint worktree | check 4-split-status-branch.mjs
+- split: a choice that changes what the person gets is a question (no limit); an assumption only for a choice that does not; assumptions shown at the confirmation | check 5-split-ask-or-assume.mjs
+- auto: the plugin can be outside the project; absolute paths to skills and `scripts/onus.mjs`; `--add-dir <plugin folder>`; the orchestrator reads that folder | check 6-auto-paths.mjs
+- auto: workers start in the background; the orchestrator polls the output files and does not block on one worker | check 7-auto-background.mjs
+- auto: the latest `sprint/<epic>` is merged into `onus/<sprint>` before a dependent worker starts | check 8-auto-merge-epic.mjs
+- auto: the orchestrator runs `onus verify` and `onus report <sprint> --check` itself | check 9-auto-recheck.mjs
+- auto: on a restart, read the plan file and each sprint's state, go on from the first step that is not done, do not do a finished sprint again | check 10-auto-resume.mjs
+- auto: after the epic PR merges, remove worktrees and merged branches (local and remote); logs outside the repository, the person is told where | check 11-auto-cleanup.mjs
+- auto: no parallel work possible: say so in the progress, run in order | check 12-auto-serial.mjs
+- ship: no CI or no required status: own `onus verify` pass and project tests pass are green; the PR says no CI ran | check 13-ship-no-ci.mjs
+- ship: with CI, wait for the PR events of its checks | test npm test (scripts/*.test.mjs; the words are in ship step 4 now, so a check would pass at lock and is refused)
+- ship: a merge commit (`merge_method=merge`) unless the repository allows only another method | check 14-ship-merge-method.mjs
+- each SKILL.md stays under about 100 lines | none: it holds now, so the lock refuses a check, and no project test reads skill length; the report gives the line counts
+- the locked checks of earlier sprints that read these skills keep passing, or are voided with a replacement | none: `onus ci` runs only the sprints of the PR; I run them all by hand before the push and void with `--replace` here
+- an adopting project: the agent proves checks on a scratch implementation, asks more, runs workers in the background with absolute paths, resumes and cleans up | none: the checks read the words of the skills; only a real run with a model shows the behaviour
+- the English is clear, short and in ASD-STE100 style | none: a taste; the checks hold only the key words
