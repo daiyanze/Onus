@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "sprint": "redo-skills",
+  "request": "Re-locking after the person asks for a change should not need a manual delete. Before the plan commit, `onus lock <sprint> --redo` (with the same flags as a first lock) replaces a lock that is not in a commit yet; after the plan commit it is refused. The `--confirm` message, the onus skill and the split skill tell the agent to use `--redo` instead of deleting LOCK.json. The checks skill says that `onus report` copies the test and none lines into the PR, instead of asking the agent to copy them.\n\nThis sprint (redo-skills) is the part of the onus skill and the split skill: they tell the agent to use `--redo` instead of deleting LOCK.json. It comes after the sprint redo-flag, which adds `--redo` to the script.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 58 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 548.999551\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 59 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 381.412012\n  type: 'test'\n  ...\n1..59\n# tests 59\n# suites 0\n# pass 59\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8290.279387"
+  },
+  "confirm": true,
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-onus-skill.mjs": "ffc2743ef84909c7ecff4de4d8d8a03f560be33bad7017e0ff1ff986a129cab2",
+    "2-split-skill.mjs": "8fedf6f7392a243817e723e215bdaaecad269bf3f86b9b7c22ce1e9510e090eb",
+    "COVERAGE.md": "2dcd8595f7f4d0addf1c3c11861a29efdf1c4ec7e2413a05e40df7322d45f27b",
+    "REQUEST.md": "e043eab71246f05514bd6ce3f2146ddefdf8df21a05d2b8df3b2418def1494c6",
+    "skill.mjs": "4b725aed7ac533155a7d651f611cb2a1b70d87f5d162a8a981a20dd5b83834d2"
+  },
+  "checks": [
+    {
+      "file": "1-onus-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/onus/SKILL.md: the step \"Confirm\" does not name `onus lock <sprint> --redo`"
+    },
+    {
+      "file": "2-split-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/split/SKILL.md: a change for one sprint does not say `onus lock <sprint> --redo` with --confirm"
+    }
+  ],
+  "added": []
+}

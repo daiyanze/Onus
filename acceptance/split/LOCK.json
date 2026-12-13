@@ -25,7 +25,8 @@
     "REQUEST.md": "ed251547078abca6baa06639a219887f15249ee3a1982a042483a552874d6564",
     "skill.mjs": "b9bcaad85a1bf5610ad78bb9e5d05d97d8b22198d2318cbda85b433f4f96ba27",
     "9-clarify-enough.mjs": "d65a32bc48976f8212d7ebcadcd87346b5ba2e6f6e675dc374c0ab7462406158",
-    "10-docs.mjs": "464dfef35db00015c1f7ee696c35df72b2b101f350bf33e0af138caaa967b27e"
+    "10-docs.mjs": "464dfef35db00015c1f7ee696c35df72b2b101f350bf33e0af138caaa967b27e",
+    "11-lock-confirm-redo.mjs": "dbb4d45f4ec37798335aa7422763327d31b71752fd18b55104297ea062659550"
   },
   "checks": [
     {
@@ -88,6 +89,15 @@
       "replace": "10-docs.mjs",
       "failExit": 1,
       "failOutput": "the README helper skills table has no row for split"
+    },
+    {
+      "file": "6-lock-confirm.mjs",
+      "reason": "the split skill now says onus lock <sprint> --redo, not to delete LOCK.json (sprint redo-skills)",
+      "voidExit": 1,
+      "voidOutput": "skills/split/SKILL.md does not state a change for one sprint: delete its LOCK.json, lock again, show only that sprint (/delete[^.]*LOCK\\.json/i)",
+      "replace": "11-lock-confirm-redo.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/split/SKILL.md"
     }
   ]
 }
