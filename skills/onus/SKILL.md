@@ -70,10 +70,11 @@ part: make each open choice, and write it with its reason in the PR.
 
 `onus verify` and `onus ci` report tamper (exit 2) for: a check, helper or named test file
 changed or deleted after the lock; a lock that changed after the plan commit; a plan commit
-that holds work; work before the plan commit; a deleted project test or an added `skip`/`only`
-mark; a check that passes at the plan commit; a changed test file that passes before and after
-the work. A locked check that no longer holds for a good reason is retired by the owner in
-`acceptance/RETIRED.md`: `- acceptance/<sprint>/<file>: <reason>`, or `- acceptance/<sprint>/: <reason>`.
+that holds work; work before the plan commit (a plan file in `.onus/` is not work); a deleted
+project test or an added `skip`/`only` mark; a check that passes at the plan commit; a changed
+test file that passes before and after the work. A locked check that no longer holds for a good
+reason is retired by the owner in `acceptance/RETIRED.md`:
+`- acceptance/<sprint>/<file>: <reason>`, or `- acceptance/<sprint>/: <reason>`.
 
 ## A separate author (only when a person asks)
 
