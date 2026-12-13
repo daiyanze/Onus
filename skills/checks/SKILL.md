@@ -28,6 +28,9 @@ the request implies and does not say:
   command of `--tests` runs it at verify, and a deleted test or a `skip` is tamper.
 - **none**: no script can decide it (a taste, a wording, a speed with no number). Say why.
 
+When an edge case is not clear (what the user must see), ask the person. Do not write `none`
+only to go on: `none` is only for a requirement that no script can decide.
+
 Write the list to `acceptance/<sprint>/COVERAGE.md`, one line each:
 `- <requirement> | check 2-json-flag.mjs` or `| test test/export.test.mjs` or `| none: <why>`.
 The lock holds this file, so the list cannot get shorter after the lock. `onus report` copies
@@ -54,7 +57,15 @@ a flag that is parsed and ignored, a message printed with no effect. If such a c
 tighten the check until it fails that change. A requirement with a check that you cannot tighten
 goes to `COVERAGE.md` as `none` with the reason.
 
+## 5. Prove each check both ways before the lock
+
+1. Run each check now: it fails for lack of the work, not for a setup error.
+2. Make a temp copy of the repository, write a short scratch implementation there, and run each
+   check in it: each check passes on a correct implementation. A check that fails there is
+   wrong (an expected value that is not true): correct the check, not the implementation.
+3. Discard the temp copy and the scratch implementation. Do not keep it for the work.
+
 ## Done
 
-Each line of step 1 is in `COVERAGE.md` with a kind; each `check` file fails now for lack of the
-work. Then go on with `onus lock`.
+Each line of step 1 is in `COVERAGE.md` with a kind; each `check` file fails now and passes on a
+correct implementation. Then go on with `onus lock`.
