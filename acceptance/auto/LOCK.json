@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "sprint": "auto",
+  "request": "Auto, step 5 of the auto-dev plan: a skill `skills/auto/SKILL.md` that takes one requirement from the person to merged work with one confirmation. (1) Split: run the split skill (clarify, sprints, plan file, one worktree per sprint, one confirmation, plan commits pushed). (2) Workers: for each sprint whose `after` sprints are merged, start one worker in its worktree: `claude -p \"<worker prompt>\" --permission-mode <mode> --max-budget-usd <n> --output-format json`, run in the background, at most 3 at a time (the person can change it). The worker prompt names the sprint, the worktree, and the paths skills/onus/SKILL.md (steps 5 to 7) and skills/ship/SKILL.md (step 2 only), and says: do the work, run `onus verify <sprint>` until it passes or stops (blocked or capped), write the report with `onus report` and `--check` to `<report file>` outside the repository, and do not push or open a PR. The output of each worker goes to a file outside the repository. (3) The orchestrator owns ship steps 3 to 7: when a worker ends, it runs `onus verify <sprint>` itself (a script, not the worker's words, says pass), then pushes, opens the PR to `sprint/<epic>`, waits for PR events, merges by the ship rule, and sets the plan file status. A worker that ends blocked or capped: no PR; its report goes to the person, and the sprints that come after it wait. (4) Progress: after each sprint ends, post one line in the form of ship step 6; at the end, post the epic table of ship step 7 and at most 3 lines of what the person must do. Numbers come only from the scripts (verify, report), never from a worker's words. (5) Stop: stop and report when a sprint is blocked or capped and nothing else can run, when a worker exits with no report, or when the person says stop; never raise a cap. (6) README (helper skills, count stays true with no fixed number in the checks), AGENTS.md (skill list) and the onus skill name `auto` in one line each.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 378.099231\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 212.220955\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7804.218114"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-skill-file.mjs": "a7b5281fb0483d56695a48fb53a3c1f83fc5d07e10c987a46e704a4cffa27910",
+    "2-split.mjs": "21bd305837c1d7528889223f75e307c88804fb3eb60dbd07d86a3345b9fa0ca2",
+    "3-workers.mjs": "3aeb489e9f5a282dab46fb2e2ce97c4220666ff7a1cc884053aee51e6ac30dc9",
+    "4-worker-prompt.mjs": "777e9d6f6ad32fc37b0045eb664fd02a220203bbbdef1cbd8bb162205bd7c032",
+    "5-orchestrator.mjs": "fe6020eccc5028ef027280565d96252833a9ce5e937811bb5f17e941a9094bad",
+    "6-progress.mjs": "95b8a45ce40f2799a7743383327041f985148d4b5407cbcd57d331fd94853c60",
+    "7-stop.mjs": "a7e8eabf222dd391f6ea5b30845d46f19608151d6327ab92afeafbdedeb77143",
+    "8-docs.mjs": "882441002c9e41658a06567ece00ea112becd695c903ccc7dd68532ca7e7191c",
+    "COVERAGE.md": "4126066058387ebbbb7965ed1883fa580e56d52a8962c571d0c254630aac063b",
+    "REQUEST.md": "48c34a626d7bf8dff839849f513340ed4c8eef04d3fe7cd0ce91debdf0d984a2",
+    "skill.mjs": "f94fa3bc9234f1c6400c149a72aff9cc725059ba1d76cee7fbc217a1712252db"
+  },
+  "checks": [
+    {
+      "file": "1-skill-file.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "2-split.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "3-workers.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "4-worker-prompt.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "5-orchestrator.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "6-progress.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "7-stop.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    },
+    {
+      "file": "8-docs.mjs",
+      "failExit": 1,
+      "failOutput": "the README helper skills table has no row for auto"
+    }
+  ],
+  "added": []
+}
