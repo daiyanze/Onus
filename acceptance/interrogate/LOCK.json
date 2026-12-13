@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "sprint": "interrogate",
+  "request": "Add an `interrogate` helper skill, adapted from pstack's interrogate (MIT, Copyright (c) 2026 Lauren Tan), with its LICENSE and an \"Adapted from\" notice like blast-radius. It must be self-contained for Claude Code (no `arena`, no `in-your-own-words`).\n\n- Purpose: the checks and the code come from the same session and share blind spots. Interrogate is an independent review of the finished sprint diff, run after `onus verify` passes and before merge, once per sprint. Skip it for docs-only changes or diffs under 50 changed lines (say so in the report).\n- Adversaries are fresh: no context from the working session. In a normal session spawn 2 adversaries as subagents (Agent tool, general-purpose) with only: the diff scope (`git diff <base>...HEAD`), the intent (REQUEST.md + COVERAGE.md of the sprint), and the brief \"break this change; prove each finding with a run (failing test, repro script, command output); report title, exact command, its output, the output the intent requires; leave out anything you did not run; no findings is valid\". In `auto`, the orchestrator runs the adversary as `claude -p` in a copy/worktree (same flags as workers: --add-dir <plugin>, --permission-mode, --max-budget-usd, --output-format json).\n- Verify each finding by rerunning its command yourself. Keep it only when the output shows a failure that breaks the intent (REQUEST.md). Drop and count the rest. Merge same root cause.\n- Each kept finding becomes a new check: write it as `acceptance/<sprint>/<n>-<name>.<ext>` (fails now), `onus lock <sprint> --add <file>`, then fix the work, then `onus verify` again. A finding the person must decide (out of scope / changes the request) goes to the person, not a check. Do not apply fixes inside the adversary.\n- Output section for the PR / report: intent in one line, verified findings (command, output, check added), dropped count with reason. Keep it inside the `onus report` limits.\n- Wire it in: ship skill (a step after verify pass and before merge: run interrogate unless skipped), auto skill (orchestrator runs it per sprint before opening/merging the PR; findings -> --add, send the worker back or fix, counts toward run cap), README + AGENTS.md lists of helper skills (now seven: checks, split, ship, auto, interrogate, blast-radius, correct).\n- Interrogate SKILL.md under about 70 lines; ship and auto stay under about 100 lines each.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 404.427372\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 212.911065\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8542.363141"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-skill-file.mjs": "3da85c860bbf3b0b81af9d01911d1e9eeef7acb95fef00b13ac27e70c8aec3d2",
+    "2-when.mjs": "098c8e39df922d48202df633ffae202e21dbd0383671c3fc411837d1cd71686a",
+    "3-adversaries.mjs": "a26c4e2c005a7f6ced30d50b58b4b9c8da4d2eee19452943b1a2a6aaa8d1ed7f",
+    "4-verify.mjs": "641818af56a1068de02cc0b7c705c828335cb7d74ad029273aac007203e5677c",
+    "5-new-check.mjs": "bc10ec2ad1ffbfff18cf5bdd86b46c797c1a910e9594d1a559d0079e15fdb8f4",
+    "6-output.mjs": "3820f67928cd4610d2d6f2a5972eb40f23730310bb8f5a19ade77759854140fd",
+    "7-ship.mjs": "f495482063545ef6e5cbe77166f3861330763ed2ab51b77d20b6f5f6f345f7b4",
+    "8-auto.mjs": "687d2f83ed03b9059e233309f90abe96293d28f1e38cc453e6c765045ee65077",
+    "9-docs.mjs": "6cc9a19cc9e86a1807ccf77d193fab399f23e67bf403af145232e585901c9b48",
+    "COVERAGE.md": "37b9fe5dd0e57da402e4bb252da02e9cc9187cc1c145606007135624c1d0f3fd",
+    "REQUEST.md": "bddf5f9b32f0345a85522f422f91c75343cee67f2d3b2b1ae47fa48cd1e82f55",
+    "doc.mjs": "b056cdef6a984ebe80647c23e58d939c4bff68f212b990a93d7f878807b089f9"
+  },
+  "checks": [
+    {
+      "file": "1-skill-file.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "2-when.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "3-adversaries.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "4-verify.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "5-new-check.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "6-output.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "7-ship.mjs",
+      "failExit": 1,
+      "failOutput": "skills/ship/SKILL.md does not name skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "8-auto.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not name skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "9-docs.mjs",
+      "failExit": 1,
+      "failOutput": "the README helper skills table has no row for interrogate"
+    }
+  ],
+  "added": []
+}
