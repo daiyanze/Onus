@@ -24,7 +24,8 @@
     "9-docs.mjs": "8c46a36c392ad11503b68ae4a73b66f35b0b625fe545678a58ce8a682e95f1d2",
     "COVERAGE.md": "4e4a303cef9e4610add17123167e5962275b4d55b00219a79b3df3187f6eb040",
     "REQUEST.md": "4aba10e10e76dab01d275883711d882a50880f45b358013da6b92335845f19c7",
-    "skill.mjs": "93c96436913af8928c47bce12c3db6f268af1f0267747e0f1e3bfaffc159228f"
+    "skill.mjs": "93c96436913af8928c47bce12c3db6f268af1f0267747e0f1e3bfaffc159228f",
+    "10-docs.mjs": "4ee6c90010771576ccb0d2b9da8adfddf30392861f54b73034f8b67dd7913616"
   },
   "checks": [
     {
@@ -73,5 +74,16 @@
       "failOutput": "the README helper skills table has no row for ship"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "9-docs.mjs",
+      "reason": "it pins five helper skills; the auto skill makes six",
+      "voidExit": 1,
+      "voidOutput": "README.md does not count five helper skills",
+      "replace": "10-docs.mjs",
+      "failExit": 1,
+      "failOutput": "the README helper skills table has no row for ship"
+    }
+  ]
 }
