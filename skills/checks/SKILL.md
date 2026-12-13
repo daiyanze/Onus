@@ -42,6 +42,10 @@ the `test` and `none` lines into the PR under "What no check proves".
 - Pair a success with a refusal: the good input works and the bad input is refused, with words.
 - Use values the work cannot guess from the check's name (a random-looking id, a real date).
 - Clean up: a temp folder from `mkdtemp`, removed at the end.
+- The first comment lines of a check are shown to the person as is (`onus lock --confirm`): say
+  only what the check proves, not how or why it was written.
+- Do not pin a count, a date or an exact output format that a later change or a project test can
+  break: match the key words, not a whole line with `^` and `$`.
 
 ## 4. Attack each check before the lock
 
