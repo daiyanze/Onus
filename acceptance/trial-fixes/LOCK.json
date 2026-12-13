@@ -1,0 +1,72 @@
+{
+  "version": 2,
+  "sprint": "trial-fixes",
+  "request": "Fixes from the first real trial of split → ship. (1) A plan file is not work: files under `.onus/` never count as work before the plan commit, nor as work in the plan commit, so an epic with one sprint does not fail the gate for its `.onus/<epic>.md`. (2) `onus ci` and `onus verify --base` with a base ref that does not exist say that the ref is not found (and how to fetch it), not \"no common commit\". (3) `onus report`: the facts line says `1 run`, not `1 runs`; `--check` counts the length of each Choices and Tried item on its own (at most 120 characters, 80 with CJK), not of the list together. (4) The onus skill, step 6: a sprint of an epic runs `onus ci --base origin/sprint/<epic>` (fetch it first), not against the base branch. Step 7: when the work makes a locked check of an earlier sprint fail for a good reason, void it with `--replace` in that sprint and commit `acceptance/<that sprint>/` alone. (5) The split skill: make one git worktree for each sprint (`git worktree add <path> -b onus/<sprint> sprint/<epic>`), so that a sprint folder that is not committed does not follow a branch switch; the plan file status is `planned` until the confirmation; push each `onus/<sprint>` after its plan commit. (6) The ship skill, step 2, names the limits of `--check`: one line for each slot, at most 120 characters (80 with CJK), at most 3 items in a list, at most 15 lines that you write. (7) The checks skill: the first comment lines of a check are shown to the person as is, so they say only what the check proves; a check does not pin a count, a date or an exact output format that a later change or a project test can break.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 58 - paths that git quotes: verify passes, and a deleted or marked test file is named by its real path\n  ---\n  duration_ms: 426.903851\n  type: 'test'\n  ...\n# Subtest: the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\nok 59 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 301.118567\n  type: 'test'\n  ...\n1..59\n# tests 59\n# suites 0\n# pass 59\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 6720.2342"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-plan-file-before.mjs": "1c69650725a4286f9599c3ab58bfd9e0469ab45bb021cdbc246c990ab9eec2d7",
+    "2-plan-file-in-plan.mjs": "fbf431b01c19ffbfea533c16e237b15da37384e6440fb70ef29a6b97987fd2a9",
+    "3-base-not-found.mjs": "cfd256dbb4ec6f4f2f996a7adee89cfde8fc7873d820d1b2820ec93e613a6252",
+    "4-report-one-run.mjs": "f7ad82e636b9df5c60f4d955758a36de8ab787e8e76e7212f98006d4f66b6d3e",
+    "5-onus-skill.mjs": "d47bc4ad54850cb1a7b3066d0e0d100abaa2a9293c071b4c821ba29de4eb031b",
+    "6-split-skill.mjs": "162ab99b6c8655382eb4ba9f56a6a44bc2b4732109a1d832bf521958563734bb",
+    "7-ship-skill.mjs": "c667dbe4ca7387ca9c3085f9e1f87a1fe71d82a74a6ffe820569bad81b71f944",
+    "8-checks-skill.mjs": "b41b98fd8d3c239bd5b23380295bb3afa509cf06665665f5c2feadc44d82eb66",
+    "COVERAGE.md": "1da1c4eda97987246765849ed4d539ca92f524e006956a761fe75663b31a614a",
+    "REQUEST.md": "1e7ab39bf441f55680bc5974fa0a6ec21c399133fd6d85fe6d13a930134692f0",
+    "repo.mjs": "29e57de29e33c3e4ea6af8728e4461d5fe8709384addc64f80d1d9becf0bcce1",
+    "skill.mjs": "39efaa07ca5d9f2110794b044887460c59f063581dbd178e20a310cb9f517d01"
+  },
+  "checks": [
+    {
+      "file": "1-plan-file-before.mjs",
+      "failExit": 1,
+      "failOutput": "onus ci --base main on an epic with one sprint and .onus/ files: exit 2, expected 0\n## onus ci: tamper\n\nBase `main` · sprint: s1\n\n### s1: tamper\n\n0 of 0 checks pass · head 9c54bad · plan 5a5c8e6 · lock 36d66d4e700e\n\n- tamper: work before the plan commit: .onus/ep.md\n- tamper: work before the plan commit: .onus/notes/later.md"
+    },
+    {
+      "file": "2-plan-file-in-plan.mjs",
+      "failExit": 1,
+      "failOutput": "verify s2 with .onus/ep.md in the plan commit: exit 2, expected 0\n## onus verify s2: tamper\n\n0 of 0 checks pass · head 30f8da8 · plan 194c1ee · lock cc2d3bc29431\n\n- tamper: the plan commit holds work: .onus/ep.md"
+    },
+    {
+      "file": "3-base-not-found.mjs",
+      "failExit": 1,
+      "failOutput": "onus ci --base origin/sprint/zq7: exit 1; expected a fault that origin/sprint/zq7 is not found, with git fetch\nonus: no common commit with origin/sprint/zq7"
+    },
+    {
+      "file": "4-report-one-run.mjs",
+      "failExit": 1,
+      "failOutput": "the facts line after one run: \"1/1 checks · 1 runs · 0 min\"; expected \"1 run\""
+    },
+    {
+      "file": "5-onus-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/onus/SKILL.md does not state in step 6 that a sprint of an epic runs onus ci --base origin/sprint/<epic> (/epic/i)"
+    },
+    {
+      "file": "6-split-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/split/SKILL.md does not state the command git worktree add <path> -b onus/<sprint> sprint/<epic> (/`git worktree add <path> -b onus\\/<sprint> sprint\\/<epic>`/)"
+    },
+    {
+      "file": "7-ship-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/ship/SKILL.md does not state in step 2 one line for each slot (/one line (for|of) each slot|each slot[^.]*one line/i)"
+    },
+    {
+      "file": "8-checks-skill.mjs",
+      "failExit": 1,
+      "failOutput": "skills/checks/SKILL.md does not state that the first comment lines are shown to the person as is (/first comment lines[^.]*shown to the person as is/i)"
+    }
+  ],
+  "added": []
+}
