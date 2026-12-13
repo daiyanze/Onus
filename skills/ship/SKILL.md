@@ -20,6 +20,8 @@ onus skill). Exit 3 (blocked or capped): open no PR; stop and report with the bl
    Write it to a file outside the repository.
 2. Fill only the slots. Do not add, move or remove a section, and do not change a fact line.
 3. Run `onus report <sprint> --check <file>` until it exits 0; correct the file between runs.
+   Its limits: one line for each slot, at most 120 characters (80 with CJK), at most 3 items in
+   a list (each item counts alone), at most 15 lines that you write.
 
 How to write a slot:
 - Write only results that a person can see, not the process ("`--json` prints one object", not
