@@ -42,13 +42,15 @@ of `acceptance/` as a sprint. It has:
 | json-flag | – | yes | planned | – |
 ```
 
-Status is one of `planned`, `locked`, `pass`, `blocked`, `capped`, `merged`. Commit the plan file
-on `sprint/<epic>` and push it.
+Status is one of `planned`, `locked`, `pass`, `blocked`, `capped`, `merged`. A sprint is `planned`
+until the confirmation. Commit the plan file on `sprint/<epic>` and push it.
 
 ## 4. Checks and lock, for each sprint
 
-1. Make the branch `onus/<sprint>` from `sprint/<epic>`. Write this sprint's files only while
-   you are on its branch (the guard hook refuses other paths before the plan commit).
+1. Make one git worktree for each sprint, with the branch `onus/<sprint>` from `sprint/<epic>`:
+   `git worktree add <path> -b onus/<sprint> sprint/<epic>`. In one work tree, a sprint folder that
+   is not committed follows a branch switch. Write this sprint's files only in its worktree (the
+   guard hook refuses other paths before the plan commit).
 2. The `checks` skill (`skills/checks/SKILL.md`) writes `acceptance/<sprint>/REQUEST.md` (the
    part of the requirement for this sprint), the checks and `COVERAGE.md`.
 3. Run `onus lock <sprint> --tests "<test command>" --confirm` (or `--no-tests`). When the
@@ -63,13 +65,13 @@ The sprint's PR goes to `sprint/<epic>`, not to the base. At the end, one PR goe
 Show the person all the check lists together in one message: for each sprint, its name,
 `after`, `parallel` and the list that `--confirm` printed. Then stop.
 
-After the one answer, for each sprint, on its branch:
+After the one answer, for each sprint, in its worktree:
 
 1. Run `onus lock <sprint> --confirmed "<the person's words>"`.
 2. Commit `acceptance/<sprint>/` alone: the plan commit.
-3. Push the branch `onus/<sprint>`, before any work.
+3. Push `onus/<sprint>` after its plan commit, before any work.
 
-A change asked for one sprint: on its branch, correct its checks, run
+A change asked for one sprint: in its worktree, correct its checks, run
 `onus lock <sprint> --redo --tests "<test command>" --confirm` (the flags of its first lock), and
 show only that sprint again. The other sprints keep their answer.
 

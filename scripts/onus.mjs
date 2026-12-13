@@ -33,6 +33,8 @@ export class Stop extends Error {
 }
 
 export const isTest = (f) => TEST_FILE.test(f) && !f.startsWith("acceptance/");
+/** A file that is never work: the checks in acceptance/, and the plan files of the split skill in .onus/. */
+const notWork = (f) => f.startsWith("acceptance/") || f.startsWith(".onus/");
 const isCheck = (f) => /^\d+-[^/]+$/.test(f);
 const dirOf = (sprint) => `acceptance/${sprint}`;
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -282,13 +284,19 @@ export function unquote(name) {
   return Buffer.concat(bytes.map((b) => (b[0] !== "\\" ? Buffer.from(b) : Buffer.from([/[0-7]/.test(b[1]) ? parseInt(b.slice(1), 8) : C[b[1]] ?? b.charCodeAt(1)])))).toString("utf8");
 }
 
-/** Work before the plan commit: each file outside acceptance/ changed from the common commit with `base`, whose content there is not the base's. */
+/** Work before the plan commit: each file outside acceptance/ and .onus/ changed from the common commit with `base`, whose content there is not the base's. */
 export function earlyWork(root, base, plan, named = []) {
   if (isAncestor(root, plan, base)) return [];
   const from = tryGit(root, "merge-base", base, plan);
   if (!from) return [`no common commit with ${base}`];
   const differs = new Set(gitPaths(root, "diff", "--name-only", base, `${plan}~1`));
-  return gitPaths(root, "diff", "--name-only", from, `${plan}~1`).filter((f) => !f.startsWith("acceptance/") && differs.has(f) && !named.includes(f)).map((f) => `work before the plan commit: ${f}`);
+  return gitPaths(root, "diff", "--name-only", from, `${plan}~1`).filter((f) => !notWork(f) && differs.has(f) && !named.includes(f)).map((f) => `work before the plan commit: ${f}`);
+}
+/** Stop when `base` names no commit here: say that it is not found and how to fetch it (a remote branch: fetch from its remote). */
+export function needBase(root, base) {
+  if (tryGit(root, "rev-parse", "--verify", "-q", `${base}^{commit}`)) return;
+  const [remote, ...rest] = base.split("/"), fetch = rest.length && lines(tryGit(root, "remote")).includes(remote) ? `${remote} ${rest.join("/")}` : `origin ${base}:${base}`;
+  throw new Stop(`the base ref ${base} is not found: fetch it first (\`git fetch ${fetch}\`), then run again`);
 }
 /** A test file change that came from the base: the base has the work tree's content (or neither has the file), and the plan commit does not. */
 function fromBase(root, base, plan) {
@@ -302,7 +310,7 @@ function tamper(root, sprint, current, { base, merged }) {
   const dir = dirOf(sprint), chain = chainFaults(root, sprint, current);
   if (!chain) return { found: ["the lock is not in a commit"] };
   const { plan, first } = chain, found = [...chain.found], named = namedPaths(first);
-  for (const f of gitPaths(root, "show", "--name-only", "--format=", plan)) if (!f.startsWith("acceptance/") && !named.includes(f)) found.push(`the plan commit holds work: ${f}`);
+  for (const f of gitPaths(root, "show", "--name-only", "--format=", plan)) if (!notWork(f) && !named.includes(f)) found.push(`the plan commit holds work: ${f}`);
   if (base) found.push(...earlyWork(root, base, plan, named));
   found.push(...testFileFaults(root, current));
   for (const [f, hash] of Object.entries(current.files)) if (hashOf(root, `${dir}/${f}`) !== hash) found.push(`${hashOf(root, `${dir}/${f}`) ? "changed" : "deleted"}: ${f}`);
@@ -375,6 +383,7 @@ export function lateCommits(root, plan, merged = null) {
 /** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log and apply the caps (not in ci);
  * `write`: false gives the same result and `used` with no line in the run log and no BLOCKED.md (onus report); `outside`: a file that is not work (as BLOCKED.md is not); `tokens`: used so far (Stop hook). */
 export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true, write = true, outside = null, tokens = null } = {}) {
+  if (base) needBase(root, base);
   const current = readLock(root, sprint), state = log && current ? workState(root, [`${dirOf(sprint)}/BLOCKED.md`, ...(outside ? [outside] : [])]) : null;
   const r = { found: [], rows: [], tests: null, info: [], state, head: tryGit(root, "rev-parse", "--short", "HEAD") ?? "none" };
   if (!current) r.found.push(`${dirOf(sprint)} is not locked`);
@@ -430,7 +439,7 @@ export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {
   const dir = dirOf(sprint), l = readLock(root, sprint);
   if (!l) throw new Stop(`${dir} is not locked`);
   const r = verify(root, sprint, { timeoutMs, write: false, outside }), stuck = r.result === "blocked" || r.result === "capped";
-  const head = [`## ${sprint}: ${r.result}`, `${r.rows.filter((x) => x.pass).length}/${liveChecks(l).length} checks · ${r.used.runs} runs · ${r.used.minutes ?? 0} min`, ...voidsOf(l).map((v) => `voided ${v.file}: ${v.reason}`)];
+  const head = [`## ${sprint}: ${r.result}`, `${r.rows.filter((x) => x.pass).length}/${liveChecks(l).length} checks · ${r.used.runs} run${r.used.runs === 1 ? "" : "s"} · ${r.used.minutes ?? 0} min`, ...voidsOf(l).map((v) => `voided ${v.file}: ${v.reason}`)];
   const blocked = readText(root, `${dir}/BLOCKED.md`) ?? "", field = (f) => f && new RegExp(`^${f}:[ \\t]*(\\S.*?)\\s*$`, "im").exec(blocked)?.[1];
   const copied = lines(readText(root, `${dir}/COVERAGE.md`)).map((x) => x.trimEnd()).filter((x) => /^- .*\|\s*(test|none)\b/.test(x));
   const sections = (stuck ? STUCK : DONE).map(([name, kind, slot, from]) => {
@@ -571,6 +580,7 @@ function gateSprint(root, head, dir, sprint, { base, merged, setup, timeoutMs })
 
 /** The gate of a pull request: each sprint that the diff from the common commit with `base` touches, in clean copies. */
 export function ci(root, { base, setup = null, requireSprint = false, timeoutMs = TIMEOUT } = {}) {
+  needBase(root, base);
   const from = tryGit(root, "merge-base", base, "HEAD"), blocks = [];
   if (!from) throw new Stop(`no common commit with ${base}`);
   const sprints = [...new Set(gitPaths(root, "diff", "--name-only", from, "HEAD").map((f) => /^acceptance\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();

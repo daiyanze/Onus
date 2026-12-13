@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { CAPS, EXIT, NO_PROGRESS, addCheck, checkPlace, gitPaths, lock, refusal, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
+import { CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
 import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
 const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
@@ -81,6 +81,20 @@ test("tamper: a deleted project test, a plan commit that holds work, work before
     f.commit("early work");
     plan(f, HELLO);
     assert.match(found(f, { base: "main" }), /work before the plan commit: extra\.txt/);
+  });
+});
+
+test("tamper: a plan file under .onus/ is not work, in the plan commit and before it; .onusrc and another file are", () => {
+  withRepo((f) => {
+    f.put({ ".onus/ep.md": "| s1 | planned |\n", ".onusrc": "x\n" });
+    f.commit("plan file, and a file that is not one");
+    draft(f, HELLO);
+    lock(f.root, "s1");
+    f.put(".onus/ep.md", "| s1 | locked |\n");
+    f.commit("plan: s1, with the status");
+    assert.deepEqual(v(f, { base: "main" }).found, ["work before the plan commit: .onusrc"]);
+    f.git("branch", "-f", "main", "HEAD~1");
+    assert.deepEqual(v(f, { base: "main" }).found, []);
   });
 });
 
@@ -345,4 +359,20 @@ test("the command line: the exit codes, and main through a symbolic link to its 
   rmSync(link);
   assert.match(real.stderr, /^onus: /);
   assert.deepEqual([linked.status, linked.stderr], [real.status, real.stderr]);
+}));
+
+test("report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own", () => locked((f) => {
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  v(f);
+  const d = report(f.root, "s1");
+  assert.equal(d.head[1], "1/1 checks · 1 run · 0 min");
+  const fill = (choices) => [...d.head, "", "What changed: app.txt says hello.", "What no check proves:", "- none", "Choices:", ...choices.map((c) => `- ${c}`), "Next: none", ""].join("\n");
+  const long = (ch, n) => ch.repeat(n);
+  assert.deepEqual(reportFaults(fill([long("a", REPORT_MAX.chars), long("b", REPORT_MAX.chars), long("应", REPORT_MAX.cjk)]), d), []);
+  assert.deepEqual(reportFaults(fill(["short", long("a", REPORT_MAX.chars + 1)]), d), [`Choices: ${REPORT_MAX.chars + 1} characters, more than ${REPORT_MAX.chars}`]);
+  assert.deepEqual(reportFaults(fill(["short", `a${long("应", REPORT_MAX.cjk)}`]), d), [`Choices: ${REPORT_MAX.cjk + 1} characters, more than ${REPORT_MAX.cjk} (CJK)`]);
+  f.put("app.txt", "hello again\n");
+  v(f);
+  assert.equal(report(f.root, "s1").head[1], "1/1 checks · 2 runs · 0 min");
 }));

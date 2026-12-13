@@ -93,7 +93,7 @@ flowchart LR
 
 - a check, a helper or a named test file that changed after the lock
 - a lock that changed
-- a plan commit that holds work, or work before the plan commit
+- a plan commit that holds work, or work before the plan commit (a plan file in `.onus/` is not work)
 - a deleted test, or a new `skip`, `only` or `todo`
 - a check that already passes at the plan commit
 - a changed test that passes before and after the work
