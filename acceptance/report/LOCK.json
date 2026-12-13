@@ -21,7 +21,12 @@
     "6-docs.mjs": "beabda2dc882b1408cba65c2683262b6a227cedc54fad78c1acc973ff619aa37",
     "COVERAGE.md": "6d43b5f64fd47a66a8331793bc62190b6252221d33918462e710532597408546",
     "REQUEST.md": "758f07d16f6541e3e49f779bf5890aa66b3a7e06ae26e9b0cd2f1458cc3b9372",
-    "repo.mjs": "313b1124c0e887de46ffda890b8d7d16d3814527375fedb48f6e64681d355764"
+    "repo.mjs": "313b1124c0e887de46ffda890b8d7d16d3814527375fedb48f6e64681d355764",
+    "7-draft-pass.mjs": "f73807201ebeb07c6074f853958a24eb157747a1daf8c12968a2dd7e2082b430",
+    "8-draft-stuck.mjs": "c14bb6b0d5fb6342964f4133b7a560eb44e678e79586f8deefd910b89321ee08",
+    "9-voided.mjs": "af596ada916e59c69d8fe3fb94e30ec9d02802bb5b43e06e9b24370e1ad4cf40",
+    "10-check-ok.mjs": "0a2f96f8102ba889af1f5aa3d3e6327879e0cba31601f54f1aff51ce4553532b",
+    "11-check-faults.mjs": "52a00f0df5286517b68c72a2acd73a0b00e45996abf331f0bd3b4e4707a41665"
   },
   "checks": [
     {
@@ -55,5 +60,52 @@
       "failOutput": "the usage: expected one line that names `onus report <sprint>` and --check, got 0:"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "1-draft-pass.mjs",
+      "reason": "it pins the facts line \"1 runs\"; onus report now says \"1 run\" (trial-fixes)",
+      "voidExit": 1,
+      "voidOutput": "onus report p2: exit 0; expected exit 0 and:\n## p2: fail\n1/2 checks · 1 runs · 0 min\n\nWhat changed: <one sentence>\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>\n--- got:\n## p2: fail\n1/2 checks · 1 run · 0 min\n\nWhat changed: <one sentence>\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>",
+      "replace": "7-draft-pass.mjs",
+      "failExit": 1,
+      "failOutput": "onus report p1: exit 1; expected exit 0 and:\n## p1: pass\n2/2 checks · 2 runs · 30 min\n\nWhat changed: <one sentence>\nWhat no check proves:\n- the old output stays | test test/app.test.mjs (npm test)\n- the tone of the words | none: a taste\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>\n--- got:\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "2-draft-stuck.mjs",
+      "reason": "it pins the facts line \"1 runs\"; onus report now says \"1 run\" (trial-fixes)",
+      "voidExit": 1,
+      "voidOutput": "onus report b1: exit 0; expected exit 0 and:\n## b1: blocked\n1/2 checks · 1 runs · 0 min\n\nStuck at: 1-hello.sh, the greeting\nMissing: the text of the greeting from the owner\nTried:\n- hi; hey\nNeeds you: <one question or decision>\n--- got:\n## b1: blocked\n1/2 checks · 1 run · 0 min\n\nStuck at: 1-hello.sh, the greeting\nMissing: the text of the greeting from the owner\nTried:\n- hi; hey\nNeeds you: <one question or decision>",
+      "replace": "8-draft-stuck.mjs",
+      "failExit": 1,
+      "failOutput": "onus report c1 (capped, no BLOCKED.md) is not the stuck draft with slots:\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "3-voided.mjs",
+      "reason": "it pins the facts line \"1 runs\"; onus report now says \"1 run\" (trial-fixes)",
+      "voidExit": 1,
+      "voidOutput": "1/1 checks · 1 runs · 0 min\nvoided 2-world.sh: the request never says world\n\nWhat changed: <one sentence>\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>\n--- got:\n## v1: pass\n1/1 checks · 1 run · 0 min\nvoided 2-world.sh: the request never says world\n\nWhat changed: <one sentence>\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>",
+      "replace": "9-voided.mjs",
+      "failExit": 1,
+      "failOutput": "onus report v1: exit 1; expected exit 0 and:\n## v1: pass\n1/1 checks · 1 run · 0 min\nvoided 2-world.sh: the request never says world\n\nWhat changed: <one sentence>\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>\n--- got:\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "4-check-ok.mjs",
+      "reason": "it pins the facts line \"1 runs\"; onus report now says \"1 run\" (trial-fixes)",
+      "voidExit": 1,
+      "voidOutput": "--check of a filled k1 report: exit 1, expected 0\n## k1: pass\n2/2 checks · 1 runs · 0 min\n\nWhat changed: app.txt says hello world.\nWhat no check proves:\n- the tone | none: a taste\nChoices:\n- grep, not a parser: app.txt is one line\n- two checks: one for each word\n- no tests: the project has none\nNext: none\n--- output:\nthe heading and facts: a script line differs: \"2/2 checks · 1 runs · 0 min\"; onus report prints \"2/2 checks · 1 run · 0 min\"",
+      "replace": "10-check-ok.mjs",
+      "failExit": 1,
+      "failOutput": "--check of a filled k1 report: exit 1, expected 0\n## k1: pass\n2/2 checks · 1 run · 0 min\n\nWhat changed: app.txt says hello world.\nWhat no check proves:\n- the tone | none: a taste\nChoices:\n- grep, not a parser: app.txt is one line\n- two checks: one for each word\n- no tests: the project has none\nNext: none\n--- output:\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "5-check-faults.mjs",
+      "reason": "it pins the facts line \"1 runs\"; onus report now says \"1 run\" (trial-fixes)",
+      "voidExit": 1,
+      "voidOutput": "--check of the good report: exit 1\nthe heading and facts: a script line differs: \"1/1 checks · 1 runs · 0 min\"; onus report prints \"1/1 checks · 1 run · 0 min\"",
+      "replace": "11-check-faults.mjs",
+      "failExit": 1,
+      "failOutput": "--check of the good report: exit 1\nonus: usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    }
+  ]
 }
