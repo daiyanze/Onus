@@ -52,14 +52,20 @@ You own steps 3 to 7 of the ship skill (`skills/ship/SKILL.md`).
 1. Read `<report file>`. No report file: stop (step 6).
 2. In the worktree, run `onus verify <sprint>` and `onus report <sprint> --check <report file>`
    yourself. Their exit codes say pass, not the worker's words.
-3. Exit 0: push `onus/<sprint>`, open the PR to `sprint/<epic>` with the report and the
+3. Exit 0: run the interrogate skill (`skills/interrogate/SKILL.md`) unless it says to skip it.
+   The adversary is `claude -p` with the brief of that skill and the flags of a worker, in a copy
+   (`git worktree add --detach /tmp/onus-auto/<sprint>-adv onus/<sprint>`; remove it after).
+   Verify each finding by that skill. A kept finding: add its check with
+   `onus lock <sprint> --add <file>`, commit it, send the worker back with it (or fix it
+   yourself), then do item 2 again. Each run of `onus verify` counts toward the cap of the lock.
+4. Still exit 0: push `onus/<sprint>`, open the PR to `sprint/<epic>` with the report and the
    `onus verify` report, and wait for the PR events (ship step 4). Merge by the ship rule
    (ship step 5), then set the status `merged` in the plan file (ship step 6).
-4. Exit 3 (blocked or capped): open no PR. Set the status `blocked` or `capped` in the plan
+5. Exit 3 (blocked or capped): open no PR. Set the status `blocked` or `capped` in the plan
    file, and give the report to the person. The sprints that come after it wait.
-5. Exit 1 or 2: open no PR, set no `pass`, and give the report and the verify output to the
+6. Exit 1 or 2: open no PR, set no `pass`, and give the report and the verify output to the
    person; the sprints after it wait.
-6. Start the next ready sprints (step 2).
+7. Start the next ready sprints (step 2).
 
 ## 4. Progress
 
