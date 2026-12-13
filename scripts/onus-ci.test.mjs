@@ -60,6 +60,20 @@ test("earlyWork: a file changed before the plan commit; nothing once the plan co
   assert.deepEqual(earlyWork(f.root, "main", at), []);
 }, FILES));
 
+test("ci and verify --base: a ref that is not found says so and how to fetch it; a ref with no common commit says that", () => withRepo((f) => {
+  sprint(f, "s1", "a.txt", "hello");
+  f.git("remote", "add", "origin", f.root);
+  for (const [ref, fetch] of [["origin/sprint/ep", "git fetch origin sprint/ep"], ["nowhere", "git fetch origin nowhere:nowhere"]]) {
+    const want = `the base ref ${ref} is not found: fetch it first (\`${fetch}\`), then run again`;
+    assert.throws(() => ci(f.root, { base: ref }), { message: want });
+    assert.throws(() => verify(f.root, "s1", { base: ref }), { message: want });
+  }
+  f.git("checkout", "-q", "--orphan", "lone");
+  f.commit("lone");
+  f.git("checkout", "-q", "work");
+  assert.throws(() => ci(f.root, { base: "lone" }), { message: "no common commit with lone" });
+}, FILES));
+
 test("ci gives the base to verify for one sprint, and not for two", () => withRepo((f) => {
   f.put("b.txt", "early\n");
   f.commit("early work");
