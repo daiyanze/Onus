@@ -33,10 +33,15 @@ part: make each open choice, and write it with its reason in the PR.
 6. **Verify.** Commit the work, then run `onus verify <sprint>`. Correct the work and run it
    again, until it passes. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of
    the lock is reached: stop and report). Nothing to commit: the report goes to the PR.
+   A sprint of an epic (the `split` skill): run `git fetch origin sprint/<epic>`, then
+   `onus ci --base origin/sprint/<epic>`, not against the base branch.
 7. **A wrong check.** Do not change the work to satisfy a wrong check. Run
    `onus void <sprint> <file> --reason "<one line>"`, with `--replace <new file>` when a correct
    check can replace it, and commit `acceptance/<sprint>/` alone. A check that passes (it depends
-   on time or on the machine) is voided only with `--replace`. A check that the work cannot
+   on time or on the machine) is voided only with `--replace`. When the work makes a locked check
+   of an earlier sprint fail for a good reason, void it in that sprint:
+   `onus void <that sprint> <file> --reason "<one line>" --replace <new file>`, and commit
+   `acceptance/<that sprint>/` alone. A check that the work cannot
    satisfy and that is not wrong: write `acceptance/<sprint>/BLOCKED.md` (`criterion:`,
    `missing:`, `tried:`) and stop.
 8. **Deliver.** Write `onus report <sprint>` to a file outside the work tree, fill each `<...>` with results in short, plain words, and run `onus report <sprint> --check <file>` until it exits 0.
