@@ -1,0 +1,84 @@
+---
+name: auto
+description: Take one requirement from the person to merged work with one confirmation, through split, parallel workers and ship; use it when a person gives a requirement for auto development, or asks to run the whole flow.
+---
+
+# Auto: one requirement to merged work
+
+You are the orchestrator. The person answers one time; scripts decide the rest. `onus` is the
+command of the onus skill. Workers do the work of each sprint; you own the PRs and the merges,
+because a worker cannot wait for PR events.
+
+## 1. Split
+
+Run the split skill (`skills/split/SKILL.md`): clarify, the sprints, the plan file
+`.onus/<epic>.md`, one worktree for each sprint, one confirmation, and the plan commits pushed.
+It ends when each sprint is locked. Write down the path of each worktree.
+
+## 2. Workers
+
+A sprint is ready when each of its `after` sprints is `merged` in the plan file. For each ready
+sprint, start one worker in its worktree, in the background:
+
+```sh
+cd <worktree> && claude -p "<worker prompt>" --permission-mode <mode> \
+  --max-budget-usd <n> --output-format json > <output file> 2>&1
+```
+
+- At most 3 workers at a time. The person can change this number, the mode and the budget.
+- The output of each worker goes to a file outside the repository, `<output file>`; its report
+  goes to `<report file>`, also outside. One of each for each sprint.
+- A worker is a separate session in its worktree, so the Stop hook and the guard act in it.
+
+The worker prompt (fill each `<...>`):
+
+> You do sprint `<sprint>` in the worktree `<worktree>`. Read `skills/onus/SKILL.md` and do
+> steps 5 to 7 only; read `skills/ship/SKILL.md` and do step 2 only. Do the work in small
+> commits. Run `onus verify <sprint>` until it passes or stops (exit 3: blocked or capped).
+> Write the report with `onus report <sprint>` to `<report file>`, outside the repository,
+> fill its slots, and run `onus report <sprint> --check <report file>` until it exits 0.
+> Do not push and do not open a PR.
+
+Read the skills by path; do not rely on a slash command in `-p` mode.
+
+## 3. When a worker ends
+
+You own steps 3 to 7 of the ship skill (`skills/ship/SKILL.md`).
+
+1. Read `<report file>`. No report file: stop (step 5).
+2. In the worktree, run `onus verify <sprint>` yourself. Its exit code says pass, not the
+   worker's words.
+3. Exit 0: push `onus/<sprint>`, open the PR to `sprint/<epic>` with the report and the
+   `onus verify` report, and wait for the PR events (ship step 4). Merge by the ship rule
+   (ship step 5), then set the status `merged` in the plan file (ship step 6).
+4. Exit 3 (blocked or capped): open no PR. Set the status `blocked` or `capped` in the plan
+   file, and give the report to the person. The sprints that come after it wait.
+5. Exit 1 or 2: open no PR, set no `pass`, and give the report and the verify output to the
+   person; the sprints after it wait.
+6. Start the next ready sprints (step 2).
+
+## 4. Progress
+
+- After each sprint ends, post one line in the form of ship step 6:
+  `<sprint>: <result>, <passed>/<total> checks, <runs> runs, <minutes> min, PR #<n>`.
+- At the end, post the epic table of ship step 7 and at most 3 lines of what the person must
+  do (or "Nothing"). When each sprint is merged, open the epic PR to the base by ship step 7.
+- Numbers come only from the scripts (`onus verify`, `onus report`), never from a worker's
+  words or its JSON output.
+
+## 5. Stop
+
+Stop and report to the person when:
+
+- a sprint is blocked or capped and nothing else can run;
+- a worker exits with no report file;
+- the person says stop: stop the workers that you started, and open no new PR.
+
+Never raise a cap: not the caps of a lock, not the budget, not the number of workers. Do not
+edit a locked check, a lock or a test of a worker's sprint. The report is the epic table, the
+reports of the stopped sprints, and at most 3 lines of what the person must do.
+
+## Done
+
+Each sprint is merged into `sprint/<epic>` and the epic PR is merged by the ship rule, or you
+stopped and reported by step 5.
