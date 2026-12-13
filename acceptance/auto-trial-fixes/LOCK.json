@@ -1,0 +1,107 @@
+{
+  "version": 2,
+  "sprint": "auto-trial-fixes",
+  "request": "Fixes from a real `auto` run on the owner's Mac in a throwaway repo, where the Onus plugin lived in a different directory (~/onus-dev) than the project. Change only skill wording (skills/*/SKILL.md) plus README/AGENTS if a listed fact there changes. English, ASD-STE100 style, short. Keep each SKILL.md under ~100 lines.\n\nchecks skill:\n1. Before lock, prove each check passes on a correct implementation (a scratch or throwaway implementation in a temp copy, then discard it) as well as fails now. In the trial, a check expected 7 chars for \"日本語 ok\" (it has 6) and was only fixed later by void --replace.\n2. When an edge case is unclear, ask the person; do not mark it `none` in COVERAGE.md just to move on (`none` only for things that truly cannot be checked, with reason).\n\nsplit skill:\n3. State the exact order: write checks -> lock (with --confirm if the person confirms) -> person confirms -> `--confirmed` -> plan commit -> push. If the lock is wrong before the plan commit is pushed, use `onus lock --redo` (exists) instead of rewriting git history; never force-push a pushed plan commit.\n4. Status updates to the plan file `.onus/<epic>.md` are committed on branch `sprint/<epic>` (the epic branch), not in a sprint worktree.\n5. Clarify: the orchestrator in the trial asked nothing and wrote assumptions. Make it clear: if a choice changes what the person gets, ask (no question limit); write an assumption only for choices that do not change the outcome, and list the assumptions for the person at confirm time.\n\nauto skill:\n6. Skill and script paths: the Onus plugin may live outside the project. Workers get absolute paths to the onus skills and scripts/onus.mjs, and `--add-dir <onus plugin dir>` on `claude -p`. The orchestrator also needs that dir readable.\n7. Launch workers in the background (e.g. `run_in_background` or `&` with output file) and poll the output file / wait; do not block on one worker when others can run.\n8. Before a dependent sprint's worker starts, merge the latest `sprint/<epic>` (with the earlier sprints merged) into its `onus/<sprint>` branch/worktree.\n9. The orchestrator re-runs `onus verify` AND `onus report <sprint> --check` itself; it does not trust the worker's claim.\n10. Resume rule: on restart, read `.onus/<epic>.md`, each sprint's state (LOCK.json, verify result, BLOCKED.md, PR state) and continue from the first unfinished step; do not redo finished sprints.\n11. Cleanup at the end: remove sprint worktrees and merged `onus/<sprint>` branches (local and remote) after the epic PR merges; keep logs outside the repo (e.g. /tmp/onus-auto/) and tell the person where.\n12. If dependencies allow no parallel work, say so in progress, run in order.\n\nship skill:\n13. \"Green\" when the repo has no CI or no required checks: the orchestrator's own `onus verify` pass + project tests pass counts as green; say in the PR that no CI ran. When there is CI, subscribe/wait for its checks.\n14. Merge method: use a merge commit (`merge_method=merge`) unless the repo allows only another method.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 329.84125\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 199.515767\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7614.139042"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-checks-correct-impl.mjs": "8b23b3a069a628dab6ebb8995072d96c2ee9ce1910a64243a0efb127a1ce5895",
+    "10-auto-resume.mjs": "063a59166f636802955ea75c8a9c6a7203e2a6569cbf5394ad7ca6e19ff4b35b",
+    "11-auto-cleanup.mjs": "592580ab9765b7bdfcc014603e4bf3680402585d41097bff8ebd5224463d2088",
+    "12-auto-serial.mjs": "cc7a9c5d55d0008ef575d7648f5dff7ad93c4b5dd852c199b52fd005aad2d2ff",
+    "13-ship-no-ci.mjs": "bc39788b3ee50c1a06acc9e3d4dd95f078bf387d85609a89fd0f5bd5d21a2ecd",
+    "14-ship-merge-method.mjs": "14c3f2e1562c0fd49844d6c02d0e2836dc7c5d798513a757da0ce9889e264d95",
+    "2-checks-ask-edge.mjs": "742eb9357f831d1eacb6ec3812c9f1f02d3ea10e9253f20073d1c96da7d9d953",
+    "3-split-order.mjs": "d2995af2f2d0b72c657eea8eedc59f63acd33df3c75e18813fd01391f2fdaa0c",
+    "4-split-status-branch.mjs": "6366e3e0daa251897f43e00d6962a7a840cd33bae71fce168ce517c9f9678a6e",
+    "5-split-ask-or-assume.mjs": "0a86e89e530d45ada9e785a5623ed6a022e4f5b86229c39a0f773739715009e4",
+    "6-auto-paths.mjs": "f179156794ee967035b817865104bc540868b71d7fcf3ea53c5b51b45de318ba",
+    "7-auto-background.mjs": "d8ab48b6481d6bca30f39f1bfcf0db39966cced962e1698d1d5372484afe7a6a",
+    "8-auto-merge-epic.mjs": "00468fa52a89d5be7b41729e1fde97d359638823bf30b898eb9a1d8addbcddb8",
+    "9-auto-recheck.mjs": "f05f4692c04324e2f6c706de24918af7d5420ae7b33b27781c84cb79be0601af",
+    "COVERAGE.md": "e40adbf81a191996e4aa818d52c2625c4312dfffa2ef9f3117a4a3fa38971ad5",
+    "REQUEST.md": "5372c227b5c1334df4e77f20b1c995b2295605720d6a9e482042507599af104f",
+    "skill.mjs": "ba221b394b727c58ecfcf93ee4e65f9cac2c53686cf254b8c5cb9428aeb2480f"
+  },
+  "checks": [
+    {
+      "file": "1-checks-correct-impl.mjs",
+      "failExit": 1,
+      "failOutput": "skills/checks/SKILL.md does not state that each check must pass on a correct implementation before the lock (/pass(es)? (on|with|for) a correct (implementation|work)/i)"
+    },
+    {
+      "file": "10-auto-resume.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state a rule for a restart or resume (/restart|resume/i)"
+    },
+    {
+      "file": "11-auto-cleanup.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state to remove the sprint worktrees (/git worktree remove|remove[^.]*worktrees/i)"
+    },
+    {
+      "file": "12-auto-serial.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state to say so when no sprints can run in parallel, and run them in order (/no (two )?sprints?[^.]*(parallel|at the same time)[^.]*say so[^.]*in order/i)"
+    },
+    {
+      "file": "13-ship-no-ci.mjs",
+      "failExit": 1,
+      "failOutput": "skills/ship/SKILL.md does not state the case of no CI or no required status (/no CI or no required (status|check)/i)"
+    },
+    {
+      "file": "14-ship-merge-method.mjs",
+      "failExit": 1,
+      "failOutput": "skills/ship/SKILL.md does not state a merge commit as the merge method (/merge commit/i)"
+    },
+    {
+      "file": "2-checks-ask-edge.mjs",
+      "failExit": 1,
+      "failOutput": "skills/checks/SKILL.md does not state to ask the person when an edge case is not clear (/edge[^.]*(not clear|unclear)[^.]*ask the person|ask the person[^.]*edge[^.]*(not clear|unclear)/i)"
+    },
+    {
+      "file": "3-split-order.mjs",
+      "failExit": 1,
+      "failOutput": "skills/split/SKILL.md does not state the order checks -> lock --confirm -> the person confirms -> --confirmed -> plan commit -> push (/checks.{0,40}\\s*(→|->)\\s*.{0,60}--confirm.{0,40}\\s*(→|->)\\s*.{0,60}confirms.{0,40}\\s*(→|->)\\s*.{0,60}--confirmed.{0,40}\\s*(→|->)\\s*.{0,30}plan commit.{0,20}\\s*(→|->)\\s*.{0,20}push/i)"
+    },
+    {
+      "file": "4-split-status-branch.mjs",
+      "failExit": 1,
+      "failOutput": "skills/split/SKILL.md does not state that status changes are committed on sprint/<epic>, not in a sprint worktree (/status[^.]*`sprint\\/<epic>`[^.]*not (in|on) (a|the|any) sprint (worktree|branch)/i)"
+    },
+    {
+      "file": "5-split-ask-or-assume.mjs",
+      "failExit": 1,
+      "failOutput": "skills/split/SKILL.md does not state to ask when a choice changes what the person gets (/changes what the person gets[^.]*ask|ask[^.]*changes what the person gets/i)"
+    },
+    {
+      "file": "6-auto-paths.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state that the plugin can be outside the project (/plugin[^.]*outside[^.]*project/i)"
+    },
+    {
+      "file": "7-auto-background.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state a background start (run_in_background or &) (/run_in_background|`&`/)"
+    },
+    {
+      "file": "8-auto-merge-epic.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state to merge the latest sprint/<epic> into onus/<sprint> before the worker starts (/merge[^.]*`sprint\\/<epic>`[^.]*into[^.]*`onus\\/<sprint>`/i)"
+    },
+    {
+      "file": "9-auto-recheck.mjs",
+      "failExit": 1,
+      "failOutput": "skills/auto/SKILL.md does not state that the orchestrator runs onus report --check itself (/`onus report <sprint> --check[^`]*`/)"
+    }
+  ],
+  "added": []
+}
