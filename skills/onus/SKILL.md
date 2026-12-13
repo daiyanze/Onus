@@ -20,6 +20,7 @@ part: make each open choice, and write it with its reason in the PR.
    and the `checks` skill (`skills/checks/SKILL.md`) for the coverage list and tight checks.
    Read the code only to learn how a user reaches the behaviour.
    A request larger than one sprint: the `split` skill (`skills/split/SKILL.md`) cuts it first.
+   To run the whole flow with parallel workers, the `auto` skill (`skills/auto/SKILL.md`) does it.
 3. **Lock.** Run `onus lock <sprint> --tests "<test command>"`, or `--no-tests` when the project
    has none. When it refuses a check, correct the check and lock again. Commit
    `acceptance/<sprint>/` alone (and the test files that it names): the plan commit.
