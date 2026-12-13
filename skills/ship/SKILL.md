@@ -39,8 +39,10 @@ report, and under it the full `onus verify` report in a `<details>` block
 
 ## 4. CI
 
-Wait for the events of the PR: subscribe to its activity and end the turn. Do no polling loop in
-a turn (no `sleep`, no `gh pr checks --watch`). When a status is red:
+With CI, wait for the events of the PR (its checks): subscribe to its activity and end the turn. Do
+no polling loop in a turn (no `sleep`, no `gh pr checks --watch`). With no CI or no required
+status, green is your own `onus verify <sprint>` pass and the project tests pass; then say in the
+PR that no CI ran. When a status is red:
 
 1. Read the failed job. Change only the work, never a check, the lock or a test.
 2. Run `onus verify <sprint>` again until it passes, then push.
@@ -53,10 +55,11 @@ blocked form of the report (`Stuck at`, `Missing`, `Tried`, `Needs you`), and wr
 
 Merge the PR when each required status is green and the PR has no conflict. This applies to a
 PR to `sprint/<epic>` and to the base branch too, because the person agreed to merge when
-green. Do not merge when the person said to wait: then leave the PR open and say so.
-Never merge with a red or missing required status. Never bypass a ruleset (no admin merge, no
-`--admin`). A conflict: merge the base into the branch, run `onus verify <sprint>`, push, and
-wait again.
+green. Do not merge when the person said to wait: then leave the PR open and say so. Use a
+merge commit (`gh pr merge --merge`, `merge_method=merge`), unless the repository allows only
+another method. Never merge with a red or missing required status. Never bypass a ruleset (no
+admin merge, no `--admin`). A conflict: merge the base into the branch, run
+`onus verify <sprint>`, push, and wait again.
 
 ## 6. After the merge
 
