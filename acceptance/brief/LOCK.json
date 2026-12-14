@@ -1,0 +1,66 @@
+{
+  "version": 2,
+  "sprint": "brief",
+  "request": "Grant (2026-12-14, Onus project thread \"设计 Onus 任务前的讨论流程\"):\n\n\"我想继续追加一些 skill 来增强我的工作流 ... /in-your-own-word -> 来让 agent 讨论问题，理解我们的目标\n然后用 /reframe 来生成讨论出来的结果，补上领域里专家常用的术语，把描述重写一遍\n最后使用 /sharpen 来生成具体的内容，弄清楚专家的做事方式，从哪入手，用什么方法和工具，把任务往深里探究 ...\n我觉得我们可以参照这个做一个我觉得更好的流程\"\n\"brief 这里不能做成像心理咨询师那样的访谈吗？三段个停一次这个好像很难有约束力\"\n\"再次提供解决方案，需要最佳方案\" -> final plan -> \"做\"\n\nThe agreed final plan (/brief, an interview before the task):\n0. Read the code, issue and docs first, with no question; fill what can be inferred and mark it [inferred].\n1. Interview: each message restates the person's last answer in one sentence and asks ONE question. The next\n   question is for the most important open section, in this order: goal, done when, evidence, must not change,\n   expert method and raw material, choices. Terms and the expert method are asked as questions (\"in field X\n   this is called Y, is that it?\"). One counter question is required (\"what if we do not do it / where is it\n   most likely wrong\"). At most 10 questions; what is left is [inferred].\n2. Wrap-up: a summary of at most 5 lines, the least sure item asked alone, the person's words written down.\n3. Handoff: recommend /onus, /split or /auto. checks turns Evidence into checks; split's clarify asks only\n   what the brief leaves open.\nFile .onus/<name>.brief.md: fixed sections and an interview log (Q1/A1...). Each line cites its answer (A3) or\nis [inferred].\nScript `onus brief --check <file>` exits 1 when: a section is missing or empty; a line cites no answer and is\nnot [inferred], or cites an answer that does not exist; an Evidence line is not concrete (a command, file, URL\nor person) or uses a vague word (\"正常\", \"能用\", ...); there is no counter question or no confirmed words.\nchecks, split and onus step 2 run it first when there is a brief. Cheap: no web and no subagent by default.\nNot enforced by a script: one question per message (checked after, from the log). The effect is measured\nlater with onus-test (hidden-requirement set, with and without a brief), in a separate PR.\nChanges: new skills/brief/ (pstack MIT notice and LICENSE), `brief --check` and tests in the script,\none line each in checks, split, onus step 2, README and AGENTS.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 174.310634\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7646.021345\nnpm notice\nnpm notice New major version of npm available! 10.9.9 -> 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-skill-file.mjs": "75f1ccc7bb92cefa8e15b41ebd09427dc7886af671a8862d81a93459fd75723e",
+    "2-interview.mjs": "ebe7c763761ba2547a21bf6ee5b3b5aef45785ce7dad4a7a297dd02ab5cdd840",
+    "3-skeleton.mjs": "aa42cabcaf020f1585b61294d2e2bedfaae9ae8a22081e134eff06ffdf5677c3",
+    "4-check-good.mjs": "db715f624c3070a0cd48347540b4adc398b888c0918a00171f154cfa357a64b0",
+    "5-check-faults.mjs": "46d201a7edf3bbb610d1ff88fdd64c3c741b43843362983b8f69e0e86ea657ae",
+    "6-lock-brief.mjs": "f078b418249d2d8d3d1580dcd8e33b3f366b9a49929d18771e1849062023be47",
+    "7-links.mjs": "f975b1d71770c2d44c5d3a1a40ba85eeb9ff7331e7062139d03f00f3d37fbb75",
+    "COVERAGE.md": "620de6350e09420f95f609f481e0d242f3fd156cbc37ef1715e03ecac6b073c8",
+    "REQUEST.md": "8185cbd3be529b344b07941350c5d5f9e7fe63f1ed619ad475a9cae0a71cb3eb",
+    "doc.mjs": "4d64df572da3b7bed1ea00259e71a694cde472b6b2db916fad1ca4408db08151",
+    "repo.mjs": "ab32002602f0be37401872882b806df18df736d694932508b5128837707faa99"
+  },
+  "checks": [
+    {
+      "file": "1-skill-file.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/brief/SKILL.md"
+    },
+    {
+      "file": "2-interview.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/brief/SKILL.md"
+    },
+    {
+      "file": "3-skeleton.mjs",
+      "failExit": 1,
+      "failOutput": "onus brief export: exit 1\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "4-check-good.mjs",
+      "failExit": 1,
+      "failOutput": "--check of a complete brief: exit 1, expected 0 and one line\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "5-check-faults.mjs",
+      "failExit": 1,
+      "failOutput": "--check with a missing section: exit 1, expected 1 and one fault that matches /Raw material/\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "6-lock-brief.mjs",
+      "failExit": 1,
+      "failOutput": "lock with an incomplete BRIEF.md: exit 0, expected 1, a fault that names BRIEF.md and no lock\nlocked: 1 checks, lock 1569eb3e40d4. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "7-links.mjs",
+      "failExit": 1,
+      "failOutput": "skills/onus/SKILL.md does not state that a brief is copied to acceptance/<sprint>/BRIEF.md (/brief[^.]*acceptance\\/<sprint>\\/BRIEF·md/i)"
+    }
+  ],
+  "added": []
+}
