@@ -1,0 +1,12 @@
+- The interrogate skill exists, model-invocable, with the pstack notice and MIT license, self-contained, about 70 lines | check 1-skill-file.mjs
+- It runs once per sprint after onus verify passes and before merge; skipped for docs-only or under 50 changed lines, and the report says so | check 2-when.mjs
+- Two fresh adversaries (general-purpose subagents) get only the diff, REQUEST.md + COVERAGE.md and the brief | check 3-adversaries.mjs
+- Each finding is run again; kept only when it breaks the intent; the rest dropped and counted; same root cause merged | check 4-verify.mjs
+- A kept finding becomes a check (fails now), onus lock --add, fix, onus verify again; person decisions go to the person; no adversary fixes | check 5-new-check.mjs
+- The output: intent in one line, findings with command, output, check added; dropped count with reason; inside onus report limits | check 6-output.mjs
+- The ship skill runs interrogate after verify passes and before the PR and merge, unless skipped | check 7-ship.mjs
+- The auto orchestrator runs interrogate per sprint before the PR, adversary as claude -p in a copy; --add; worker back; counts to the cap | check 8-auto.mjs
+- README and AGENTS.md name interrogate and count seven helper skills | check 9-docs.mjs
+- onus lock --add after the plan commit works and the added check is not tamper | test scripts/onus.test.mjs
+- The adversary finds real faults in a real diff (the quality of the review) | none: depends on the model and the diff; no script can decide it
+- ship and auto stay short and clear for the agent | none: a taste; the line limits are in checks 7 and 8

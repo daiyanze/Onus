@@ -23,7 +23,8 @@
     "8-docs.mjs": "882441002c9e41658a06567ece00ea112becd695c903ccc7dd68532ca7e7191c",
     "COVERAGE.md": "4126066058387ebbbb7965ed1883fa580e56d52a8962c571d0c254630aac063b",
     "REQUEST.md": "48c34a626d7bf8dff839849f513340ed4c8eef04d3fe7cd0ce91debdf0d984a2",
-    "skill.mjs": "f94fa3bc9234f1c6400c149a72aff9cc725059ba1d76cee7fbc217a1712252db"
+    "skill.mjs": "f94fa3bc9234f1c6400c149a72aff9cc725059ba1d76cee7fbc217a1712252db",
+    "9-skill-file.mjs": "a799db8075c0093b90840d077e921b5fb70741e2c0e6a4c0827e62ca05811af9"
   },
   "checks": [
     {
@@ -67,5 +68,16 @@
       "failOutput": "the README helper skills table has no row for auto"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "1-skill-file.mjs",
+      "reason": "the interrogate step makes auto 106 lines; the limit goes from 100 to 110",
+      "voidExit": 1,
+      "voidOutput": "skills/auto/SKILL.md has 106 lines; about 90 is the limit",
+      "replace": "9-skill-file.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/auto/SKILL.md"
+    }
+  ]
 }
