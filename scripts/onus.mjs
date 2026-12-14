@@ -325,12 +325,24 @@ function tamper(root, sprint, current, { base, merged }) {
   return { plan, first, found };
 }
 
-/** The state of the work: the git tree id of the work tree (tracked and untracked, not ignored, none of `skip`), through a temporary index. */
-function workState(root, skip = []) {
+/** fn(g) with the work tree (tracked and untracked, not ignored, none of `skip`) in a temporary index; g runs git with that index. Null when git add fails. */
+function withWorkIndex(root, skip, fn) {
   const dir = mkdtempSync(join(tmpdir(), "onus-state-")), env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
-  const g = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env });
+  const g = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env, maxBuffer: 1 << 28 });
   const not = skip.map((f) => relative(root, resolve(root, f)).split(sep).join("/")).filter((f) => f && !f.startsWith("../") && !isAbsolute(f)).map((f) => `:(exclude,literal)${f}`);
-  try { return g("add", "-A", "--", ".", ...not).status === 0 ? g("write-tree").stdout.trim() || null : null; } finally { rmSync(dir, { recursive: true, force: true }); }
+  try { return g("add", "-A", "--", ".", ...not).status === 0 ? fn(g) : null; } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+/** The state of the work: the git tree id of the work tree, through a temporary index. */
+const workState = (root, skip = []) => withWorkIndex(root, skip, (g) => g("write-tree").stdout.trim() || null);
+/** The size of the work from the plan commit to the work tree, without acceptance/ and .onus/: { files, added, deleted }, or null. */
+export function workSize(root, plan, skip = []) {
+  if (!plan) return null;
+  return withWorkIndex(root, skip, (g) => {
+    const r = g("diff", "--cached", "--numstat", "--no-renames", "-z", plan);
+    if (r.status !== 0) return null;
+    const rows = r.stdout.split("\0").filter(Boolean).map((x) => x.split("\t")).filter(([, , f]) => f && !notWork(f));
+    return { files: rows.length, added: rows.reduce((n, [a]) => n + (Number(a) || 0), 0), deleted: rows.reduce((n, [, d]) => n + (Number(d) || 0), 0) };
+  });
 }
 /** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. `runs`: the lines of the sprint. `write`: false adds no line. */
 function runLog(root, sprint, { state, result, note, failing, found, write = true }) {
@@ -424,31 +436,49 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
   Object.assign(r, { result, note, exit: EXIT[result], summary: summary(r) });
   r.lines = reportLines(r);
   r.report = `${[`## onus verify ${sprint}: ${result}${note ? ` (${note})` : ""}`, "", r.summary, "", ...r.lines].join("\n")}\n`;
+  if (log && write && state && result === "pass") saveLast(root, sprint, { key: lastKey(root, sprint, state), result, note, plan: r.plan, used: r.used, rows: r.rows.map((x) => ({ file: x.file, pass: x.pass, output: x.output })), report: r.report });
   return r;
 }
 
+// The last passing verify of each sprint (git folder): onus report takes it, and runs no check again, while the work, HEAD, the lock and BLOCKED.md are the same.
+const lastPath = (root) => resolve(root, git(root, "rev-parse", "--git-path", "onus-last.json"));
+const readLast = (root) => { try { return JSON.parse(readFileSync(lastPath(root), "utf8")); } catch { return {}; } };
+function saveLast(root, sprint, entry) { const all = readLast(root); all[sprint] = entry; writeFileSync(lastPath(root), `${JSON.stringify(all)}\n`); }
+const lastKey = (root, sprint, state) => JSON.stringify([state, tryGit(root, "rev-parse", "HEAD"), hashOf(root, `${dirOf(sprint)}/LOCK.json`), hashOf(root, `${dirOf(sprint)}/BLOCKED.md`)]);
+
 // onus report: a report that a person reads in 30 seconds. The script writes the facts and the copied lines; the agent fills each <...>.
 // A section: [name, kind, slot, the field of BLOCKED.md that fills it]. "copy": the test and none lines of COVERAGE.md.
-const DONE = [["What changed", "text", "<one sentence>"], ["What no check proves", "copy"], ["Choices", "list", "<choice>: <reason>"], ["Next", "text", "<one sentence; none when pass>"]];
-const STUCK = [["Stuck at", "text", "<the check or requirement, one sentence>", "criterion"], ["Missing", "text", "<what is missing, one sentence>", "missing"], ["Tried", "list", "<one try, one line>", "tried"], ["Needs you", "text", "<one question or decision>"]];
+// "proves": the last output line of each live check that passes, "FAIL <file>" for each that does not.
+const PROVES = ["What the checks prove", "proves"];
+const DONE = [["What changed", "text", "<one sentence>"], PROVES, ["What no check proves", "copy"], ["Choices", "list", "<choice>: <reason>"], ["Next", "text", "<one sentence; none when pass>"]];
+const STUCK = [["Stuck at", "text", "<the check or requirement, one sentence>", "criterion"], ["Missing", "text", "<what is missing, one sentence>", "missing"], ["Tried", "list", "<one try, one line>", "tried"], ["Needs you", "text", "<one question or decision>"], PROVES];
+/** Praise words: they say nothing that a person can see. */
+const FILLER = /\b(?:successfully|seamlessly|robust(?:ly)?|comprehensive(?:ly)?|elegant(?:ly)?)\b|成功地|完美|圆满/i;
+const NOTHING = /^(?:none|n\/a|-|无)\.?$/i;
 export const REPORT_MAX = { items: 3, lines: 15, chars: 120, cjk: 80 };
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u, SLOT = /<[^<>\n]+>/;
 
-/** The draft of `onus report`: verify's result now (no run log line, no BLOCKED.md). { result, head, sections: [{ name, kind, script, lines }], text }. `outside`: the report file, not work. */
+/** The draft of `onus report`: verify's result now (no run log line, no BLOCKED.md), or the last passing verify of the same work.
+ * { result, head, sections: [{ name, kind, script, lines }], text, verify: the report of verify }. `outside`: the report file, not work. */
 export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {}) {
   const dir = dirOf(sprint), l = readLock(root, sprint);
   if (!l) throw new Stop(`${dir} is not locked`);
-  const r = verify(root, sprint, { timeoutMs, write: false, outside }), stuck = r.result === "blocked" || r.result === "capped";
-  const head = [`## ${sprint}: ${r.result}`, `${r.rows.filter((x) => x.pass).length}/${liveChecks(l).length} checks · ${r.used.runs} run${r.used.runs === 1 ? "" : "s"} · ${r.used.minutes ?? 0} min`, ...voidsOf(l).map((v) => `voided ${v.file}: ${v.reason}`)];
+  const skip = [`${dir}/BLOCKED.md`, ...(outside ? [outside] : [])], last = readLast(root)[sprint];
+  const r = last?.result === "pass" && last.key === lastKey(root, sprint, workState(root, skip)) ? last : verify(root, sprint, { timeoutMs, write: false, outside });
+  const stuck = r.result === "blocked" || r.result === "capped", size = workSize(root, r.plan, skip), n = (k, one) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  const facts = [`${r.rows.filter((x) => x.pass).length}/${liveChecks(l).length} checks`, n(r.used.runs, "run"), `${r.used.minutes ?? 0} min`, ...(size ? [`${n(size.files, "file")} +${size.added} -${size.deleted}`] : [])];
+  const head = [`## ${sprint}: ${r.result}`, facts.join(" · "), ...voidsOf(l).map((v) => `voided ${v.file}: ${v.reason}`)];
+  const proves = r.rows.length ? r.rows.map((x) => (x.pass ? `- ${x.output.trim().split("\n").at(-1)}` : `- FAIL ${x.file}`)) : ["- no check ran"];
   const blocked = readText(root, `${dir}/BLOCKED.md`) ?? "", field = (f) => f && new RegExp(`^${f}:[ \\t]*(\\S.*?)\\s*$`, "im").exec(blocked)?.[1];
   const copied = lines(readText(root, `${dir}/COVERAGE.md`)).map((x) => x.trimEnd()).filter((x) => /^- .*\|\s*(test|none)\b/.test(x));
   const sections = (stuck ? STUCK : DONE).map(([name, kind, slot, from]) => {
     if (kind === "copy") return { name, kind: "list", script: true, lines: copied.length ? copied : ["- none"] };
+    if (kind === "proves") return { name, kind: "list", script: true, lines: proves };
     const got = field(from), text = got ?? slot;
     return { name, kind, script: !!got, lines: [kind === "text" ? `${name}: ${text}` : `- ${text}`] };
   });
   const text = `${[...head, "", ...sections.flatMap((x) => (x.kind === "text" ? x.lines : [`${x.name}:`, ...x.lines]))].join("\n")}\n`;
-  return { result: r.result, head, sections, text };
+  return { result: r.result, head, sections, text, verify: r.report };
 }
 
 /** The faults of a filled report against the draft of now, one line each; none: the report is filled. */
@@ -468,8 +498,11 @@ export function reportFaults(text, draft) {
   const slot = (name, v) => {
     const n = [...v].length, cap = CJK.test(v) ? REPORT_MAX.cjk : REPORT_MAX.chars;
     const left = SLOT.exec(v.replace(/`[^`]*`/g, "")); // a <...> in a code span is code, not a slot
+    const praise = FILLER.exec(v);
     if (left) faults.push(`${name}: a slot is left: ${left[0]}`);
     else if (!v.trim()) faults.push(`${name}: empty`);
+    else if (name === "What changed" && NOTHING.test(v.trim())) faults.push(`${name}: says nothing; write the change that a person can see`);
+    if (praise) faults.push(`${name}: a praise word: "${praise[0]}"; write what a person can see`);
     if (n > cap) faults.push(`${name}: ${n} characters, more than ${cap}${cap === REPORT_MAX.cjk ? " (CJK)" : ""}`);
   };
   same("the heading and facts", head, draft.head);
@@ -676,7 +709,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file>]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -708,13 +741,16 @@ function main(argv) {
     return r.exit;
   }
   if (command === "report") {
-    const file = flag(args, "--check"), [sprint] = args;
+    const file = flag(args, "--check"), body = flag(args, "--body", false), [sprint] = args;
     if (!sprint) throw new Stop(USAGE);
+    if (body && file === null) throw new Stop("--body goes with --check <file>: the body is the checked report.");
     if (file === null) { process.stdout.write(report(root, sprint, { timeoutMs }).text); return 0; }
     if (!existsSync(file) || !statSync(file).isFile()) throw new Stop(`--check ${file}: no such file`);
-    const faults = reportFaults(readFileSync(file, "utf8"), report(root, sprint, { timeoutMs, outside: resolve(file) }));
-    console.log(faults.length ? faults.join("\n") : `${file}: a filled report.`);
-    return faults.length ? 1 : 0;
+    const text = readFileSync(file, "utf8"), d = report(root, sprint, { timeoutMs, outside: resolve(file) }), faults = reportFaults(text, d);
+    if (faults.length) { console.log(faults.join("\n")); return 1; }
+    // the PR body: the filled report, then the report of verify, folded
+    process.stdout.write(body ? `${text.trimEnd()}\n\n<details><summary>onus verify</summary>\n\n${d.verify}</details>\n` : `${file}: a filled report.\n`);
+    return 0;
   }
   if (command === "void") {
     const reason = flag(args, "--reason"), replace = flag(args, "--replace"), [sprint, file] = args;
