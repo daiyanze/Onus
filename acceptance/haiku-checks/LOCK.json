@@ -15,7 +15,8 @@
   "files": {
     "1-haiku.mjs": "f50404592e4453c654c991db958998d83e727dc5c208b06896452b3bbd20bd00",
     "COVERAGE.md": "541e83330c83be06ed2d2a15dcee2d031d8e17ed247cfa97ae159401bf1866dd",
-    "REQUEST.md": "fcf18766945d324525ebff2fa50c5af395bbab093160145c60d17d681bae1e31"
+    "REQUEST.md": "fcf18766945d324525ebff2fa50c5af395bbab093160145c60d17d681bae1e31",
+    "2-imperative.mjs": "cdd09fe6a7b191ff95129750c511cbb02b10f34d53e359e2bbb0d79eb07da421"
   },
   "checks": [
     {
@@ -24,5 +25,11 @@
       "failOutput": "the checks skill does not give the check files to a Haiku subagent"
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "2-imperative.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill still makes the Haiku subagent optional"
+    }
+  ]
 }
