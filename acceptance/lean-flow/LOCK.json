@@ -18,7 +18,8 @@
     "3-body.mjs": "6cca4b3323017d3b97fbe4074c020daefc5bbff05360e848f6ae6d5c687ccfae",
     "COVERAGE.md": "8988c1caf93cee855d21621f3d08a587f8c887e122af7526cb2dcf44532826c0",
     "REQUEST.md": "9d2a3c4abe959230d1fa04789a3b84622c233b3f528e71f3d8a0add593b2f32b",
-    "skill.mjs": "dc8f9af8df8ea443943050c0bc1ab7dc57ef408f3066cdd05296c14f2edcddf4"
+    "skill.mjs": "dc8f9af8df8ea443943050c0bc1ab7dc57ef408f3066cdd05296c14f2edcddf4",
+    "4-no-disk-search.mjs": "02c287bbbf775456d2585dd579db956eb3702b3b9225ec7958e3a085437dcabf"
   },
   "checks": [
     {
@@ -37,5 +38,11 @@
       "failOutput": "the Deliver step of the onus skill does not use --check <file> --body\n8. **Deliver.** Write `onus report <sprint>` to a file outside the work tree, fill each `<...>` with results in short, plain words, and run `onus report <sprint> --check <file>` until it exits 0.\n   Push and open a PR to the base branch. Its body is that file, then the report of `onus verify`.\n   The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you\n   have the right and each status is green; else leave the PR open.\n   The `ship` skill (`skills/ship/SKILL.md`) does this step: report, PR, CI, merge."
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "4-no-disk-search.mjs",
+      "failExit": 1,
+      "failOutput": "the onus skill does not say that the plugin folder is two folders up from the skill's base directory\n- `onus` is `node scripts/onus.mjs`, run from the project root: look there first (`ls scripts/onus.mjs`). Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from this file."
+    }
+  ]
 }
