@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "sprint": "haiku-checks",
+  "request": "Grant (2026-12-14) agreed to the cost cut \"写检查换便宜的模型：检查脚本通常很短，交给 Haiku 写，再由主模型过一眼\". A sprint of its own, so that onus-test can measure it alone against lean-flow.\nThe checks skill: after COVERAGE.md, when the agent can start a subagent with a model choice (Claude Code: the Agent tool with model haiku), a Haiku subagent writes the check files from COVERAGE.md and the paths in; the main agent then reads each check, tightens it (step 4) and runs it (step 5). With no such subagent, the agent writes them itself.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 365.520642\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 192.585559\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8348.907021"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-haiku.mjs": "f50404592e4453c654c991db958998d83e727dc5c208b06896452b3bbd20bd00",
+    "COVERAGE.md": "541e83330c83be06ed2d2a15dcee2d031d8e17ed247cfa97ae159401bf1866dd",
+    "REQUEST.md": "fcf18766945d324525ebff2fa50c5af395bbab093160145c60d17d681bae1e31"
+  },
+  "checks": [
+    {
+      "file": "1-haiku.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not give the check files to a Haiku subagent"
+    }
+  ],
+  "added": []
+}

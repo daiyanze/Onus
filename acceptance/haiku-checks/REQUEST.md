@@ -1,0 +1,2 @@
+Grant (2026-12-14) agreed to the cost cut "写检查换便宜的模型：检查脚本通常很短，交给 Haiku 写，再由主模型过一眼". A sprint of its own, so that onus-test can measure it alone against lean-flow.
+The checks skill: after COVERAGE.md, when the agent can start a subagent with a model choice (Claude Code: the Agent tool with model haiku), a Haiku subagent writes the check files from COVERAGE.md and the paths in; the main agent then reads each check, tightens it (step 4) and runs it (step 5). With no such subagent, the agent writes them itself.
