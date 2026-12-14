@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
+import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, briefFaults, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
 import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
 const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
@@ -377,3 +377,15 @@ test("report: the facts say 1 run after one run and 2 runs after two; --check co
   v(f);
   assert.equal(report(f.root, "s1").head[1], "1/1 checks · 2 runs · 0 min · 1 file +1 -1");
 }));
+
+test("brief: the skeleton has each section and is not complete; a filled brief has no fault", () => {
+  const faults = briefFaults(briefSkeleton("x"));
+  for (const s of BRIEF_SECTIONS) assert.ok(faults.some((f) => f.includes(s)), `no fault for the empty ${s}`);
+  const filled = BRIEF_SECTIONS.map((s) => `## ${s}\n${{
+    Request: "add a --json flag", Interview: "Q1: who reads it?\nA1: a script.\nQ2 [counter]: what if we do not do it?\nA2: I parse CSV.",
+    Confirmed: "- words: yes\n- next: /onus", Evidence: "- `app --json | jq .` exits 0 (A1)",
+  }[s] ?? "- a line (A1, A2)"}\n`).join("\n");
+  assert.deepEqual(briefFaults(filled), []);
+  assert.match(briefFaults(filled.replace("exits 0 (A1)", "works (A1)")).join("\n"), /vague word \("works"\)/);
+  assert.match(briefFaults(filled.replace("- a line (A1, A2)", "- a line (A1, A7)")).join("\n"), /A7 is not in the Interview/);
+});
