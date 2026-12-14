@@ -74,7 +74,8 @@ correct the brief. Do not hand off a brief that fails.
 
 ## 5. Hand off
 
-Recommend one next step and write it under `next:`:
+`onus brief <name> --prompt` prints the task prompt from the brief, with no source marks. Show it
+to the person. Recommend one next step and write it under `next:`:
 
 - `/onus`: one change of about 300 lines or less. Copy the brief to `acceptance/<sprint>/BRIEF.md`
   before the lock; the lock refuses an incomplete brief.
@@ -82,3 +83,18 @@ Recommend one next step and write it under `next:`:
 - `/auto`: larger work that the person wants done to the merge with one confirmation.
 
 The person starts the next step. This skill writes no check and no code.
+
+## 6. Another round
+
+The person can polish the same brief again and again. `/brief` with the same name starts the next
+round: run `onus brief <name>`. It keeps the last words as `- round <n>:` and adds `--- round <n+1> ---`
+to the Interview. Then:
+
+1. Show the prompt (`onus brief <name> --prompt`). The first question of the round asks what is not
+   right yet. Add your own view: the weakest section (most `[inferred]`, least concrete evidence).
+2. Interview as in step 2. The numbers go on (Q7, Q8, ...); at most 10 questions in each round.
+3. In the summary, say in at most 3 lines what changed since the last round.
+4. Get new words under Confirmed, and run `onus brief --check <file>` until it exits 0.
+
+The rounds go on until the person says the prompt is the best. After the plan commit, a locked
+`acceptance/<sprint>/BRIEF.md` does not change: a new round then goes to a new sprint.

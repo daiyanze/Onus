@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, briefFaults, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
+import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, briefFaults, briefNextRound, briefPrompt, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
 import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
 const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
@@ -388,4 +388,20 @@ test("brief: the skeleton has each section and is not complete; a filled brief h
   assert.deepEqual(briefFaults(filled), []);
   assert.match(briefFaults(filled.replace("exits 0 (A1)", "works (A1)")).join("\n"), /vague word \("works"\)/);
   assert.match(briefFaults(filled.replace("- a line (A1, A2)", "- a line (A1, A7)")).join("\n"), /A7 is not in the Interview/);
+});
+
+test("brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks", () => {
+  const filled = BRIEF_SECTIONS.map((s) => `## ${s}\n${{
+    Request: "add a --json flag", Interview: "Q1: who reads it?\nA1: a script.\nQ2 [counter]: what if we do not do it?\nA2: I parse CSV.",
+    Confirmed: "- words: yes\n- next: /onus", Evidence: "- `app --json | jq .` exits 0 (A1)", Terms: "- a term [inferred]",
+  }[s] ?? "- a line (A1, A2)"}\n`).join("\n");
+  const next = briefNextRound(filled);
+  assert.match(next, /^- round 1: yes\n- words:$/m);
+  assert.deepEqual(briefFaults(next), ["Confirmed: no words: the person's words that confirm the summary"]);
+  const more = (n) => next.replace("--- round 2 ---\n", `--- round 2 ---\n${Array.from({ length: n }, (_, i) => `Q${i + 3}: ok?\nA${i + 3}: ok.\n`).join("")}`).replace(/^- words:$/m, "- words: best");
+  assert.deepEqual(briefFaults(more(10)), []);
+  assert.match(briefFaults(more(11)).join("\n"), /11 questions in round 2/);
+  const prompt = briefPrompt(filled);
+  assert.match(prompt, /- a term \(assumed\)/);
+  assert.doesNotMatch(prompt, /\(A\d|Q1:/);
 });

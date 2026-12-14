@@ -566,9 +566,13 @@ export function briefFaults(text) {
   }
   for (const s of BRIEF_SECTIONS) if (!body[s]) faults.push(`section missing: ${s}`); else if (!body[s].length) faults.push(`${s}: empty`);
   const qs = new Map(), as = new Map();
+  let round = 1, inRound = 0;
   for (const row of body.Interview ?? []) {
+    const r = /^--- round (\d+) ---$/.exec(row);
+    if (r) { round = Number(r[1]); inRound = 0; continue; }
     const m = /^([QA])(\d+)(\s*\[counter\])?:\s*(.*)$/.exec(row);
     if (m) (m[1] === "Q" ? qs : as).set(Number(m[2]), { text: m[4], counter: !!m[3] });
+    if (m?.[1] === "Q") inRound += 1;
   }
   for (const s of BRIEF_SLOTS) {
     const items = (body[s] ?? []).filter((x) => x.startsWith("- "));
@@ -591,7 +595,7 @@ export function briefFaults(text) {
   if (body.Interview?.length) {
     const nums = [...qs.keys()].sort((a, b) => a - b);
     if (nums.some((n, i) => n !== i + 1)) faults.push(`Interview: the questions are not numbered Q1, Q2, ...`);
-    if (qs.size > BRIEF_MAX_Q) faults.push(`Interview: ${qs.size} questions, more than ${BRIEF_MAX_Q}`);
+    if (inRound > BRIEF_MAX_Q) faults.push(`Interview: ${inRound} questions in round ${round}, more than ${BRIEF_MAX_Q}`);
     for (const [n, q] of qs) {
       if ((q.text.match(/[?？]/g) ?? []).length !== 1) faults.push(`Interview: Q${n} is not one question (one "?"): ${q.text}`);
       if (!as.get(n)?.text.trim()) faults.push(`Interview: Q${n} has no answer A${n}`);
@@ -605,6 +609,29 @@ export function briefFaults(text) {
     if (!BRIEF_NEXT.includes(next)) faults.push(`Confirmed: next is ${next ? `"${next}"` : "missing"}; write one of ${BRIEF_NEXT.join(", ")}`);
   }
   return faults;
+}
+
+/** The next round of a complete brief: the confirmed words go to "- round <n>: <words>", "- words:" is empty, the Interview gets "--- round <n+1> ---". */
+export function briefNextRound(text) {
+  const rounds = [...text.matchAll(/^--- round (\d+) ---$/gm)].map((m) => Number(m[1])), n = rounds.length ? Math.max(...rounds) : 1;
+  const words = /^- words:[ \t]*(.*)$/m.exec(text)[1].trim();
+  return text.replace(/^- words:.*$/m, `- round ${n}: ${words}\n- words:`).replace(/^## Confirmed$/m, `--- round ${n + 1} ---\n\n## Confirmed`);
+}
+
+/** The task prompt of a complete brief: the request, then each section with its lines, with no source marks and no Interview. */
+export function briefPrompt(text) {
+  const body = {};
+  let cur = null;
+  for (const row of text.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    const h = /^## (.+?)\s*$/.exec(row);
+    if (h) body[(cur = h[1])] = [];
+    else if (cur && row.trim()) body[cur].push(row.trim());
+  }
+  const clean = (x) => x.replace(/\s*\((A\d+(?:,\s*A\d+)*)\)\s*$/, "").replace(/\s*\[inferred\]\s*$/, " (assumed)");
+  const out = [...body.Request, ""];
+  for (const s of BRIEF_SLOTS) out.push(`${s}${s === "Evidence" ? " (each line is a check)" : ""}:`, ...body[s].filter((x) => x.startsWith("- ")).map(clean), "");
+  out.push("Lines marked (assumed) are not confirmed by the person: test them first.");
+  return `${out.join("\n")}\n`;
 }
 
 /** The locked checks that acceptance/RETIRED.md retires: a line `- acceptance/<sprint>/<file>:`, or `- acceptance/<sprint>/:` for each. */
@@ -781,7 +808,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file>\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -825,7 +852,7 @@ function main(argv) {
     return 0;
   }
   if (command === "brief") {
-    const file = flag(args, "--check"), [name] = args;
+    const file = flag(args, "--check"), prompt = flag(args, "--prompt", false), [name] = args;
     if (file !== null) {
       if (!existsSync(file) || !statSync(file).isFile()) throw new Stop(`--check ${file}: no such file`);
       const faults = briefFaults(readFileSync(file, "utf8"));
@@ -833,8 +860,17 @@ function main(argv) {
       return faults.length ? 1 : 0;
     }
     if (!name || !/^[a-z0-9][a-z0-9._-]*$/.test(name)) throw new Stop(USAGE);
-    const path = join(root, ".onus", `${name}.brief.md`);
-    if (existsSync(path)) throw new Stop(`.onus/${name}.brief.md exists; it is not written again. Fill it, then run \`onus brief --check .onus/${name}.brief.md\`.`);
+    const path = join(root, ".onus", `${name}.brief.md`), rel = `.onus/${name}.brief.md`;
+    if (prompt || existsSync(path)) {
+      if (!existsSync(path)) throw new Stop(`no ${rel}: run \`onus brief ${name}\` first.`);
+      const text = readFileSync(path, "utf8"), faults = briefFaults(text);
+      if (faults.length) throw new Stop(`${rel} is not complete; finish this round first (each line is one gap), then run it again:\n${faults.join("\n")}`);
+      if (prompt) { process.stdout.write(briefPrompt(text)); return 0; }
+      writeFileSync(path, briefNextRound(text));
+      const n = /^--- round (\d+) ---$/gm, last = [...readFileSync(path, "utf8").matchAll(n)].pop()[1];
+      console.log(`round ${last} of ${rel}: the last words are kept. Show the prompt (\`onus brief ${name} --prompt\`), ask what is not right yet, then run \`onus brief --check ${rel}\` until it exits 0.`);
+      return 0;
+    }
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, briefSkeleton(name));
     console.log(`wrote .onus/${name}.brief.md. Interview the person, fill it, then run \`onus brief --check .onus/${name}.brief.md\` until it exits 0.`);
