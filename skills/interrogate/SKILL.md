@@ -1,6 +1,7 @@
 ---
 name: interrogate
-description: Fresh adversaries try to break a finished Onus sprint, and each finding that a run proves becomes a new locked check. Use once per sprint after `onus verify` passes and before merge, or when a person asks to interrogate, stress test or challenge a change.
+description: Fresh adversaries try to break a finished Onus sprint, and each finding that a run proves becomes a new locked check. Use when a person runs /interrogate, or asks to interrogate, stress test or challenge a sprint diff, usually after `onus verify` passes and before the PR.
+disable-model-invocation: true
 ---
 
 <!-- Adapted from pstack's interrogate skill (github.com/cursor/plugins, pstack/skills/interrogate, MIT, Copyright (c) 2026 Lauren Tan; see LICENSE). Changed for Claude Code and Onus. -->
@@ -14,10 +15,10 @@ skill.
 
 ## When
 
-- Once per sprint, after `onus verify <sprint>` passes and before the PR is merged.
-- Skip it for a docs-only change, or a diff under 50 changed lines
-  (`git diff --shortstat <base>...HEAD`). Then write `interrogate: skipped, <reason>` as a
-  line of Choices in the report.
+- The person starts it (`/interrogate`) when they want an independent review of a sprint diff,
+  usually after `onus verify <sprint>` passes and before the PR. Ship and auto do not run it.
+- It gives little value for a docs-only change, or a diff under 50 changed lines
+  (`git diff --shortstat <base>...HEAD`). Say so to the person before you start.
 
 ## Frame
 
@@ -38,8 +39,7 @@ brief:
 > naming, structure, and risks that need a future change. Change no file of the repository.
 > No findings is a valid result.
 
-In the `auto` skill the orchestrator runs the adversary as `claude -p` in a copy of the
-worktree instead (see that skill). An adversary applies no fix.
+An adversary applies no fix.
 
 ## Verify
 

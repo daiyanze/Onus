@@ -13,8 +13,7 @@ through the gate (`onus ci`), and GitHub merges only what the ruleset lets throu
 
 Start only when `onus verify <sprint>` passes (exit 0). Else go back to the work (step 6 of the
 onus skill). Exit 3 (blocked or capped): open no PR; stop and report with the blocked form.
-Then run the interrogate skill (`skills/interrogate/SKILL.md`), unless it says to skip it; a
-finding adds a check, and you run `onus verify <sprint>` again until it passes.
+For an independent review, the person can run `/interrogate` before the PR; ship does not run it.
 
 ## 2. The report
 

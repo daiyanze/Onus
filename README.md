@@ -109,11 +109,11 @@ A wrong check is voided with `onus void`, with a reason. It is never edited.
 | `split` | A requirement or issue larger than one sprint: asks the open questions in one message, cuts it into sprints of about 300 lines (with `after` and `parallel`) in `.onus/<epic>.md`, and locks each sprint's checks on `onus/<sprint>`. The person confirms all the lists once. |
 | `ship` | After `onus verify` passes: fills the slots of `onus report`, opens the PR (to `sprint/<epic>` or the base), fixes red CI in at most 3 rounds, merges when each required status is green, and posts a one-line result. |
 | `auto` | One requirement to merged work with one confirmation: runs `split`, starts one `claude -p` worker for each ready sprint in its worktree (at most 3 at a time), verifies each sprint itself, and ships it with `ship`. |
-| `interrogate` | After `onus verify` passes and before merge: two fresh adversaries try to break the sprint's diff. A finding that a run proves becomes a new locked check. |
+| `/onus:interrogate` | An independent review of a sprint diff, usually after `onus verify` passes and before the PR: two fresh adversaries try to break it. A finding that a run proves becomes a new locked check. |
 | `/onus:blast-radius` | What the change could break outside the diff, with the one safety fact proven by a run. A risk becomes a project test. |
 | `/onus:correct` | Mistakes that agents repeat become architecture, types, a lint or a test; each fix is a sprint whose check replays a real past mistake. |
 
-`interrogate`, `blast-radius` and `correct` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan); the license is in their folders. `ship` and `auto` run `interrogate`; you start `blast-radius` and `correct`, the agent does not.
+`interrogate`, `blast-radius` and `correct` are adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan); the license is in their folders. You start `interrogate`, `blast-radius` and `correct`; the agent does not.
 
 ## Commands
 
