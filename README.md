@@ -151,6 +151,10 @@ jobs:
 
 GitHub takes this file from the default branch, so a pull request cannot change its own gate. In a public repository, allow `pull_request_target` in the Actions policy. Then add a ruleset with the required status check `onus / verify`. A pull request from a branch `onus/<sprint>` that touches no sprint fails the gate (`--require-sprint`).
 
+## Cost
+
+Onus adds about 1.5 times the cost of the same model with no Onus. The checks and the script decide pass, not the model, so you can do the work with a cheaper model: `claude --model haiku`, then `/onus <request>` (the `auto` workers use Haiku by default). In our L3 runs (onus-test, 14 trials on json-server tasks), Haiku with Onus passed 14 of 14 with no false "done" at $0.05 to $0.06 a trial; Sonnet with no Onus cost $0.20 to $0.23, and Sonnet with Onus $0.33 to $0.35. Limit: plain Haiku also passed these tasks, so they do not yet show that Onus catches a false "done" of Haiku.
+
 ## Limits
 
 We say what Onus does not do:
