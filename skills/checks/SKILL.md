@@ -41,6 +41,13 @@ the `test` and `none` lines into the PR under "What no check proves".
 
 ## 3. Make each check tight
 
+A cheaper model can write the check files. When you can start a subagent with a model choice
+(Claude Code: the Agent tool with `model: "haiku"`), give it `COVERAGE.md`, the path that a user
+runs for each `check` line (the command, route or import that you found), "A check" of the onus
+skill and this step; it writes the files in `acceptance/<sprint>/`. Then read each check
+yourself, attack it (step 4) and run it (step 5). With no such subagent, write them yourself.
+
+
 - Run the path that a user runs: the CLI, the HTTP route, the public import. Not a private
   function, not a grep of the source.
 - Assert the exact output that the user sees (a value, a line, a status), not only the exit code.
