@@ -17,26 +17,27 @@ For an independent review, the person can run `/interrogate` before the PR; ship
 
 ## 2. The report
 
-1. Run `onus report <sprint>`. It prints a draft: the facts are filled; you fill only its slots.
-   Write it to a file outside the repository.
+1. Run `onus report <sprint>` and write it to a file outside the repository. It prints a draft:
+   the facts, what each check proves and what no check proves are filled; you fill only the
+   slots. It takes the result of the last passing `onus verify`: run no verify for it.
 2. Fill only the slots. Do not add, move or remove a section, and do not change a fact line.
-3. Run `onus report <sprint> --check <file>` until it exits 0; correct the file between runs.
-   Its limits: one line for each slot, at most 120 characters (80 with CJK), at most 3 items in
-   a list (each item counts alone), at most 15 lines that you write.
+3. Run `onus report <sprint> --check <file>` until it exits 0, with `--body > <body>`; correct
+   the file between runs. Limits: one line for each slot, at most 120 characters (80 with CJK),
+   at most 3 items in a list (each item counts alone), at most 15 lines that you write, no praise words.
 
 How to write a slot:
 - Write only results that a person can see, not the process ("`--json` prints one object", not
   "I read the parser and then added a flag").
 - Use no praise words ("successfully", "fully", "robust", "clean").
-- Do not repeat the numbers that the script gives (checks, runs, minutes, PR).
+- Do not repeat the numbers or the lines that the script gives (what each check proves).
 - One sentence for each slot, the shortest that is true.
 
 ## 3. The PR
 
 Push the branch `onus/<sprint>`. The base is `sprint/<epic>` when the sprint is in a plan file
 `.onus/<epic>.md` (the `split` skill made it); else the base branch. The PR body is the checked
-report, and under it the full `onus verify` report in a `<details>` block
-(`<details><summary>onus verify</summary>`, a blank line, the report, `</details>`).
+report with the full `onus verify` report under it in a `<details>` block:
+`onus report <sprint> --check <file> --body > <body>`.
 
 ## 4. CI
 

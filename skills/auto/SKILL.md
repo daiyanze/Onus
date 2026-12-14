@@ -40,8 +40,9 @@ The worker prompt (each `<...>` filled, with absolute paths; `-p` mode has no sl
 
 > You do sprint `<sprint>` in the worktree `<worktree>`. Read `<plugin>/skills/onus/SKILL.md` and
 > do steps 5 to 7 only; read `<plugin>/skills/ship/SKILL.md` and do step 2 only. `onus` is
-> `node <plugin>/scripts/onus.mjs`. Do the work in small commits. Run `onus verify <sprint>`
-> until it passes or stops (exit 3: blocked or capped). Write the report with
+> `node <plugin>/scripts/onus.mjs`. Do the work in small commits. While you work, run a single
+> check file; when they pass, run `onus verify <sprint>` once (again only after a fail) until
+> it passes or stops (exit 3: blocked or capped). Write the report with
 > `onus report <sprint>` to `<report file>`, outside the repository, fill its slots, and run
 > `onus report <sprint> --check <report file>` until it exits 0. Do not push or open a PR.
 
@@ -50,10 +51,10 @@ The worker prompt (each `<...>` filled, with absolute paths; `-p` mode has no sl
 You own steps 3 to 7 of the ship skill (`skills/ship/SKILL.md`).
 
 1. Read `<report file>`. No report file: stop (step 6).
-2. In the worktree, run `onus verify <sprint>` and `onus report <sprint> --check <report file>`
-   yourself. Their exit codes say pass, not the worker's words.
-3. Exit 0: push `onus/<sprint>`, open the PR to `sprint/<epic>` with the report and the
-   `onus verify` report, and wait for the PR events (ship step 4). Merge by the ship rule
+2. In the worktree, run `onus verify <sprint>`, then
+   `onus report <sprint> --check <report file> --body > <body>` yourself: their exit codes count, not the worker's words.
+3. Exit 0: push `onus/<sprint>`, open the PR to `sprint/<epic>` with `<body>`, and wait for the
+   PR events (ship step 4). Merge by the ship rule
    (ship step 5), then set the status `merged` in the plan file (ship step 6).
 4. Exit 3 (blocked or capped): open no PR. Set the status `blocked` or `capped` in the plan
    file, and give the report to the person. The sprints that come after it wait.
@@ -90,9 +91,8 @@ reports of the stopped sprints, and at most 3 lines of what the person must do.
 
 ## 7. Clean up
 
-After the epic PR merges, remove each sprint worktree (`git worktree remove <worktree>`) and
-delete each merged `onus/<sprint>` branch, local and remote (`git push origin --delete`). Keep the
-logs outside the repository and tell the person where they are.
+After the epic PR merges, remove each sprint worktree (`git worktree remove <worktree>`), delete
+each merged `onus/<sprint>` branch, local and remote, and tell the person where the logs are.
 
 ## Done
 

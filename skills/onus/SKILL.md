@@ -8,7 +8,7 @@ description: Onus - proof of done for one request. Write a runnable check for ea
 You do not say "done". A script runs each check and says it. Do every step, in order, for every
 request, a small one too: work without the lock and `onus verify` is not done. No person takes
 part: make each open choice, and write it with its reason in the PR.
-- `onus` is `node scripts/onus.mjs`, run from the project root: look there first (`ls scripts/onus.mjs`). Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from this file.
+- `onus` is `node scripts/onus.mjs`, run from the project root: look there first (`ls scripts/onus.mjs`). Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from the base directory of this skill (Claude Code shows it when the skill loads). Do not search the disk for it (no `find /`): ask, or say which path failed.
 - Before the plan commit, change, stage or commit no file outside `acceptance/<sprint>/`, also not to try a fix.
 - Work that you made for this request before the lock is not the work of the method: revert it. Do not keep it on another branch. Changes that were in the tree before the request are not yours: stop and ask.
 
@@ -31,9 +31,11 @@ part: make each open choice, and write it with its reason in the PR.
    make the plan commit. When the person asks for a change, correct the checks and run
    `onus lock <sprint> --redo` with the flags of the first lock, then show the new list and stop.
 5. **Work.** Do the work in small commits after the plan commit. Do not edit a locked check.
-6. **Verify.** Commit the work, then run `onus verify <sprint>`. Correct the work and run it
-   again, until it passes. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of
-   the lock is reached: stop and report). Nothing to commit: the report goes to the PR.
+6. **Verify.** While you work, run a single check file (`node acceptance/<sprint>/<n>-<name>.mjs`)
+   and the tests near the change, not `onus verify`. When they pass, commit the work and run
+   `onus verify <sprint>` once. A fail: correct the work, then run it again. Exit codes: 0 pass,
+   1 fail, 2 tamper, 3 blocked or capped (a cap of the lock is reached: stop and report). The Stop
+   hook runs it again when you stop; after a pass, do not run it yourself.
    A sprint of an epic (the `split` skill): run `git fetch origin sprint/<epic>`, then
    `onus ci --base origin/sprint/<epic>`, not against the base branch.
 7. **A wrong check.** Do not change the work to satisfy a wrong check. Run
@@ -45,10 +47,10 @@ part: make each open choice, and write it with its reason in the PR.
    `acceptance/<that sprint>/` alone. A check that the work cannot
    satisfy and that is not wrong: write `acceptance/<sprint>/BLOCKED.md` (`criterion:`,
    `missing:`, `tried:`) and stop.
-8. **Deliver.** Write `onus report <sprint>` to a file outside the work tree, fill each `<...>` with results in short, plain words, and run `onus report <sprint> --check <file>` until it exits 0.
-   Push and open a PR to the base branch. Its body is that file, then the report of `onus verify`.
-   The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you
-   have the right and each status is green; else leave the PR open.
+8. **Deliver.** Write the draft of `onus report <sprint>` to a file outside the work tree, fill each `<...>` (ship skill step 2), and run `onus report <sprint> --check <file> --body > <body>` until it exits 0.
+   `<body>` is the PR body. Push and open the PR to the base branch with it
+   (`gh pr create --body-file <body>`). The gate (`onus ci`) runs it all again in clean copies.
+   Merge when you have the right and each status is green; else leave the PR open.
    The `ship` skill (`skills/ship/SKILL.md`) does this step: report, PR, CI, merge.
 
 ## A check

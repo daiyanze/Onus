@@ -85,7 +85,7 @@ flowchart LR
 1. **Checks.** The agent writes one runnable check for each criterion in `acceptance/<sprint>/`, and the request in `REQUEST.md`. A check passes only with exit 0 and some output. Its first 5 lines can set a folder (`// cwd: lib`), variables (`// env: NAME=value`) and a project test file that it runs (`// test: test/login.test.mjs`).
 2. **Lock.** `onus lock` runs each check. It refuses a check that passes now, or that fails for a wrong reason (a timeout, a check that cannot start, exit 0 with no output). It writes the hashes of the checks, the helper files and the named test files to `LOCK.json`. The checks go into one commit before any work: the plan commit.
 3. **Work.** The agent does the work. It does not edit a locked check.
-4. **Verify.** `onus verify` runs every check and your tests, and prints a short report. Exit codes: `0` pass, `1` fail, `2` tamper, `3` blocked or capped.
+4. **Verify.** `onus verify` runs every check and your tests, and prints a short report. Exit codes: `0` pass, `1` fail, `2` tamper, `3` blocked or capped. The agent runs single checks while it works and `onus verify` once at the end.
 5. **Gate.** `onus ci --base <ref>` runs each sprint of a pull request in clean copies. Each check must fail at the plan commit and pass at the head, with no tamper.
 
 <details>

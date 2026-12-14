@@ -22,10 +22,13 @@ the request implies and does not say:
 
 ## 2. Give each requirement a kind
 
-- **check**: new behaviour. It fails now and passes after the work. One check file each.
-- **test**: behaviour that holds now and must keep holding. A check that passes now is refused,
-  so name an existing project test that covers it, or plan a new one in the work. The test
-  command of `--tests` runs it at verify, and a deleted test or a `skip` is tamper.
+- **check**: new behaviour. It fails now and passes after the work. Write a check only for new
+  behaviour; one check can prove several requirements on the same user path (most requests need
+  1 to 4 checks).
+- **test**: behaviour that holds now and must keep holding. When a project test covers it, name
+  that test and write no check (a check that passes now is refused anyway). With no such test,
+  plan a new one in the work. The test command of `--tests` runs it at verify, and a deleted
+  test or a `skip` is tamper.
 - **none**: no script can decide it (a taste, a wording, a speed with no number). Say why.
 
 When an edge case is not clear (what the user must see), ask the person. Do not write `none`
@@ -52,18 +55,18 @@ the `test` and `none` lines into the PR under "What no check proves".
 
 ## 4. Attack each check before the lock
 
-For each check, write in one line the cheapest wrong change that passes it: a stub, a constant,
-a flag that is parsed and ignored, a message printed with no effect. If such a change exists,
-tighten the check until it fails that change. A requirement with a check that you cannot tighten
-goes to `COVERAGE.md` as `none` with the reason.
+For each check, think of the cheapest wrong change that passes it: a stub, a constant, a flag
+that is parsed and ignored, a message printed with no effect. If one exists, tighten the check.
+A check that you cannot tighten goes to `COVERAGE.md` as `none` with the reason.
 
 ## 5. Prove each check both ways before the lock
 
 1. Run each check now: it fails for lack of the work, not for a setup error.
-2. Make a temp copy of the repository, write a short scratch implementation there, and run each
-   check in it: each check passes on a correct implementation. A check that fails there is
-   wrong (an expected value that is not true): correct the check, not the implementation.
-3. Discard the temp copy and the scratch implementation. Do not keep it for the work.
+2. A scratch implementation only for a check that asserts a value that you computed yourself
+   (not a value from the request, the code, or a command that you ran): make a temp copy of the
+   repository, write a short scratch implementation there, and run the check in it. A check
+   that fails there is wrong: correct the check, not the implementation. Discard the temp copy;
+   do not keep it for the work.
 
 ## Done
 
