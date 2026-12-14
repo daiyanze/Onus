@@ -24,7 +24,12 @@
     "9-docs.mjs": "6cc9a19cc9e86a1807ccf77d193fab399f23e67bf403af145232e585901c9b48",
     "COVERAGE.md": "37b9fe5dd0e57da402e4bb252da02e9cc9187cc1c145606007135624c1d0f3fd",
     "REQUEST.md": "bddf5f9b32f0345a85522f422f91c75343cee67f2d3b2b1ae47fa48cd1e82f55",
-    "doc.mjs": "b056cdef6a984ebe80647c23e58d939c4bff68f212b990a93d7f878807b089f9"
+    "doc.mjs": "b056cdef6a984ebe80647c23e58d939c4bff68f212b990a93d7f878807b089f9",
+    "14-docs-manual.mjs": "84fbb2150e6178b9dcaae0659d3df83ef316a1ee3a32e151ed78ed4a3e68d531",
+    "10-manual.mjs": "ce50aa388e668bcf7d87d53e34b31f8ff6bc2e0f691e112a87a7e1bd9fdbc888",
+    "11-when.mjs": "e9ccb1918c5426d67e60bf328972a69b401cbfa9f732ab6c2b0bdcc8f449c0e7",
+    "12-ship.mjs": "d8629dc3334cbebe49c0f33275b60739d3d29cb080381583c9931eba28e4d791",
+    "13-auto.mjs": "e1c5d59d7418be239b22ff683c6f125511e40b9f9a28871ce5f9e3091dfdaceb"
   },
   "checks": [
     {
@@ -73,5 +78,49 @@
       "failOutput": "the README helper skills table has no row for interrogate"
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "14-docs-manual.mjs",
+      "failExit": 1,
+      "failOutput": "the README still says ship and auto run interrogate"
+    }
+  ],
+  "voids": [
+    {
+      "file": "1-skill-file.mjs",
+      "reason": "owner chose manual-only after the L3 review experiment",
+      "voidExit": 1,
+      "voidOutput": "the skill is not model-invocable: ship and auto run it",
+      "replace": "10-manual.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "2-when.mjs",
+      "reason": "owner chose manual-only after the L3 review experiment",
+      "voidExit": 1,
+      "voidOutput": "skills/interrogate/SKILL.md does not state after onus verify passes and before merge (/before[^.]*merge/i)",
+      "replace": "11-when.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    },
+    {
+      "file": "7-ship.mjs",
+      "reason": "owner chose manual-only after the L3 review experiment",
+      "voidExit": 1,
+      "voidOutput": "skills/ship/SKILL.md does not name skills/interrogate/SKILL.md",
+      "replace": "12-ship.mjs",
+      "failExit": 1,
+      "failOutput": "skills/ship/SKILL.md does not state that the person can run /interrogate and ship does not run it (/person can run `?\\/interrogate`?/i)"
+    },
+    {
+      "file": "8-auto.mjs",
+      "reason": "owner chose manual-only after the L3 review experiment",
+      "voidExit": 1,
+      "voidOutput": "skills/auto/SKILL.md does not name skills/interrogate/SKILL.md",
+      "replace": "13-auto.mjs",
+      "failExit": 1,
+      "failOutput": "no skills/interrogate/SKILL.md"
+    }
+  ]
 }
