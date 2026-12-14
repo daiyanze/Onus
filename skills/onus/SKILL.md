@@ -8,7 +8,7 @@ description: Onus - proof of done for one request. Write a runnable check for ea
 You do not say "done". A script runs each check and says it. Do every step, in order, for every
 request, a small one too: work without the lock and `onus verify` is not done. No person takes
 part: make each open choice, and write it with its reason in the PR.
-- `onus` is `node scripts/onus.mjs`, run from the project root: look there first (`ls scripts/onus.mjs`). Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from this file.
+- `onus` is `node scripts/onus.mjs`, run from the project root: look there first (`ls scripts/onus.mjs`). Only when it is absent, use `node <dir>/scripts/onus.mjs`: `<dir>` is the plugin folder, two folders up from the base directory of this skill (Claude Code shows it when the skill loads). Do not search the disk for it (no `find /`): ask, or say which path failed.
 - Before the plan commit, change, stage or commit no file outside `acceptance/<sprint>/`, also not to try a fix.
 - Work that you made for this request before the lock is not the work of the method: revert it. Do not keep it on another branch. Changes that were in the tree before the request are not yours: stop and ask.
 
