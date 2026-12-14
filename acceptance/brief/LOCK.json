@@ -23,7 +23,10 @@
     "COVERAGE.md": "620de6350e09420f95f609f481e0d242f3fd156cbc37ef1715e03ecac6b073c8",
     "REQUEST.md": "8185cbd3be529b344b07941350c5d5f9e7fe63f1ed619ad475a9cae0a71cb3eb",
     "doc.mjs": "4d64df572da3b7bed1ea00259e71a694cde472b6b2db916fad1ca4408db08151",
-    "repo.mjs": "ab32002602f0be37401872882b806df18df736d694932508b5128837707faa99"
+    "repo.mjs": "ab32002602f0be37401872882b806df18df736d694932508b5128837707faa99",
+    "8-rounds.mjs": "f8c05ea17a87d28e57de8d110c109dceffdc1fd8592ba71fe3eeee2ae3502067",
+    "9-prompt.mjs": "f976c1967e0756def8b06b8c36b41a51be906df435d046796d3cfad09077b9ef",
+    "10-skill-rounds.mjs": "a6de297b2d3894a317dea8bdcdd1dc5ac24ffd845d5d0d238032b8efeef7bb6b"
   },
   "checks": [
     {
@@ -62,5 +65,21 @@
       "failOutput": "skills/onus/SKILL.md does not state that a brief is copied to acceptance/<sprint>/BRIEF.md (/brief[^.]*acceptance\\/<sprint>\\/BRIEF·md/i)"
     }
   ],
-  "added": []
+  "added": [
+    {
+      "file": "8-rounds.mjs",
+      "failExit": 1,
+      "failOutput": "onus brief t on a complete brief: exit 1, expected 0\nonus: .onus/t.brief.md exists; it is not written again. Fill it, then run `onus brief --check .onus/t.brief.md`."
+    },
+    {
+      "file": "9-prompt.mjs",
+      "failExit": 1,
+      "failOutput": "--prompt of a complete brief: exit 1, expected 0\nonus: .onus/t.brief.md exists; it is not written again. Fill it, then run `onus brief --check .onus/t.brief.md`."
+    },
+    {
+      "file": "10-skill-rounds.mjs",
+      "failExit": 1,
+      "failOutput": "skills/brief/SKILL.md does not state that /brief on the same name starts the next round (/same name[^.]*next round/i)"
+    }
+  ]
 }
