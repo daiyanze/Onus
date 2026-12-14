@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "sprint": "lean-flow",
+  "request": "Grant (2026-12-14): \"我最需要的是 报告 和 agent 能够按照模板来提供有效信息。我们来按照你的建议进行修改。\"\n\nThe agreed cost cuts, on top of sprint report-facts (the report keeps all its rules):\n(1) Fewer new checks: a check only for new behaviour; an old behaviour that a project test covers is a `test` line in COVERAGE.md with no check; one check can prove several requirements on one user path. The scratch implementation (checks skill step 5) only for a check that asserts a value that you computed yourself.\n(3) One verify run: while working, run single check files and the tests near the change; run `onus verify` once when they pass, not after each change (the Stop hook runs it at the stop). The auto worker prompt says the same.\n(4) One wrap-up step: the onus skill (Deliver), the ship skill and the auto skill make the PR body with `onus report <sprint> --check <file> --body`, not by hand. Shorter skill text.\n(2, cheaper model for the checks) comes in a separate sprint, so that onus-test can measure it alone.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 339.771156\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 189.966599\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8144.417201"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-fewer-checks.mjs": "b567d607334cd7c4d345a39c68066eed5bcc65daba68245e4365d59ac83605d1",
+    "2-verify-once.mjs": "6c55f31018b4e8f538ab5189af98ce79a4775c7f74a30eed222af17c850c6a51",
+    "3-body.mjs": "6cca4b3323017d3b97fbe4074c020daefc5bbff05360e848f6ae6d5c687ccfae",
+    "COVERAGE.md": "8988c1caf93cee855d21621f3d08a587f8c887e122af7526cb2dcf44532826c0",
+    "REQUEST.md": "9d2a3c4abe959230d1fa04789a3b84622c233b3f528e71f3d8a0add593b2f32b",
+    "skill.mjs": "dc8f9af8df8ea443943050c0bc1ab7dc57ef408f3066cdd05296c14f2edcddf4"
+  },
+  "checks": [
+    {
+      "file": "1-fewer-checks.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not say: a check only for new behaviour"
+    },
+    {
+      "file": "2-verify-once.mjs",
+      "failExit": 1,
+      "failOutput": "the Verify step does not say: single checks while working, onus verify once\n6. **Verify.** Commit the work, then run `onus verify <sprint>`. Correct the work and run it again, until it passes. Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of the lock is reached: stop and report). Nothing to commit: the report goes to the PR. A sprint of an epic (the `split` skill): run `git fetch origin sprint/<epic>`, then `onus ci --base origin/sprint/<epic>`, not against the base branch."
+    },
+    {
+      "file": "3-body.mjs",
+      "failExit": 1,
+      "failOutput": "the Deliver step of the onus skill does not use --check <file> --body\n8. **Deliver.** Write `onus report <sprint>` to a file outside the work tree, fill each `<...>` with results in short, plain words, and run `onus report <sprint> --check <file>` until it exits 0.\n   Push and open a PR to the base branch. Its body is that file, then the report of `onus verify`.\n   The gate (`onus ci --base <base>`) runs it all again in clean copies. Merge when you\n   have the right and each status is green; else leave the PR open.\n   The `ship` skill (`skills/ship/SKILL.md`) does this step: report, PR, CI, merge."
+    }
+  ],
+  "added": []
+}
