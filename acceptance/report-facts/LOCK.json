@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "sprint": "report-facts",
+  "request": "Grant (2026-12-14): \"我最需要的是 报告 和 agent 能够按照模板来提供有效信息。我们来按照你的建议进行修改。\"\n\nThe agreed change for `onus report` (first PR; the cost cuts of the skills come after it):\n\n(1) More facts filled by the script, so that the agent writes less and the report is true:\n  - the facts line ends with the size of the work: ` · <n> file(s) +<added> -<deleted>`, from the plan commit to the work tree, without `acceptance/` and `.onus/`;\n  - a new script section `What the checks prove:` after `What changed` (pass and fail) and after `Needs you` (blocked and capped): one line for each live check, `- <the last output line of the check>` when it passes, `- FAIL <file>` when it does not.\n(2) `onus report` and `--check` do not run the checks again when the last `onus verify` passed on the same work (same work tree, HEAD, lock and BLOCKED.md): they take its result. Else they run verify as now (no run log line, no BLOCKED.md).\n(3) `onus report <sprint> --check <file> --body` prints the PR body when the report has no fault: the filled report, a blank line, then `<details><summary>onus verify</summary>`, a blank line, the report of `onus verify`, `</details>`. With a fault it prints the faults and exits 1, as now. USAGE names `--body`.\n(4) `--check` refuses filler: a slot with a praise word (successfully, seamlessly, robust, comprehensive, elegant, 成功地, 完美, 圆满) is a fault that names the word; `What changed` that is only `none`, `n/a`, `-` or `无` is a fault.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 368.641159\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 264.48452\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7885.621587"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-draft-facts.mjs": "69c0a1c07a22b1ff95073419a6348d021b6266d6503e0c3a25211fc56044b12d",
+    "2-no-rerun.mjs": "9d163047ddc5e281e885a91aba4cb39773a118434237426ea51ab4be63246dfb",
+    "3-body.mjs": "6ce83abfbda9db96362e4451c0378c320e9b491e8fad9a7e0b2fe428234a8558",
+    "4-filler.mjs": "d6b555de335c5c901aa453deef6ef5cc1285cf911489593f732c3b8f402ffd85",
+    "COVERAGE.md": "c1e71acc8a6ae7a6418692386441e14357175c54155f3e2d17aa502ebf406b78",
+    "REQUEST.md": "12ed463704d168ccc259c3a6ebfb1e316d88b9e958dc6a2e5c0c2e33fcdb8de6",
+    "repo.mjs": "56be736ab4baf41300768a129c0102c637641f4c93f77519deec16363996caa3"
+  },
+  "checks": [
+    {
+      "file": "1-draft-facts.mjs",
+      "failExit": 1,
+      "failOutput": "\nWhat changed: <one sentence>\nWhat the checks prove:\n- app.txt says hello\n- app.txt says world\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>\n--- got:\n## p1: pass\n2/2 checks · 1 run · 0 min\n\nWhat changed: <one sentence>\nWhat no check proves:\n- none\nChoices:\n- <choice>: <reason>\nNext: <one sentence; none when pass>"
+    },
+    {
+      "file": "2-no-rerun.mjs",
+      "failExit": 1,
+      "failOutput": "onus report ran the check again after a passing verify of the same work (2 runs)"
+    },
+    {
+      "file": "3-body.mjs",
+      "failExit": 1,
+      "failOutput": "--check --body of a filled report: exit 1\nthe heading and facts: a script line differs: \"2/2 checks · 1 run · 0 min · 1 file +1 -1\"; onus report prints \"2/2 checks · 1 run · 0 min\"\nsection added: What the checks prove"
+    },
+    {
+      "file": "4-filler.mjs",
+      "failExit": 1,
+      "failOutput": "--check of the good report: exit 1\nthe heading and facts: a script line differs: \"2/2 checks · 1 run · 0 min · 1 file +1 -1\"; onus report prints \"2/2 checks · 1 run · 0 min\"\nsection added: What the checks prove"
+    }
+  ],
+  "added": []
+}

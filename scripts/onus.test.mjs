@@ -366,13 +366,14 @@ test("report: the facts say 1 run after one run and 2 runs after two; --check co
   f.commit("work");
   v(f);
   const d = report(f.root, "s1");
-  assert.equal(d.head[1], "1/1 checks · 1 run · 0 min");
-  const fill = (choices) => [...d.head, "", "What changed: app.txt says hello.", "What no check proves:", "- none", "Choices:", ...choices.map((c) => `- ${c}`), "Next: none", ""].join("\n");
+  assert.equal(d.head[1], "1/1 checks · 1 run · 0 min · 1 file +1 -1");
+  const proves = d.sections.find((x) => x.name === "What the checks prove").lines;
+  const fill = (choices) => [...d.head, "", "What changed: app.txt says hello.", "What the checks prove:", ...proves, "What no check proves:", "- none", "Choices:", ...choices.map((c) => `- ${c}`), "Next: none", ""].join("\n");
   const long = (ch, n) => ch.repeat(n);
   assert.deepEqual(reportFaults(fill([long("a", REPORT_MAX.chars), long("b", REPORT_MAX.chars), long("应", REPORT_MAX.cjk)]), d), []);
   assert.deepEqual(reportFaults(fill(["short", long("a", REPORT_MAX.chars + 1)]), d), [`Choices: ${REPORT_MAX.chars + 1} characters, more than ${REPORT_MAX.chars}`]);
   assert.deepEqual(reportFaults(fill(["short", `a${long("应", REPORT_MAX.cjk)}`]), d), [`Choices: ${REPORT_MAX.cjk + 1} characters, more than ${REPORT_MAX.cjk} (CJK)`]);
   f.put("app.txt", "hello again\n");
   v(f);
-  assert.equal(report(f.root, "s1").head[1], "1/1 checks · 2 runs · 0 min");
+  assert.equal(report(f.root, "s1").head[1], "1/1 checks · 2 runs · 0 min · 1 file +1 -1");
 }));
