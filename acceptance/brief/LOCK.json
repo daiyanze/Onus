@@ -33,7 +33,13 @@
     "13-check-faults.mjs": "ff1efb39122dc19df9f10d8fd883afeeff523c27f072658e0720c4fb5bf04abb",
     "14-lock-brief.mjs": "c229960f992cf457497ea8deb4e8dcea2cac6a3082eab89e36d9f8de4fba19cc",
     "15-rounds.mjs": "eea44b8647b5047b1a18fb7b46e8b932d45ba3c8321f119dea60383fb66130db",
-    "16-prompt.mjs": "8f7fe138a4b9d1ab488f409076d43afdf2e1d376cbd2950e80535ceb5aed2dc8"
+    "16-prompt.mjs": "8f7fe138a4b9d1ab488f409076d43afdf2e1d376cbd2950e80535ceb5aed2dc8",
+    "18-check-good.mjs": "168c2e6de3a3ecbf35fa47e44ca0c39193efe2d229b9d5dc374a5a8fb48e9f38",
+    "19-check-faults.mjs": "323351ed5fd7eaf3ea083884e000a8cae146a0fea23cb77cc26a5623769b8c6e",
+    "20-lock-brief.mjs": "459ab9f6057778c8cacb6d489974421388e43b2175bded41ba7267aae1c8e423",
+    "21-rounds.mjs": "db28052c1a3ed93a414428dc40854e291bbfe9006c5b8d235b01f244c90e2161",
+    "22-prompt.mjs": "51090c6982a2f5e94ed8082344f5ccc425161c927a915ecf5cb8bc328eff2514",
+    "23-skill-terms.mjs": "761b1549678a5cb7d31d41b9bb9ab81c1f01e3d9411d05d640d2f54e5d665858"
   },
   "checks": [
     {
@@ -87,6 +93,11 @@
       "file": "10-skill-rounds.mjs",
       "failExit": 1,
       "failOutput": "skills/brief/SKILL.md does not state that /brief on the same name starts the next round (/same name[^.]*next round/i)"
+    },
+    {
+      "file": "23-skill-terms.mjs",
+      "failExit": 1,
+      "failOutput": "skills/brief/SKILL.md does not state the form <term>: <meaning> → <what it adds> (/<term>: <meaning> → <what it adds>/)"
     }
   ],
   "voids": [
@@ -150,6 +161,51 @@
       "voidExit": 0,
       "voidOutput": "onus brief <name> --prompt prints the prompt from a complete brief, with no source marks.",
       "replace": "16-prompt.mjs",
+      "failExit": 1,
+      "failOutput": "--prompt of a complete brief: exit 1, expected 0\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "12-check-good.mjs",
+      "reason": "Grant 2026-12-15: each term must say what it adds to the task (→), so the test brief changes",
+      "voidExit": 0,
+      "voidOutput": "onus brief --check accepts a complete brief with breadth and depth, with no cap on questions.",
+      "replace": "18-check-good.mjs",
+      "failExit": 1,
+      "failOutput": "--check of a complete brief: exit 1, expected 0 and one line\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "13-check-faults.mjs",
+      "reason": "Grant 2026-12-15: each term must say what it adds to the task (→), so the test brief changes",
+      "voidExit": 0,
+      "voidOutput": "onus brief --check refuses each gap, breadth and depth included, with one fault line that names it.",
+      "replace": "19-check-faults.mjs",
+      "failExit": 1,
+      "failOutput": "--check with a missing section: exit 1, expected 1 and one fault that matches /Neighbour fields/\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "14-lock-brief.mjs",
+      "reason": "Grant 2026-12-15: each term must say what it adds to the task (→), so the test brief changes",
+      "voidExit": 0,
+      "voidOutput": "onus lock refuses an incomplete BRIEF.md and locks a complete one with breadth and depth.",
+      "replace": "20-lock-brief.mjs",
+      "failExit": 1,
+      "failOutput": "lock with a BRIEF.md with no breadth: exit 0, expected 1, a fault that names BRIEF.md and no lock\nlocked: 1 checks, lock e8c0b4f68df1. Commit acceptance/s1/ alone, before any work."
+    },
+    {
+      "file": "15-rounds.mjs",
+      "reason": "Grant 2026-12-15: each term must say what it adds to the task (→), so the test brief changes",
+      "voidExit": 0,
+      "voidOutput": "onus brief <name> starts the next round on a complete brief, with no cap on the questions.",
+      "replace": "21-rounds.mjs",
+      "failExit": 1,
+      "failOutput": "onus brief t on a complete brief: exit 1, expected 0\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
+    },
+    {
+      "file": "16-prompt.mjs",
+      "reason": "Grant 2026-12-15: each term must say what it adds to the task (→), so the test brief changes",
+      "voidExit": 0,
+      "voidOutput": "onus brief <name> --prompt prints the prompt with breadth and depth, and no source marks.",
+      "replace": "22-prompt.mjs",
       "failExit": 1,
       "failOutput": "--prompt of a complete brief: exit 1, expected 0\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook"
     }
