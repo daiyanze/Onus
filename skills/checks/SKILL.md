@@ -43,8 +43,10 @@ the `test` and `none` lines into the PR under "What no check proves".
 
 Before the lock, look for requirements that cannot all hold for the same input (one request, one
 data file, one command). Name each such pair in `COVERAGE.md` as a line
-`- conflict: R<a> vs R<b>: <the input where they disagree>` (R<n>: line n of the list). Do not
-choose one: step 7 of the onus skill tells what to do.
+`- conflict: R<a> vs R<b>: <the input where they disagree>` (R<n>: line n of the list): one input
+where the two requirements ask for two different results. This line is a guess to test, not a
+decision: a conflict is only a guess until the work proves it. Write the literal check of each of
+the two, and do not choose one: step 7 of the onus skill tells what to do.
 
 ## 3. Make each check tight
 
