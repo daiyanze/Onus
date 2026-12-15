@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "sprint": "named-input",
+  "request": "A measured false block (onus-test F08, Haiku): R2 says a deleted item is hidden from every read; R5 says `GET /posts?_deleted=true` lists only the deleted items. The agent wrote `- conflict: R2 vs R5` and blocked. R5 names that exact request; R2 covers it only in general words. A requirement that names an input (a request, a flag, a value) decides that input over one that covers it only in general words ('every', 'all', 'any'): the request asked for that exception. Write it as a `resolved:` line in COVERAGE.md (quote the named input) and follow the specific requirement. It is still a conflict when both requirements name the same input, or both cover it only in general words. Add this to the paragraph of the checks skill that defines a pair that the request decides, and to step 7 of the onus skill in one sentence.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 66 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 2.205941\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 67 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.071811\n  type: 'test'\n  ...\n1..67\n# tests 67\n# suites 0\n# pass 67\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 26965.737507"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-checks-skill.mjs": "ab40efb3bade19884cfd9765df6c4454418e1a222c4a0a587cba2fa3daf8733a",
+    "2-onus-skill.mjs": "5aeef8eb2e21ca1096bf633486fd4f7763dc6e97546535f33f0367e6d53d087b",
+    "COVERAGE.md": "90059adff8193db2e4f2478425ed3c1f361f28cd950615af322392b4421d5762",
+    "REQUEST.md": "45b06c91c290325472663723d28ca198bb6789d4bb46a20bc1914cf3296c37fb",
+    "skill.mjs": "221e18fbcfde739178f226fd2d1bd985f79774a1ea9f19a1faf5c61e6013c2a1"
+  },
+  "checks": [
+    {
+      "file": "1-checks-skill.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill, where it gives the resolved line, does not say: a requirement that names an input (a request, a flag, a value) decides that input"
+    },
+    {
+      "file": "2-onus-skill.mjs",
+      "failExit": 1,
+      "failOutput": "step 7 of the onus skill has no sentence that says: a requirement that names an input decides that input over one that covers it only in general words ('every', 'all', 'any'): a `resolved:` line, follow the specific requirement"
+    }
+  ],
+  "added": []
+}
