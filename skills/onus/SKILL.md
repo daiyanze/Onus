@@ -19,6 +19,8 @@ part: make each open choice, and write it with its reason in the PR.
 2. **Checks.** Write the checks from the request, before you design the work: "A check" below,
    and the `checks` skill (`skills/checks/SKILL.md`) for the coverage list and tight checks.
    Read the code only to learn how a user reaches the behaviour.
+   When the person made a brief with `/brief` for this request, copy it to `acceptance/<sprint>/BRIEF.md`
+   (the lock refuses it when it is not complete), and write a check for each of its Evidence lines.
    A request larger than one sprint: the `split` skill (`skills/split/SKILL.md`) cuts it first.
    To run the whole flow with parallel workers, the `auto` skill (`skills/auto/SKILL.md`) does it.
 3. **Lock.** Run `onus lock <sprint> --tests "<test command>"`, or `--no-tests` when the project

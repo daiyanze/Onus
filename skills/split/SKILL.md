@@ -11,6 +11,11 @@ command of the onus skill. The rules of a check are in "A check" of the onus ski
 
 ## 1. Clarify
 
+When the person made a brief with `/brief` (`.onus/<name>.brief.md`), run `onus brief --check <file>`
+first; when it exits 1, stop and give its lines to the person. Use its Confirmed answers, and ask
+only what the brief leaves open. Commit the brief with the plan file, and copy it to each sprint as
+`acceptance/<sprint>/BRIEF.md` with the part for that sprint.
+
 List the open points that change the design. When a choice changes what the person gets (a
 behaviour, data or interface), ask it; do not write an assumption for it. The test is one
 question: is the context enough to start the work? There is no limit on the number of

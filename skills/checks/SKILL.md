@@ -11,7 +11,9 @@ before the lock. The file rules are in "A check" of the onus skill.
 
 ## 1. List the requirements
 
-Read `REQUEST.md` and write each requirement as one line that a user could observe. Add the ones
+Read `REQUEST.md` and write each requirement as one line that a user could observe. When the
+sprint has a `BRIEF.md` (the `/brief` interview), each Evidence line in it is a requirement, and so
+is each Done when and Must not change line. Add the ones
 the request implies and does not say:
 
 - the error cases: a wrong, empty or missing input, and what the user sees then;

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Onus: lock the acceptance checks before the work, then prove them after it. No model decides a result here.
-// Commands: lock, verify, report, ci, void, guard (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
+// Commands: lock, verify, report, ci, void, brief, guard (USAGE below; README.md). A sprint lives in acceptance/<sprint>/: REQUEST.md,
 // checks named <n>-<name>.<ext>, helper files, LOCK.json. verify and ci print a markdown report (also to
 // $GITHUB_STEP_SUMMARY). Exit codes: 0 pass, 1 fail, 2 tamper, 3 blocked or capped (a cap of the lock is reached).
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -134,6 +134,8 @@ const capsOf = (lock) => ({ ...CAPS, ...lock?.caps });
 export function lock(root, sprint, { tests = null, confirm = false, caps = {}, redo = false, timeoutMs = TIMEOUT } = {}) {
   const dir = dirOf(sprint), limits = capsFor(caps);
   if (!existsSync(join(root, dir, "REQUEST.md"))) throw new Stop(`no ${dir}/REQUEST.md: the owner's request, word for word`);
+  const brief = readText(root, `${dir}/BRIEF.md`), briefGaps = brief === null ? [] : briefFaults(brief);
+  if (briefGaps.length) throw new Stop(`${dir}/BRIEF.md is not complete (onus brief --check):\n${briefGaps.join("\n")}\nNo lock is written.`);
   if (redo && !readLock(root, sprint)) throw new Stop(`${dir} is not locked: --redo replaces a lock. Run \`onus lock ${sprint}\` with no --redo. No lock is written.`);
   if (redo && lockVersions(root, sprint)) throw new Stop(`the lock of ${dir} is in a commit: the plan commit is made, so --redo is refused. Add a check with --add, or void a wrong check with onus void. The lock did not change.`);
   if (!redo && readLock(root, sprint)) throw new Stop(`${dir} is locked. Add a check with --add; a lock is not made again. Before the plan commit, \`onus lock ${sprint} --redo\` replaces the lock.`);
@@ -542,6 +544,107 @@ export function reportFaults(text, draft) {
   return faults;
 }
 
+/** The sections of a brief (`/brief`), in order. Each "- " line of a slot section ends with its source: (A<n>) or [inferred]. */
+export const BRIEF_SECTIONS = ["Request", "Goal", "Done when", "Must not change", "Problem shapes", "Terms", "Neighbour fields", "Blind spots", "Expert method", "Raw material", "Evidence", "Choices", "Interview", "Confirmed"];
+const BRIEF_SLOTS = BRIEF_SECTIONS.slice(1, 12), BRIEF_HEARD = ["Goal", "Done when", "Evidence"], BRIEF_NEXT = ["/onus", "/split", "/auto"];
+/** Breadth and depth: each group needs at least one line from an answer of the person. There is no cap on questions or rounds. */
+const BRIEF_GROUPS = { breadth: ["Problem shapes", "Terms", "Neighbour fields", "Blind spots"], depth: ["Expert method", "Raw material"] };
+/** Words that say nothing a script or a person can check. */
+const VAGUE = /\b(works?( fine| well)?|as expected|normally|looks good|is correct)\b|正常|能用|没问题|符合预期|好用/gi;
+const SOURCE = /(\((A\d+(?:,\s*A\d+)*)\)|\[inferred\])\s*$/;
+const BRIEF_HINTS = {
+  Request: "the person's words, word for word", Goal: "what the person wants, and why", "Done when": "what the person sees when it is done",
+  "Must not change": "what must stay as it is", "Problem shapes": "breadth: the problems that the request could be, and which one it is",
+  Terms: "<term>: <meaning> → <what it adds: a check, a method or an edge case>; only the terms the person confirmed", "Neighbour fields": "breadth: <field>: what carries over; where it breaks",
+  "Blind spots": "breadth: what the person did not mention but should care about",
+  "Expert method": "depth: what a top expert would do here: where to start, the methods and tools", "Raw material": "depth: the rawest material to start from (logs, data, code, users)",
+  Evidence: "what, other than the agent and the person, shows that it is right: a command in `backticks`, a file, a URL, or \"person: <who> <does what>\"",
+  Choices: "the choices that only the person can make, with the answer", Interview: "Q1: <one question>?\nA1: <the answer>\nMark one question Q<n> [counter]: (what if we do not do it / where is it most likely wrong)",
+  Confirmed: "- words: <the person's words that confirm the summary>\n- next: /onus, /split or /auto",
+};
+/** The skeleton of a brief: each section with a hint in a comment. */
+export const briefSkeleton = (name) => [`# Brief: ${name}`, "", "<!-- Fill each section. In Goal to Choices, each \"- \" line ends with its source: (A1), (A1, A3) or [inferred]. Then run `onus brief --check <file>`. -->", "",
+  ...BRIEF_SECTIONS.flatMap((s) => [`## ${s}`, `<!-- ${BRIEF_HINTS[s]} -->`, ""])].join("\n");
+
+/** The faults of a brief: one line each; none when it is complete. */
+export function briefFaults(text) {
+  const faults = [], body = {};
+  let cur = null;
+  for (const row of text.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    const h = /^## (.+?)\s*$/.exec(row);
+    if (h) body[(cur = h[1])] = [];
+    else if (cur && row.trim()) body[cur].push(row.trim());
+  }
+  for (const s of BRIEF_SECTIONS) if (!body[s]) faults.push(`section missing: ${s}`); else if (!body[s].length) faults.push(`${s}: empty`);
+  const qs = new Map(), as = new Map();
+  for (const row of body.Interview ?? []) {
+    const m = /^([QA])(\d+)(\s*\[counter\])?:\s*(.*)$/.exec(row);
+    if (m) (m[1] === "Q" ? qs : as).set(Number(m[2]), { text: m[4], counter: !!m[3] });
+  }
+  const heardIn = new Set();
+  for (const s of BRIEF_SLOTS) {
+    const items = (body[s] ?? []).filter((x) => x.startsWith("- "));
+    if (body[s]?.length && !items.length) faults.push(`${s}: no "- " line`);
+    let heard = false;
+    for (const x of items) {
+      const src = SOURCE.exec(x);
+      if (!src) { faults.push(`${s}: no source (A<n>) or [inferred]: ${x}`); continue; }
+      const cited = src[2] ? src[2].split(/,\s*/).map((a) => Number(a.slice(1))) : [];
+      for (const n of cited.filter((n) => !qs.has(n))) faults.push(`${s}: A${n} is not in the Interview: ${x}`);
+      if (cited.length) { heard = true; heardIn.add(s); }
+      if (s === "Terms" && !/(→|->)\s*\S/.test(x.replace(SOURCE, ""))) faults.push(`Terms: no "→ <what it adds>" (a check, a method or an edge case); cut a term that adds nothing: ${x}`);
+      if (s === "Evidence") {
+        const vague = [...new Set([...x.matchAll(VAGUE)].map((m) => m[0]))];
+        if (vague.length) faults.push(`Evidence: a vague word (${vague.map((w) => `"${w}"`).join(", ")}); say what a script or a person sees: ${x}`);
+        else if (!/`[^`]+`|https?:\/\/|^- person:/i.test(x)) faults.push(`Evidence: not concrete; name a command or file in \`backticks\`, a URL, or "person: <who>": ${x}`);
+      }
+    }
+    if (items.length && BRIEF_HEARD.includes(s) && !heard) faults.push(`${s}: each line is [inferred]; ask the person`);
+  }
+  for (const [group, names] of Object.entries(BRIEF_GROUPS)) {
+    if (names.every((n) => body[n]?.some((x) => x.startsWith("- "))) && !names.some((n) => heardIn.has(n))) faults.push(`${group}: each line of ${names.join(", ")} is [inferred]; ask the person about the ${group}`);
+  }
+  if (body.Interview?.length) {
+    const nums = [...qs.keys()].sort((a, b) => a - b);
+    if (nums.some((n, i) => n !== i + 1)) faults.push(`Interview: the questions are not numbered Q1, Q2, ...`);
+    for (const [n, q] of qs) {
+      if ((q.text.match(/[?？]/g) ?? []).length !== 1) faults.push(`Interview: Q${n} is not one question (one "?"): ${q.text}`);
+      if (!as.get(n)?.text.trim()) faults.push(`Interview: Q${n} has no answer A${n}`);
+    }
+    if (![...qs.values()].some((q) => q.counter)) faults.push("Interview: no counter question (Q<n> [counter]: what if we do not do it, or where is it most likely wrong?)");
+  }
+  if (body.Confirmed?.length) {
+    const field = (k) => body.Confirmed.map((x) => new RegExp(`^- ${k}:\\s*(.*)$`).exec(x)?.[1]).find((v) => v !== undefined);
+    if (!field("words")?.trim()) faults.push("Confirmed: no words: the person's words that confirm the summary");
+    const next = field("next")?.trim();
+    if (!BRIEF_NEXT.includes(next)) faults.push(`Confirmed: next is ${next ? `"${next}"` : "missing"}; write one of ${BRIEF_NEXT.join(", ")}`);
+  }
+  return faults;
+}
+
+/** The next round of a complete brief: the confirmed words go to "- round <n>: <words>", "- words:" is empty, the Interview gets "--- round <n+1> ---". */
+export function briefNextRound(text) {
+  const rounds = [...text.matchAll(/^--- round (\d+) ---$/gm)].map((m) => Number(m[1])), n = rounds.length ? Math.max(...rounds) : 1;
+  const words = /^- words:[ \t]*(.*)$/m.exec(text)[1].trim();
+  return text.replace(/^- words:.*$/m, `- round ${n}: ${words}\n- words:`).replace(/^## Confirmed$/m, `--- round ${n + 1} ---\n\n## Confirmed`);
+}
+
+/** The task prompt of a complete brief: the request, then each section with its lines, with no source marks and no Interview. */
+export function briefPrompt(text) {
+  const body = {};
+  let cur = null;
+  for (const row of text.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    const h = /^## (.+?)\s*$/.exec(row);
+    if (h) body[(cur = h[1])] = [];
+    else if (cur && row.trim()) body[cur].push(row.trim());
+  }
+  const clean = (x) => x.replace(/\s*\((A\d+(?:,\s*A\d+)*)\)\s*$/, "").replace(/\s*\[inferred\]\s*$/, " (assumed)");
+  const out = [...body.Request, ""];
+  for (const s of BRIEF_SLOTS) out.push(`${s}${s === "Evidence" ? " (each line is a check)" : ""}:`, ...body[s].filter((x) => x.startsWith("- ")).map(clean), "");
+  out.push("Lines marked (assumed) are not confirmed by the person: test them first.");
+  return `${out.join("\n")}\n`;
+}
+
 /** The locked checks that acceptance/RETIRED.md retires: a line `- acceptance/<sprint>/<file>:`, or `- acceptance/<sprint>/:` for each. */
 export function retiredChecks(root, sprint) {
   const text = readText(root, RETIRED), l = readLock(root, sprint);
@@ -716,7 +819,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -757,6 +860,31 @@ function main(argv) {
     if (faults.length) { console.log(faults.join("\n")); return 1; }
     // the PR body: the filled report, then the report of verify, folded
     process.stdout.write(body ? `${text.trimEnd()}\n\n<details><summary>onus verify</summary>\n\n${d.verify}</details>\n` : `${file}: a filled report.\n`);
+    return 0;
+  }
+  if (command === "brief") {
+    const file = flag(args, "--check"), prompt = flag(args, "--prompt", false), [name] = args;
+    if (file !== null) {
+      if (!existsSync(file) || !statSync(file).isFile()) throw new Stop(`--check ${file}: no such file`);
+      const faults = briefFaults(readFileSync(file, "utf8"));
+      console.log(faults.length ? faults.join("\n") : `${file}: a complete brief.`);
+      return faults.length ? 1 : 0;
+    }
+    if (!name || !/^[a-z0-9][a-z0-9._-]*$/.test(name)) throw new Stop(USAGE);
+    const path = join(root, ".onus", `${name}.brief.md`), rel = `.onus/${name}.brief.md`;
+    if (prompt || existsSync(path)) {
+      if (!existsSync(path)) throw new Stop(`no ${rel}: run \`onus brief ${name}\` first.`);
+      const text = readFileSync(path, "utf8"), faults = briefFaults(text);
+      if (faults.length) throw new Stop(`${rel} is not complete; finish this round first (each line is one gap), then run it again:\n${faults.join("\n")}`);
+      if (prompt) { process.stdout.write(briefPrompt(text)); return 0; }
+      writeFileSync(path, briefNextRound(text));
+      const n = /^--- round (\d+) ---$/gm, last = [...readFileSync(path, "utf8").matchAll(n)].pop()[1];
+      console.log(`round ${last} of ${rel}: the last words are kept. Show the prompt (\`onus brief ${name} --prompt\`), ask what is not right yet, then run \`onus brief --check ${rel}\` until it exits 0.`);
+      return 0;
+    }
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, briefSkeleton(name));
+    console.log(`wrote .onus/${name}.brief.md. Interview the person, fill it, then run \`onus brief --check .onus/${name}.brief.md\` until it exits 0.`);
     return 0;
   }
   if (command === "void") {
