@@ -455,6 +455,10 @@ const STUCK = [["Stuck at", "text", "<the check or requirement, one sentence>", 
 /** Praise words: they say nothing that a person can see. */
 const FILLER = /\b(?:successfully|seamlessly|robust(?:ly)?|comprehensive(?:ly)?|elegant(?:ly)?)\b|成功地|完美|圆满/i;
 const NOTHING = /^(?:none|n\/a|-|无)\.?$/i;
+/** "What changed" that names the code: a call name(), a source file path (not .md), middleware. */
+const CODE = /\b[A-Za-z_$][\w$.]*\(\)|(?:^|[\s`(])[\w.-]+\/[\w./-]*\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|cs|php)\b|\bmiddleware\b/i;
+/** A Choices item about the process, not the work. */
+const PROCESS = /\bpush\b|\bpull request\b|\bPRs?\b|\bremote\b|--confirm\b/i;
 export const REPORT_MAX = { items: 3, lines: 15, chars: 120, cjk: 80 };
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u, SLOT = /<[^<>\n]+>/;
 
@@ -483,7 +487,7 @@ export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {
 
 /** The faults of a filled report against the draft of now, one line each; none: the report is filled. */
 export function reportFaults(text, draft) {
-  const faults = [], head = [], found = [];
+  const faults = [], head = [], found = [], voided = draft.head.map((x) => /^voided (\S+):/.exec(x)?.[1]).filter(Boolean);
   let cur = null;
   for (const row of text.split("\n").map((x) => x.trimEnd()).filter((x) => x.trim())) {
     const m = /^([A-Z][A-Za-z ]*?):(?:[ \t]+(.*))?$/.exec(row);
@@ -502,6 +506,9 @@ export function reportFaults(text, draft) {
     if (left) faults.push(`${name}: a slot is left: ${left[0]}`);
     else if (!v.trim()) faults.push(`${name}: empty`);
     else if (name === "What changed" && NOTHING.test(v.trim())) faults.push(`${name}: says nothing; write the change that a person can see`);
+    else if (name === "What changed" && CODE.test(v)) faults.push(`${name}: names the code ("${CODE.exec(v)[0].trim()}"); write what a user sees (a command, a route, an output)`);
+    else if (name === "Choices" && (PROCESS.test(v) || voided.some((f) => v.includes(f)))) faults.push(`${name}: "${v}" is about the process or a voided check (the facts say it); write a choice in the work and its reason`);
+    else if (name === "Next" && /^none when pass\.?$/i.test(v.trim())) faults.push(`${name}: the words of the slot; write none, or the next step`);
     if (praise) faults.push(`${name}: a praise word: "${praise[0]}"; write what a person can see`);
     if (n > cap) faults.push(`${name}: ${n} characters, more than ${cap}${cap === REPORT_MAX.cjk ? " (CJK)" : ""}`);
   };
