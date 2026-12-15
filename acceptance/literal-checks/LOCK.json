@@ -20,7 +20,8 @@
     "COVERAGE.md": "ca289ca060e2cc848ad4645bafcf1fcaeae93385213a8130f40092749abf8fc0",
     "REQUEST.md": "0aa14d27ade775f9f377ae800444daff83ea41745a3bd2fb77bd9b0255c791e4",
     "repo.mjs": "d2fc3c67f5d6efec0d899e5a81c57242c47abc83b877f09e763ab543535c66d2",
-    "skill.mjs": "30407b8a5b79e1c8b421b2b28155a5c7b6b7c395616ad8a4f8a0274dd9ce5f86"
+    "skill.mjs": "30407b8a5b79e1c8b421b2b28155a5c7b6b7c395616ad8a4f8a0274dd9ce5f86",
+    "5-report-settle-words.mjs": "f1322c808090238bd4d11c484841ef8ba3de34a3ec7586323726f2e1b8bfdeec"
   },
   "checks": [
     {
@@ -44,5 +45,16 @@
       "failOutput": "--check with \"wins\" in a passing report: exit 0, expected 1 and a fault that names \"wins\"\n/tmp/onus-rep-out-hwy6JL/report.md: a filled report."
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "4-report-settles.mjs",
+      "reason": "sprint conflict-resolved: the bare word conflict settles nothing (no conflict, merge conflict)",
+      "voidExit": 1,
+      "voidOutput": "--check with \"conflict\" in a passing report: exit 0, expected 1 and a fault that names \"conflict\"\n/tmp/onus-rep-out-yoOeoF/report.md: a filled report.",
+      "replace": "5-report-settle-words.mjs",
+      "failExit": 1,
+      "failOutput": "--check with \"wins\" in a passing report: exit 0, expected 1 and a fault that names \"wins\"\n/tmp/onus-rep-out-5zStYI/report.md: a filled report."
+    }
+  ]
 }
