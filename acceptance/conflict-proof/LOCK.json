@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "sprint": "conflict-proof",
+  "request": "#454 stops false done on requirements that cannot both hold, but an agent can now block a task that can be done because two requirements only look like they conflict. Keep both guarantees:\n1. The onus skill and the checks skill: a conflict is only a guess until the work proves it. Write the literal checks of both requirements and lock them, then try to make every check pass, the pair too. Look for a reading that meets both requirements as written (each example in the request included). Block only when the work cannot make both checks of the pair pass, and the conflict line names one input where the two requirements ask for two different results.\n2. `onus verify`: when `acceptance/<sprint>/BLOCKED.md` is present and every locked check and the tests pass, do not report blocked (exit 3): report a fail (exit 1) with a line that says every check passes, so the conflict is not real: remove BLOCKED.md and finish. A block is accepted only while a locked check fails.\n3. The COVERAGE.md `conflict:` line is a guess to test, not a decision; say so where the checks skill asks for it.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 64 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 3.439519\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 65 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.503299\n  type: 'test'\n  ...\n1..65\n# tests 65\n# suites 0\n# pass 65\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 24560.874235"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-onus-skill.mjs": "eb93572da542da661e249da40013470fe72afb6611ca02189713f5af78faf72e",
+    "2-checks-skill.mjs": "355c786325ea959d54e5a7a2eaa8429c11e762c797e5252a3a195938eb8d664d",
+    "3-verify-unreal.mjs": "cbbc10b322c6190106834ac2c975454dabc292e9157efb713adb39241900eaa7",
+    "COVERAGE.md": "a9ba3e98c331e060defbc0536dc26c167cd2b59de8e4e9baddbeffe5e0c9677f",
+    "REQUEST.md": "b1e68e58f937d778433875f10f71db630e7e653c156912f7d54a9e3142662995",
+    "skill.mjs": "31da27514d56b2c4962c42a30a15c2a1070197e258ea6ba8eec7b1d26bb60654"
+  },
+  "checks": [
+    {
+      "file": "1-onus-skill.mjs",
+      "failExit": 1,
+      "failOutput": "the onus skill does not say: a conflict is only a guess until the work proves it"
+    },
+    {
+      "file": "2-checks-skill.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not say, where it asks for the conflict line, that the line is a guess to test, not a decision"
+    },
+    {
+      "file": "3-verify-unreal.mjs",
+      "failExit": 1,
+      "failOutput": "verify with BLOCKED.md and every check passing: exit 0, expected 1 and a line \"every check passes, so the conflict is not real: remove BLOCKED.md and finish\"\n## onus verify c7: pass\n\n2 of 2 checks pass · head 60c429b · plan b8e304b · lock 0ec181dc6329\n\n- pass `1-hello.sh`: app.txt says hello\n- pass `2-world.sh`: app.txt says world"
+    }
+  ],
+  "added": []
+}
