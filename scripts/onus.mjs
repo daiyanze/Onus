@@ -347,15 +347,15 @@ export function workSize(root, plan, skip = []) {
   });
 }
 /** The run log (git folder): the state and failing set of the last line give its result again; NO_PROGRESS runs with one failing set: blocked. `runs`: the lines of the sprint. `write`: false adds no line. */
-function runLog(root, sprint, { state, result, note, failing, found, write = true }) {
+function runLog(root, sprint, { state, result, note, failing, found, write = true, held = false }) {
   const path = resolve(root, git(root, "rev-parse", "--git-path", "onus-log.jsonl"));
   const before = existsSync(path) ? lines(readFileSync(path, "utf8")).map((l) => JSON.parse(l)).filter((l) => l.sprint === sprint) : [];
   const key = JSON.stringify([failing, found]), last = before.at(-1);
-  // a repeat; BLOCKED.md is not in the state, so a result blocked by it holds also on a repeat
-  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return result === "blocked" ? { result, note, runs: before } : { result: last.result, note: last.note ?? "", runs: before };
+  // a repeat; BLOCKED.md is not in the state, so a result that it gives (`held`: blocked, or a fail with every check passing) is not taken again from the log
+  if (state && last?.state === state && JSON.stringify([last.failing, last.found]) === key) return held || last.held || last.note === "see BLOCKED.md" ? { result, note, runs: before } : { result: last.result, note: last.note ?? "", runs: before };
   const same = before.slice(-(NO_PROGRESS - 1));
-  if (result !== "pass" && result !== "blocked" && same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) [result, note] = ["blocked", "no progress"];
-  const line = { when: new Date().toISOString(), sprint, state, result, failing, found, stuck: result === "pass" ? null : key, note };
+  if (!held && result !== "pass" && same.length === NO_PROGRESS - 1 && same.every((l) => l.stuck === key)) [result, note] = ["blocked", "no progress"];
+  const line = { when: new Date().toISOString(), sprint, state, result, failing, found, stuck: result === "pass" ? null : key, note, ...(held ? { held } : {}) };
   if (write) appendFileSync(path, `${JSON.stringify(line)}\n`);
   return { result, note, runs: [...before, line] };
 }
@@ -371,6 +371,8 @@ function writeCapped(root, sprint, r, cap, used) {
   const missing = r.failing.length ? r.failing.join(", ") : `tamper: ${r.found.join("; ")}`;
   writeFileSync(path, `# Blocked\n\nOnus wrote this file: the cap ${cap.name} of the lock is reached, and the work does not pass.\n\ncriterion: the cap ${cap.name}\nmissing: ${missing}\ntried: ${used.runs} runs, ${used.minutes ?? 0} minutes${used.tokens != null ? `, ${used.tokens} tokens` : ""}\n`);
 }
+/** The note of a verify where BLOCKED.md is present and every check and the tests pass: the block is not real. */
+export const UNREAL = "every locked check and the tests pass, so the conflict is not real: remove BLOCKED.md and finish";
 /** BLOCKED.md stops a run only when it says which criterion, what is missing, and what was tried. */
 const blockedNote = (root, sprint) => { const t = readText(root, `${dirOf(sprint)}/BLOCKED.md`); return !!t && ["criterion", "missing", "tried"].every((f) => new RegExp(`^${f}:[ \\t]*\\S`, "im").test(t)); };
 
@@ -420,15 +422,18 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
   }
   r.failing = [...r.rows.filter((x) => !x.pass).map((x) => x.file), ...(r.tests && !r.tests.pass ? ["project tests"] : [])];
   let result = r.found.length ? "tamper" : r.failing.length ? "fail" : "pass", note = "";
-  if (result === "fail" && blockedNote(root, sprint)) [result, note] = ["blocked", "see BLOCKED.md"];
+  // a block holds only while a locked check or the tests fail; with every one passing, the conflict is not real
+  const unreal = result === "pass" && current && existsSync(join(root, dirOf(sprint), "BLOCKED.md"));
+  if (unreal) [result, note] = ["fail", UNREAL];
+  else if (result === "fail" && blockedNote(root, sprint)) [result, note] = ["blocked", "see BLOCKED.md"];
   if (log && current) {
     let runs;
-    ({ result, note, runs } = runLog(root, sprint, { state, result, note, failing: r.failing, found: r.found, write }));
+    ({ result, note, runs } = runLog(root, sprint, { state, result, note, failing: r.failing, found: r.found, write, held: unreal || result === "blocked" }));
     const at = r.plan ? Number(tryGit(root, "log", "-1", "--format=%at", r.plan)) : NaN, minutes = (ms) => (Number.isFinite(at) ? Math.max(0, Math.floor((ms / 1000 - at) / 60)) : null);
     const used = { runs: runs.length, minutes: minutes(Date.now()), tokens };
     // used at the run of this state (the last line of the log): what a report says, the same until the work changes
     Object.assign(r, { runs, used: { runs: runs.length, minutes: minutes(Date.parse(runs.at(-1).when)) } });
-    r.capped = result === "pass" ? null : capReached(current, used);
+    r.capped = result === "pass" || unreal ? null : capReached(current, used);
     if (r.capped) {
       [result, note] = ["capped", ""];
       r.info.push(`capped: ${r.capped.name} ${r.capped.used} of ${r.capped.cap}`);
@@ -812,7 +817,8 @@ function hook(root, timeoutMs) {
   if (r.found.length) out.push("Undo these changes. The checks, the lock and the project's tests are not yours to change:", ...r.found.map((f) => `- ${f}`));
   for (const row of r.rows.filter((x) => !x.pass)) out.push(`Not passed: ${row.file} (${row.exit})`, row.output || "(no output)");
   if (r.tests && !r.tests.pass) out.push(`Not passed: project tests, \`${r.tests.command}\` (${r.tests.exit})`, r.tests.output);
-  out.push(`Fix the work, then stop. If a criterion cannot be met, write acceptance/${sprint}/BLOCKED.md with the lines "criterion:", "missing:" and "tried:".`);
+  if (!r.failing.length && !r.found.length) out.push(`${UNREAL[0].toUpperCase()}${UNREAL.slice(1)}.`);
+  else out.push(`Fix the work, then stop. If a criterion cannot be met, write acceptance/${sprint}/BLOCKED.md with the lines "criterion:", "missing:" and "tried:".`);
   console.error(out.join("\n"));
   return 2;
 }

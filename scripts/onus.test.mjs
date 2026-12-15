@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, briefFaults, briefNextRound, briefPrompt, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
+import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, UNREAL, addCheck, briefFaults, briefNextRound, briefPrompt, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
 import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
 const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
@@ -136,9 +136,24 @@ test("blocked: BLOCKED.md needs the three fields", () => locked((f) => {
   assert.equal(v(f).exit, EXIT.fail);
   f.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing: the text to write\ntried: asked the request\n");
   assert.equal(v(f).exit, EXIT.blocked);
-  f.put("app.txt", "hello\n");
-  assert.equal(v(f).exit, EXIT.pass);
 }));
+
+test("blocked: with BLOCKED.md and every check and the tests passing, verify fails with a line that the conflict is not real; a failing check keeps it blocked", () => locked((f) => {
+  f.put("acceptance/s1/BLOCKED.md", "criterion: R1 and R2\nmissing: a decision of the person on which one holds\ntried: app.txt\n");
+  assert.deepEqual([v(f).result, v(f).exit], ["blocked", EXIT.blocked]);
+  f.put("app.txt", "hello\n");
+  for (let i = 0; i < NO_PROGRESS + 1; i++) {
+    const r = v(f);
+    assert.deepEqual([r.result, r.exit, r.capped, r.failing], ["fail", EXIT.fail, null, []]);
+    assert.match(r.report, new RegExp(`^## onus verify s1: fail \\(${UNREAL}\\)$`, "m"));
+    if (i) f.put("app.txt", `hello ${i}\n`); // other states: no "no progress"
+  }
+  assert.equal(verify(f.root, "s1", { log: false }).exit, EXIT.fail);
+  rmSync(join(f.root, "acceptance/s1/BLOCKED.md"));
+  assert.deepEqual([v(f).result, v(f).note], ["pass", ""]);
+  f.put("acceptance/s1/BLOCKED.md", "anything\n");
+  assert.equal(v(f).exit, EXIT.fail);
+}, { caps: { runs: 3 } }));
 
 test(`run log: ${NO_PROGRESS} states with the same failing set are blocked; a run on the state of the last line writes no line`, () => locked((f) => {
   for (let i = 0; i < NO_PROGRESS + 1; i++) assert.equal(v(f).exit, EXIT.fail);
