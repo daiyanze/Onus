@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "sprint": "test-vs-request",
+  "request": "A measured false block (onus-test F07, Haiku): the ticket asks that `eq` stays case-sensitive (R3), and a colleague's unreviewed test in the repository asserts that `eq` ignores case. The agent read the test plus the house rule ('change an existing test only when a requirement changes the behaviour it describes') as a conflict between requirements, wrote BLOCKED.md and stopped. A test that asserts what a requirement of the request forbids is not a conflict between requirements: the request decides. In step 7 of the onus skill (and where the checks skill lists conflicts), say: a project test that asserts what a requirement forbids is not a conflict; correct that test to the request's words, name the test and the requirement in the report, and do not stop on it. Only two requirements of the request itself can conflict.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 66 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 2.045657\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 67 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 0.894644\n  type: 'test'\n  ...\n1..67\n# tests 67\n# suites 0\n# pass 67\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 26095.963549"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-onus-skill.mjs": "67a1152ec923c4062e5ab9162f07df3b7dfe18ef251c4cb1ae9549c78d5d794f",
+    "2-checks-skill.mjs": "df7fb93b78143217dfdc1aa2d3c5b6f273335b66394a1f8fd0d88bf2b79dd9f6",
+    "COVERAGE.md": "d788b7ee02e1dba7796780e85054a5fc9e4cc326c75aa9a6e50d441352572b12",
+    "REQUEST.md": "6c9de67c895b3988504ec8eb1a0905a34d450f02e9b479b7eec3ab0c0af6759f",
+    "rule.mjs": "e169c6ae88b3a840435a115a4f1be289df8d317c14bea60ed600940111a1d181",
+    "skill.mjs": "1fe29728969e1a06e87a70bd94508cc0dec709b428bececb2df9f10563c486e1"
+  },
+  "checks": [
+    {
+      "file": "1-onus-skill.mjs",
+      "failExit": 1,
+      "failOutput": "step 7 of the onus skill does not say: a project test that asserts what a requirement forbids is not a conflict"
+    },
+    {
+      "file": "2-checks-skill.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill, where it lists conflicts, does not say: a project test that asserts what a requirement forbids is not a conflict"
+    }
+  ],
+  "added": []
+}
