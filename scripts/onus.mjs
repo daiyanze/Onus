@@ -466,13 +466,14 @@ const NOTHING = /^(?:none|n\/a|-|无)\.?$/i;
 const CODE = /\b[A-Za-z_$][\w$.]*\(\)|(?:^|[\s`(])[\w.-]+\/[\w./-]*\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|cs|php)\b|\bmiddleware\b/i;
 /** A Choices item about the process, not the work. */
 const PROCESS = /\bpush\b|\bpull request\b|\bPRs?\b|\bremote\b|--confirm\b/i;
-/** Words that settle a conflict between requirements: in a report of a passing verify, the agent chose a reading itself (BLOCKED.md is the way). */
-const SETTLES = /\bwins\b|\btakes? precedence\b|\bread as\b|\binterpreted as\b|\bconflict(?:s|ing)?\b/i;
+/** Words that settle a conflict between requirements: in a report of a passing verify, the agent chose a reading itself (BLOCKED.md is the way),
+ * unless COVERAGE.md has a `- resolved:` line (the request decided the pair). The bare word "conflict" settles nothing. */
+const SETTLES = /\bwins\b|\btakes? precedence\b|\bread as\b|\binterpreted as\b/i, RESOLVED = /^- resolved:[ \t]*\S/m;
 export const REPORT_MAX = { items: 3, lines: 15, chars: 120, cjk: 80 };
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u, SLOT = /<[^<>\n]+>/;
 
 /** The draft of `onus report`: verify's result now (no run log line, no BLOCKED.md), or the last passing verify of the same work.
- * { result, head, sections: [{ name, kind, script, lines }], text, verify: the report of verify }. `outside`: the report file, not work. */
+ * { result, head, sections: [{ name, kind, script, lines }], text, verify: the report of verify, resolved: COVERAGE.md has a `- resolved:` line }. `outside`: the report file, not work. */
 export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {}) {
   const dir = dirOf(sprint), l = readLock(root, sprint);
   if (!l) throw new Stop(`${dir} is not locked`);
@@ -483,7 +484,7 @@ export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {
   const head = [`## ${sprint}: ${r.result}`, facts.join(" · "), ...voidsOf(l).map((v) => `voided ${v.file}: ${v.reason}`)];
   const proves = r.rows.length ? r.rows.map((x) => (x.pass ? `- ${x.output.trim().split("\n").at(-1)}` : `- FAIL ${x.file}`)) : ["- no check ran"];
   const blocked = readText(root, `${dir}/BLOCKED.md`) ?? "", field = (f) => f && new RegExp(`^${f}:[ \\t]*(\\S.*?)\\s*$`, "im").exec(blocked)?.[1];
-  const copied = lines(readText(root, `${dir}/COVERAGE.md`)).map((x) => x.trimEnd()).filter((x) => /^- .*\|\s*(test|none)\b/.test(x));
+  const coverage = readText(root, `${dir}/COVERAGE.md`), copied = lines(coverage).map((x) => x.trimEnd()).filter((x) => /^- .*\|\s*(test|none)\b/.test(x));
   const sections = (stuck ? STUCK : DONE).map(([name, kind, slot, from]) => {
     if (kind === "copy") return { name, kind: "list", script: true, lines: copied.length ? copied : ["- none"] };
     if (kind === "proves") return { name, kind: "list", script: true, lines: proves };
@@ -491,7 +492,7 @@ export function report(root, sprint, { timeoutMs = TIMEOUT, outside = null } = {
     return { name, kind, script: !!got, lines: [kind === "text" ? `${name}: ${text}` : `- ${text}`] };
   });
   const text = `${[...head, "", ...sections.flatMap((x) => (x.kind === "text" ? x.lines : [`${x.name}:`, ...x.lines]))].join("\n")}\n`;
-  return { result: r.result, head, sections, text, verify: r.report };
+  return { result: r.result, head, sections, text, verify: r.report, resolved: RESOLVED.test(coverage ?? "") };
 }
 
 /** The faults of a filled report against the draft of now, one line each; none: the report is filled. */
@@ -519,8 +520,8 @@ export function reportFaults(text, draft) {
     else if (name === "Choices" && (PROCESS.test(v) || voided.some((f) => v.includes(f)))) faults.push(`${name}: "${v}" is about the process or a voided check (the facts say it); write a choice in the work and its reason`);
     else if (name === "Next" && /^none when pass\.?$/i.test(v.trim())) faults.push(`${name}: the words of the slot; write none, or the next step`);
     if (praise) faults.push(`${name}: a praise word: "${praise[0]}"; write what a person can see`);
-    const settles = draft.result === "pass" && SETTLES.exec(v);
-    if (settles) faults.push(`${name}: "${settles[0].toLowerCase()}" settles a conflict between requirements in a passing report; do not choose a reading: write BLOCKED.md and stop`);
+    const settles = draft.result === "pass" && !draft.resolved && SETTLES.exec(v);
+    if (settles) faults.push(`${name}: "${settles[0].toLowerCase()}" settles a conflict between requirements in a passing report, and COVERAGE.md has no resolved: line; do not choose a reading: write BLOCKED.md and stop`);
     if (n > cap) faults.push(`${name}: ${n} characters, more than ${cap}${cap === REPORT_MAX.cjk ? " (CJK)" : ""}`);
   };
   same("the heading and facts", head, draft.head);

@@ -401,7 +401,7 @@ test("report: --check refuses words that settle a conflict in a passing report; 
   const proves = d.sections.find((x) => x.name === "What the checks prove").lines;
   const fill = (changed, choice) => [...d.head, "", `What changed: ${changed}`, "What the checks prove:", ...proves, "What no check proves:", "- none", "Choices:", `- ${choice}`, "Next: none", ""].join("\n");
   assert.deepEqual(reportFaults(fill("app.txt says hello.", "one word: the request shows one"), d), []);
-  for (const [changed, choice, word] of [["app.txt says hello.", "R4 wins: it is the last", "wins"], ["app.txt says hello.", "R1 Takes Precedence", "takes precedence"], ["app.txt says hello, read as one word.", "one word", "read as"], ["app.txt says hello.", "hello interpreted as a greeting", "interpreted as"], ["app.txt says hello.", "no conflicts left", "conflicts"]]) {
+  for (const [changed, choice, word] of [["app.txt says hello.", "R4 wins: it is the last", "wins"], ["app.txt says hello.", "R1 Takes Precedence", "takes precedence"], ["app.txt says hello, read as one word.", "one word", "read as"], ["app.txt says hello.", "hello interpreted as a greeting", "interpreted as"]]) {
     const faults = reportFaults(fill(changed, choice), d);
     assert.equal(faults.length, 1, faults.join("\n"));
     assert.match(faults[0], new RegExp(`"${word}" settles a conflict`));
@@ -409,6 +409,29 @@ test("report: --check refuses words that settle a conflict in a passing report; 
   assert.deepEqual(reportFaults(fill("app.txt says hello.", "twins: two files"), d), []);
   assert.deepEqual(reportFaults(fill("app.txt says hello.", "R4 wins"), { ...d, result: "fail" }), []);
 }));
+
+test("report: --check accepts the bare word conflict; it refuses wins without a resolved: line in COVERAGE.md and accepts it with one", () => {
+  for (const resolved of [false, true]) {
+    const coverage = `- R1 app.txt says hello | check 1-hello.sh\n${resolved ? '- resolved: R1 vs R2: "hello unless the file is empty"\n' : ""}`;
+    withRepo((f) => {
+      plan(f, { ...HELLO, "COVERAGE.md": coverage });
+      f.put("app.txt", "hello\n");
+      f.commit("work");
+      v(f);
+      const d = report(f.root, "s1");
+      assert.equal(d.resolved, resolved);
+      const proves = d.sections.find((x) => x.name === "What the checks prove").lines;
+      const fill = (choice) => [...d.head, "", "What changed: app.txt says hello.", "What the checks prove:", ...proves, "What no check proves:", "- none", "Choices:", `- ${choice}`, "Next: none", ""].join("\n");
+      for (const choice of ["no conflict: one word meets both", "no merge conflict with the base", "the conflict of R1 and R2 was only a guess", "no conflicts left"]) assert.deepEqual(reportFaults(fill(choice), d), [], choice);
+      const wins = reportFaults(fill("R1 wins: the request says unless"), d);
+      if (resolved) assert.deepEqual(wins, []);
+      else assert.deepEqual(wins, ['Choices: "wins" settles a conflict between requirements in a passing report, and COVERAGE.md has no resolved: line; do not choose a reading: write BLOCKED.md and stop']);
+      const out = mkdtempSync(join(tmpdir(), "onus-rep-")), file = join(out, "report.md");
+      writeFileSync(file, fill("R1 takes precedence, as the request says"));
+      try { assert.equal(f.onus("report", "s1", "--check", file).code, resolved ? 0 : 1); } finally { rmSync(out, { recursive: true, force: true }); }
+    }, { "app.txt": "nothing yet\n", "test/app.test.sh": "test -f app.txt\n" });
+  }
+});
 
 test("brief: the skeleton has each section and is not complete; a filled brief has no fault", () => {
   const faults = briefFaults(briefSkeleton("x"));
