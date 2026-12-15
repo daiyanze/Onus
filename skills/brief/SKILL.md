@@ -1,6 +1,6 @@
 ---
 name: brief
-description: An interview before the task, like a counselor's, one question at a time, that turns a request into a checked brief with the goal, the expert words and method, and the evidence that shows the result is right. The person starts it with /brief; it hands off to /onus, /split or /auto.
+description: An interview before the task, like a counselor's, one question at a time, that turns a request into a checked brief with breadth (the problems it could be, neighbour fields, blind spots) and depth (the expert method, the raw material, the evidence). The person starts it with /brief, and runs it again to polish the same brief; it hands off to /onus, /split or /auto.
 disable-model-invocation: true
 ---
 
@@ -11,9 +11,10 @@ Adapted from pstack's in-your-own-words, reframe and sharpen skills (MIT, Lauren
 A request is short, and the person knows more than it says. A wall of questions gets short answers.
 This skill is an interview: you listen, say back what you heard, and ask one thing at a time. The
 brief file holds the result, and a script says when it is complete. `onus` is the command of the
-onus skill (`node scripts/onus.mjs`, or `node <plugin>/scripts/onus.mjs`).
-
-Keep it cheap: no web and no subagent by default. Use the web only when the person asks for sources.
+onus skill (`node scripts/onus.mjs`, or `node <plugin>/scripts/onus.mjs`). There is no limit on the
+number of questions or rounds: ask until the brief is as wide and as deep as the task needs, and
+stop when the person says it is enough. Use the web to confirm a term or a neighbour field; cut a
+source that you cannot open. No subagent.
 
 ## 1. Read first, ask nothing
 
@@ -24,34 +25,27 @@ Ask only what only the person can answer.
 
 ## 2. Interview
 
-Each message has two parts and no more:
+Each message has two parts and no more: restate the last answer in one sentence, in your own words
+("You mean ..., right?"); then ask one question, with one "?", and your recommended answer when you
+have one. After each answer, update the brief: the log under Interview (`Q<n>: ...`, `A<n>: ...`),
+and each line that the answer fills, with its source at the end: `(A3)` or `(A1, A3)`.
 
-1. Restate the last answer in one sentence, in your own words ("You mean ..., right?").
-2. Ask one question, with one "?". Give your recommended answer when you have one.
+Go from the open section that changes the most: first Goal, Done when, Evidence, Must not change.
+Then go wide and deep. Ask breadth and depth as questions, not as a list:
 
-The next question is for the most important open section, in this order: Goal, Done when, Evidence,
-Must not change, Expert method and Raw material, Choices. A section is open when it is empty or holds
-only `[inferred]` lines that change what the person gets.
+- **Breadth.** Problem shapes: "This could be <A> or <B>; the sign of <A> is <x>. Which is it?"
+  Terms: "In <field> this is called <term>: <one sentence>. Is that what you mean?" Neighbour fields:
+  "<field> solved the same shape of problem with <method>; it breaks where <y>. Does it fit?" Blind
+  spots: "You did not mention <z>. Does it matter here?"
+- **Depth.** Expert method: "A top expert would <do what> with <method or tool>, which you did not ask
+  for. Do you want it?" Raw material: "An expert would start from <logs, data, code, users>, not from
+  <summary>. Do you have it?" Evidence: "What, other than me or you, shows that it is right?"
 
-Ask the terms and the expert method as questions, not as a list:
-
-- a term: "In <field> this is called <term>: <one sentence>. Is that what you mean?"
-- a neighbour field: "<field> solved the same shape of problem with <method>. Does it fit here?"
-- the expert method: "An expert would start from <raw material>, not from <summary>. Do you have it?"
-- the evidence: "What, other than me or you, would show that the result is right?"
-
-Keep only the terms and methods that the person confirms. Do not invent a source.
-
+Keep only the terms, fields and methods that the person confirms. Do not invent a source.
 Ask one counter question, and mark it `[counter]` in the log: "What happens if we do not do it?" or
 "Where is this most likely wrong?"
-
-After each answer, update the brief: the log under Interview (`Q<n>: ...` and `A<n>: ...`), and each
-line that the answer fills, with its source at the end: `(A3)` or `(A1, A3)`.
-
 A choice that an experiment can settle is not a question: write it under Choices as "prototype,
 then choose" `[inferred]`. Ask only the choices of product or taste.
-
-Stop at at most 10 questions. What is still open stays `[inferred]`, and you say so in the summary.
 
 ## 3. Evidence
 
@@ -60,17 +54,10 @@ what>`. Not "it works", "正常" or "as expected". These lines become the checks
 
 ## 4. Summary and confirmation
 
-Show a summary of at most 5 lines: the goal, done when, the main evidence, and what stays
-`[inferred]`. Then ask the least sure item alone, as one question. After the answer, write under
-Confirmed:
-
-```
-- words: <the person's words that confirm it>
-- next: /onus | /split | /auto
-```
-
-Run `onus brief --check <file>` until it exits 0. Each line it prints is one gap: ask about it, or
-correct the brief. Do not hand off a brief that fails.
+Show a short summary: the goal, done when, the breadth, the depth, the main evidence, and what stays
+`[inferred]`. Then ask the least sure item alone. After the answer, write under Confirmed
+`- words: <the person's words>` and `- next: /onus | /split | /auto`. Run `onus brief --check <file>`
+until it exits 0. Each line it prints is one gap: ask about it, or correct the brief.
 
 ## 5. Hand off
 
@@ -88,13 +75,11 @@ The person starts the next step. This skill writes no check and no code.
 
 The person can polish the same brief again and again. `/brief` with the same name starts the next
 round: run `onus brief <name>`. It keeps the last words as `- round <n>:` and adds `--- round <n+1> ---`
-to the Interview. Then:
-
-1. Show the prompt (`onus brief <name> --prompt`). The first question of the round asks what is not
-   right yet. Add your own view: the weakest section (most `[inferred]`, least concrete evidence).
-2. Interview as in step 2. The numbers go on (Q7, Q8, ...); at most 10 questions in each round.
-3. In the summary, say in at most 3 lines what changed since the last round.
-4. Get new words under Confirmed, and run `onus brief --check <file>` until it exits 0.
+to the Interview. Show the prompt (`onus brief <name> --prompt`). The first question of the round
+asks what is not right yet; add your own view of the weakest part (the most `[inferred]`, the least
+concrete evidence, the thinnest breadth or depth). Interview as in step 2; the numbers go on. In the
+summary, say what changed since the last round. Get new words under Confirmed, and run
+`onus brief --check <file>` until it exits 0.
 
 The rounds go on until the person says the prompt is the best. After the plan commit, a locked
 `acceptance/<sprint>/BRIEF.md` does not change: a new round then goes to a new sprint.

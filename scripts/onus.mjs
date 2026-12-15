@@ -538,15 +538,19 @@ export function reportFaults(text, draft) {
 }
 
 /** The sections of a brief (`/brief`), in order. Each "- " line of a slot section ends with its source: (A<n>) or [inferred]. */
-export const BRIEF_SECTIONS = ["Request", "Goal", "Done when", "Must not change", "Terms", "Expert method", "Raw material", "Evidence", "Choices", "Interview", "Confirmed"];
-const BRIEF_SLOTS = BRIEF_SECTIONS.slice(1, 9), BRIEF_HEARD = ["Goal", "Done when", "Evidence"], BRIEF_MAX_Q = 10, BRIEF_NEXT = ["/onus", "/split", "/auto"];
+export const BRIEF_SECTIONS = ["Request", "Goal", "Done when", "Must not change", "Problem shapes", "Terms", "Neighbour fields", "Blind spots", "Expert method", "Raw material", "Evidence", "Choices", "Interview", "Confirmed"];
+const BRIEF_SLOTS = BRIEF_SECTIONS.slice(1, 12), BRIEF_HEARD = ["Goal", "Done when", "Evidence"], BRIEF_NEXT = ["/onus", "/split", "/auto"];
+/** Breadth and depth: each group needs at least one line from an answer of the person. There is no cap on questions or rounds. */
+const BRIEF_GROUPS = { breadth: ["Problem shapes", "Terms", "Neighbour fields", "Blind spots"], depth: ["Expert method", "Raw material"] };
 /** Words that say nothing a script or a person can check. */
 const VAGUE = /\b(works?( fine| well)?|as expected|normally|looks good|is correct)\b|正常|能用|没问题|符合预期|好用/gi;
 const SOURCE = /(\((A\d+(?:,\s*A\d+)*)\)|\[inferred\])\s*$/;
 const BRIEF_HINTS = {
   Request: "the person's words, word for word", Goal: "what the person wants, and why", "Done when": "what the person sees when it is done",
-  "Must not change": "what must stay as it is", Terms: "<term>: <meaning in one sentence>, the terms the person confirmed",
-  "Expert method": "what a top expert would do here: where to start, the methods and tools", "Raw material": "the rawest material to start from (logs, data, code, users)",
+  "Must not change": "what must stay as it is", "Problem shapes": "breadth: the problems that the request could be, and which one it is",
+  Terms: "<term>: <meaning in one sentence>, the terms the person confirmed", "Neighbour fields": "breadth: <field>: what carries over; where it breaks",
+  "Blind spots": "breadth: what the person did not mention but should care about",
+  "Expert method": "depth: what a top expert would do here: where to start, the methods and tools", "Raw material": "depth: the rawest material to start from (logs, data, code, users)",
   Evidence: "what, other than the agent and the person, shows that it is right: a command in `backticks`, a file, a URL, or \"person: <who> <does what>\"",
   Choices: "the choices that only the person can make, with the answer", Interview: "Q1: <one question>?\nA1: <the answer>\nMark one question Q<n> [counter]: (what if we do not do it / where is it most likely wrong)",
   Confirmed: "- words: <the person's words that confirm the summary>\n- next: /onus, /split or /auto",
@@ -566,14 +570,11 @@ export function briefFaults(text) {
   }
   for (const s of BRIEF_SECTIONS) if (!body[s]) faults.push(`section missing: ${s}`); else if (!body[s].length) faults.push(`${s}: empty`);
   const qs = new Map(), as = new Map();
-  let round = 1, inRound = 0;
   for (const row of body.Interview ?? []) {
-    const r = /^--- round (\d+) ---$/.exec(row);
-    if (r) { round = Number(r[1]); inRound = 0; continue; }
     const m = /^([QA])(\d+)(\s*\[counter\])?:\s*(.*)$/.exec(row);
     if (m) (m[1] === "Q" ? qs : as).set(Number(m[2]), { text: m[4], counter: !!m[3] });
-    if (m?.[1] === "Q") inRound += 1;
   }
+  const heardIn = new Set();
   for (const s of BRIEF_SLOTS) {
     const items = (body[s] ?? []).filter((x) => x.startsWith("- "));
     if (body[s]?.length && !items.length) faults.push(`${s}: no "- " line`);
@@ -583,7 +584,7 @@ export function briefFaults(text) {
       if (!src) { faults.push(`${s}: no source (A<n>) or [inferred]: ${x}`); continue; }
       const cited = src[2] ? src[2].split(/,\s*/).map((a) => Number(a.slice(1))) : [];
       for (const n of cited.filter((n) => !qs.has(n))) faults.push(`${s}: A${n} is not in the Interview: ${x}`);
-      if (cited.length) heard = true;
+      if (cited.length) { heard = true; heardIn.add(s); }
       if (s === "Evidence") {
         const vague = [...new Set([...x.matchAll(VAGUE)].map((m) => m[0]))];
         if (vague.length) faults.push(`Evidence: a vague word (${vague.map((w) => `"${w}"`).join(", ")}); say what a script or a person sees: ${x}`);
@@ -592,10 +593,12 @@ export function briefFaults(text) {
     }
     if (items.length && BRIEF_HEARD.includes(s) && !heard) faults.push(`${s}: each line is [inferred]; ask the person`);
   }
+  for (const [group, names] of Object.entries(BRIEF_GROUPS)) {
+    if (names.every((n) => body[n]?.some((x) => x.startsWith("- "))) && !names.some((n) => heardIn.has(n))) faults.push(`${group}: each line of ${names.join(", ")} is [inferred]; ask the person about the ${group}`);
+  }
   if (body.Interview?.length) {
     const nums = [...qs.keys()].sort((a, b) => a - b);
     if (nums.some((n, i) => n !== i + 1)) faults.push(`Interview: the questions are not numbered Q1, Q2, ...`);
-    if (inRound > BRIEF_MAX_Q) faults.push(`Interview: ${inRound} questions in round ${round}, more than ${BRIEF_MAX_Q}`);
     for (const [n, q] of qs) {
       if ((q.text.match(/[?？]/g) ?? []).length !== 1) faults.push(`Interview: Q${n} is not one question (one "?"): ${q.text}`);
       if (!as.get(n)?.text.trim()) faults.push(`Interview: Q${n} has no answer A${n}`);
