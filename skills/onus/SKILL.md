@@ -50,7 +50,9 @@ part: make each open choice, and write it with its reason in the PR.
    satisfy and that is not wrong: write `acceptance/<sprint>/BLOCKED.md` (`criterion:`,
    `missing:`, `tried:`) and stop.
    A conflict between two requirements is only a guess until the work proves it, and only a proved
-   conflict is a criterion that the work cannot satisfy. Do not settle it yourself (no "R4 wins", no
+   conflict is a criterion that the work cannot satisfy. Only a pair that the request does not decide
+   and the work cannot meet can be a conflict: a pair that the request decides is a `resolved:` line
+   (the checks skill), so follow the request. Otherwise do not settle it yourself (no "R4 wins", no
    "read as"). Lock the literal checks of both requirements, then try to make every check pass, the
    pair too: look for a reading that meets both requirements as written, each example in the request
    included. Block only when the work cannot make both checks of the pair pass, and you can name one
