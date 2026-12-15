@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "sprint": "haiku-default",
+  "request": "Grant (2026-12-14) chose \"按推荐全做\": the auto workers use Haiku by default, and the README recommends Haiku with Onus.\nData (onus-test L3, 2026-12-14): Haiku+Onus passed 14/14 (A02 T3 A08 x2, hard set T3 A05 A09 A11 x2), 0 false done, at $0.047-0.059 a trial; Sonnet without Onus $0.20-0.23, Sonnet+Onus $0.33-0.35. The locked checks and the script decide pass, so a cheaper model that does the work is held to the same proof.\n(1) skills/auto: the worker command has `--model haiku`; the person can change the model like the mode and the budget. The orchestrator (split, the checks, the lock) keeps its own model.\n(2) README: a short \"Cost\" note: run the work with Haiku (`claude --model haiku`, or the auto workers), with the numbers above and the limit that these tasks did not make plain Haiku fail.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 61 - the command line: the exit codes, and main through a symbolic link to its folder (\\#249)\n  ---\n  duration_ms: 510.519341\n  type: 'test'\n  ...\n# Subtest: report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\nok 62 - report: the facts say 1 run after one run and 2 runs after two; --check counts each list item on its own\n  ---\n  duration_ms: 257.06994\n  type: 'test'\n  ...\n1..62\n# tests 62\n# suites 0\n# pass 62\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 9344.952307"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-worker-model.mjs": "53c271929efe8b59e03044a13445fba4c87a0ddcaf0951834578292452bdee70",
+    "2-readme.mjs": "7a78ac8a970de8edfdfa547d5675e1ba5e273ebe5c7d591f6c609e0b0ec63ca3",
+    "COVERAGE.md": "b77f49ced5c67372539f4ac1e028f4706525ca0159956b3f25e6b94693f8ee5b",
+    "REQUEST.md": "cb0cba49cf6d40d7836d0437aa6c7e6eecdb7abd907251c7dd5b149c76d49b78"
+  },
+  "checks": [
+    {
+      "file": "1-worker-model.mjs",
+      "failExit": 1,
+      "failOutput": "the worker command has no --model haiku:\ncd <worktree> && claude -p \"<worker prompt>\" --add-dir <plugin> --permission-mode <mode> \\\n  --max-budget-usd <n> --output-format json > <output file> 2>&1 &"
+    },
+    {
+      "file": "2-readme.mjs",
+      "failExit": 1,
+      "failOutput": "the README does not show --model haiku"
+    }
+  ],
+  "added": []
+}

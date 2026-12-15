@@ -25,13 +25,13 @@ worker starts, merge the latest `sprint/<epic>` (with the earlier sprints) into 
 background (`run_in_background`, or `&` with the output file):
 
 ```sh
-cd <worktree> && claude -p "<worker prompt>" --add-dir <plugin> --permission-mode <mode> \
+cd <worktree> && claude -p "<worker prompt>" --model haiku --add-dir <plugin> --permission-mode <mode> \
   --max-budget-usd <n> --output-format json > <output file> 2>&1 &
 ```
 
 - Poll each output file, or wait for the end event. Do not block on one worker while others
   can run. When the `after` order lets no sprints run in parallel, say so and run them in order.
-- At most 3 workers at a time. The person can change this number, the mode and the budget.
+- At most 3 workers at a time, on Haiku (you keep your model). The person can change this number, the model, the mode and the budget.
 - The output of each worker goes to a file outside the repository (`<output file>`), its report
   to `<report file>`, also outside; one of each for each sprint.
 - A worker is a separate session in its worktree, so the Stop hook and the guard act in it.
