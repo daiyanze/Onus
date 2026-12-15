@@ -18,7 +18,8 @@
     "3-workflow.mjs": "a2b6bfc0d08adef1d054cb7b67e48c49f9e14b7413b8a1bdab8917858eff63e2",
     "COVERAGE.md": "977c2b3497a69da7946a0b137bbd167474894403fb1297af85983d28741e4525",
     "REQUEST.md": "242c8ed8c85a9120c94989b0dd84edda716cbbd6eb07eb89d6293e27be5e86ba",
-    "repo.mjs": "7f40d9fde24c5be025f235637d099c502a0e6c009439fd8196079fa7783b40e7"
+    "repo.mjs": "7f40d9fde24c5be025f235637d099c502a0e6c009439fd8196079fa7783b40e7",
+    "4-commits.mjs": "410939a3ac705692d9970e3f4ad32faf0e4a68a4885c1e7fbfcccca659154830"
   },
   "checks": [
     {
@@ -37,5 +38,16 @@
       "failOutput": "onus-verify.yml has no input mode with default enforce"
     }
   ],
-  "added": []
+  "added": [],
+  "voids": [
+    {
+      "file": "2-commits.mjs",
+      "reason": "it takes the first line with the short sha, which is the summary line of verify; the commit line starts with '- <sha>'",
+      "voidExit": 1,
+      "voidOutput": "the plan commit 65a02b8 is not listed as plan s3:\n## onus ci: pass\n\nBase `main` · sprint: s3\n\n### s3: pass\n\n2 of 2 checks pass · head ba69224 · plan 65a02b8 · lock 9633039990e8\n\n- pass `1-hello.sh`: app.txt says hello\n- pass `2-world.sh`: app.txt says world\n\n### Commits\n\n3 commits · 0 with no sprint (none)\n\n- 65a02b8 plan: s3: plan s3\n- 82639ff work: hello: s3 pass\n- ba69224 work: world: s3 pass",
+      "replace": "4-commits.mjs",
+      "failExit": 1,
+      "failOutput": "ci with no sprint: the first commit 29ec3fe is not listed as none:\n## onus ci: pass\n\nBase `main` · no sprint in this pull request"
+    }
+  ]
 }
