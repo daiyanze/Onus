@@ -52,10 +52,12 @@ part: make each open choice, and write it with its reason in the PR.
    A conflict between two requirements is only a guess until the work proves it, and only a proved
    conflict is a criterion that the work cannot satisfy. Only a pair that the request does not decide
    and the work cannot meet can be a conflict: a pair that the request decides is a `resolved:` line
-   (the checks skill), so follow the request. Otherwise do not settle it yourself (no "R4 wins", no
-   "read as"). Lock the literal checks of both requirements, then try to make every check pass, the
-   pair too: look for a reading that meets both requirements as written, each example in the request
-   included. Block only when the work cannot make both checks of the pair pass, and you can name one
+   (the checks skill), so follow the request. A requirement that names an input (a request, a flag,
+   a value) decides that input over one that covers it only in general words ('every', 'all',
+   'any'): write a `resolved:` line and follow the specific requirement. Otherwise do not settle it
+   yourself (no "R4 wins", no "read as"). Lock the literal checks of both requirements, then try to
+   make every check pass, the pair too: look for a reading that meets both requirements as written,
+   each example in the request included. Block only when the work cannot make both checks of the pair pass, and you can name one
    input where the two requirements ask for two different results. Then do all the other work, write
    `BLOCKED.md` (`criterion:` both requirements, `missing:` a decision of the person on which one
    holds, `tried:` the input where they disagree) and stop. Never report done while a conflict is

@@ -51,7 +51,11 @@ the two, and do not choose one: step 7 of the onus skill tells what to do.
 A pair that the request itself decides is not a conflict: follow the request. The request decides
 it with 'unless', 'except', 'takes precedence', or an example that shows the result. Write such a
 pair in `COVERAGE.md` as `- resolved: R<a> vs R<b>: "<the request's own words>"`, and write the
-checks as the request says.
+checks as the request says. A requirement that names an input (a request, a flag, a value) decides
+that input over one that covers it only in general words ('every', 'all', 'any'): the request asked
+for that exception. Write it as a `resolved:` line that quotes the named input, and follow the
+specific requirement. It is still a conflict when both requirements name the same input, or both
+cover it only in general words.
 
 A project test that asserts what a requirement forbids is not a conflict: the request decides.
 Correct that test to the request's words, name the test and the requirement in the report, and do
