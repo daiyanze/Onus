@@ -18,6 +18,8 @@ export const NO_PROGRESS = 5;
 export const RUNNERS = { ".mjs": ["node"], ".js": ["node"], ".cjs": ["node"], ".sh": ["sh"], ".py": ["python3"] };
 export const RETIRED = "acceptance/RETIRED.md";
 export const NOT_CONFIRMED = "the person did not confirm the checks before the work";
+/** The modes of the gate: off runs nothing, observe reports and exits 0, enforce exits with the result. */
+export const MODES = ["off", "observe", "enforce"];
 export const NO_SPRINT = "no sprint: this pull request must go through /onus";
 /** The tools that the PreToolUse guard looks at: each names its file in file_path (NotebookEdit: notebook_path). */
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
@@ -718,11 +720,25 @@ function gateSprint(root, head, dir, sprint, { base, merged, setup, timeoutMs })
       result = c.tamper.length ? "tamper" : c.setup ? "fail" : result;
     }
   }
-  return { sprint, result, summary: r.summary, lines: [...r.lines, ...extra] };
+  return { sprint, result, plan: r.plan ?? null, summary: r.summary, lines: [...r.lines, ...extra] };
+}
+
+/** How each commit of the pull request was verified: `plan <sprint>`, `<sprint> <result>` for work after its plan commit, `none` for work that no sprint covers. */
+export function commitStamps(root, from, blocks) {
+  return lines(tryGit(root, "log", "--reverse", "--no-merges", "--format=%H %s", `${from}..HEAD`) ?? "").map((row) => {
+    const commit = row.slice(0, row.indexOf(" ")), subject = row.slice(row.indexOf(" ") + 1);
+    const plan = blocks.find((b) => b.plan && tryGit(root, "rev-parse", b.plan) === commit);
+    const covering = blocks.filter((b) => b.plan && isAncestor(root, b.plan, commit));
+    const onlyPlan = gitPaths(root, "show", "--name-only", "--format=", commit).every(notWork);
+    const stamp = plan ? `plan ${plan.sprint}` : covering.length ? covering.map((b) => `${b.sprint} ${b.result}`).join(", ") : onlyPlan ? "no work" : "none";
+    return { commit, subject, stamp };
+  });
 }
 
 /** The gate of a pull request: each sprint that the diff from the common commit with `base` touches, in clean copies. */
-export function ci(root, { base, setup = null, requireSprint = false, timeoutMs = TIMEOUT } = {}) {
+export function ci(root, { base, setup = null, requireSprint = false, mode = "enforce", timeoutMs = TIMEOUT } = {}) {
+  if (!MODES.includes(mode)) throw new Stop(`--mode is ${MODES.join(", ")}, not ${mode}`);
+  if (mode === "off") return { result: "off", exit: 0, sprints: [], report: "## onus ci: off\n\nThe gate is off (`--mode off`): no check ran.\n" };
   needBase(root, base);
   const from = tryGit(root, "merge-base", base, "HEAD"), blocks = [];
   if (!from) throw new Stop(`no common commit with ${base}`);
@@ -741,8 +757,11 @@ export function ci(root, { base, setup = null, requireSprint = false, timeoutMs 
   const none = requireSprint && !sprints.length;
   const result = none ? "fail" : ["tamper", "fail", "blocked"].find((x) => blocks.some((b) => b.result === x)) ?? "pass";
   const head1 = `Base \`${base}\` · ${sprints.length ? `${sprints.length === 1 ? "sprint" : "sprints"}: ${sprints.join(", ")}` : "no sprint in this pull request"}`;
-  const report = [`## onus ci: ${result}`, "", head1, ...(none ? ["", NO_SPRINT] : []), ...blocks.flatMap((b) => ["", `### ${b.sprint}: ${b.result}`, ...(b.summary ? ["", b.summary] : []), "", ...b.lines])].join("\n");
-  return { result, exit: EXIT[result], sprints, report: `${report}\n` };
+  const stamps = commitStamps(root, from, blocks), unverified = stamps.filter((c) => c.stamp === "none").length;
+  const observe = mode === "observe" ? ` (observe: the gate would ${EXIT[result] ? "block" : "pass"}; exit 0)` : "";
+  const report = [`## onus ci: ${result}${observe}`, "", head1, ...(none ? ["", NO_SPRINT] : []), ...blocks.flatMap((b) => ["", `### ${b.sprint}: ${b.result}`, ...(b.summary ? ["", b.summary] : []), "", ...b.lines]),
+    "", "### Commits", "", `${stamps.length} ${stamps.length === 1 ? "commit" : "commits"} · ${unverified} with no sprint (none)`, "", ...stamps.map((c) => `- ${c.commit.slice(0, 7)} ${c.subject}: ${c.stamp}`)].join("\n");
+  return { result, exit: mode === "observe" ? 0 : EXIT[result], sprints, stamps, report: `${report}\n` };
 }
 
 /** The input of a hook: JSON on stdin, or null. */
@@ -819,7 +838,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint] [--mode off|observe|enforce]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -843,10 +862,10 @@ function main(argv) {
     return 0;
   }
   if (command === "verify" || command === "ci") {
-    const base = flag(args, "--base"), setup = flag(args, "--setup"), isCi = command === "ci", requireSprint = isCi && flag(args, "--require-sprint", false);
+    const base = flag(args, "--base"), setup = flag(args, "--setup"), isCi = command === "ci", requireSprint = isCi && flag(args, "--require-sprint", false), mode = isCi ? flag(args, "--mode") ?? "enforce" : null;
     if (!isCi && flag(args, "--hook", false)) return hook(root, timeoutMs);
     if (isCi ? !base : !args[0]) throw new Stop(USAGE);
-    const r = isCi ? ci(root, { base, setup, requireSprint, timeoutMs }) : verify(root, args[0], { base, timeoutMs });
+    const r = isCi ? ci(root, { base, setup, requireSprint, mode, timeoutMs }) : verify(root, args[0], { base, timeoutMs });
     publish(r.report);
     return r.exit;
   }

@@ -268,7 +268,8 @@ test("ci --require-sprint: no sprint is fail with one line; a sprint gives the r
   f.commit("docs");
   const strict = gate(f, { requireSprint: true });
   assert.deepEqual([strict.result, strict.exit], ["fail", 1]);
-  assert.match(strict.report, new RegExp(`^## onus ci: fail\n\nBase \`main\` · no sprint in this pull request\n\n${NO_SPRINT}\n$`));
+  const docs = f.git("rev-parse", "--short=7", "HEAD");
+  assert.match(strict.report, new RegExp(`^## onus ci: fail\n\nBase \`main\` · no sprint in this pull request\n\n${NO_SPRINT}\n\n### Commits\n\n1 commit · 1 with no sprint \\(none\\)\n\n- ${docs} docs: none\n$`));
   assert.deepEqual([gate(f).result, gate(f).report.includes(NO_SPRINT)], ["pass", false]);
   assert.match(f.expect(1, "ci", "--base", "main", "--require-sprint").out, new RegExp(`^${NO_SPRINT}$`, "m"));
   f.git("checkout", "-q", "-b", "onus/s1", "main");
