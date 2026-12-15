@@ -48,6 +48,11 @@ where the two requirements ask for two different results. This line is a guess t
 decision: a conflict is only a guess until the work proves it. Write the literal check of each of
 the two, and do not choose one: step 7 of the onus skill tells what to do.
 
+A pair that the request itself decides is not a conflict: follow the request. The request decides
+it with 'unless', 'except', 'takes precedence', or an example that shows the result. Write such a
+pair in `COVERAGE.md` as `- resolved: R<a> vs R<b>: "<the request's own words>"`, and write the
+checks as the request says.
+
 ## 3. Make each check tight
 
 - Write the check of each requirement from the request's own words and from each example that
