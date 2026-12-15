@@ -378,6 +378,23 @@ test("report: the facts say 1 run after one run and 2 runs after two; --check co
   assert.equal(report(f.root, "s1").head[1], "1/1 checks · 2 runs · 0 min · 1 file +1 -1");
 }));
 
+test("report: --check refuses words that settle a conflict in a passing report; a report that is not a pass may name it", () => locked((f) => {
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  v(f);
+  const d = report(f.root, "s1");
+  const proves = d.sections.find((x) => x.name === "What the checks prove").lines;
+  const fill = (changed, choice) => [...d.head, "", `What changed: ${changed}`, "What the checks prove:", ...proves, "What no check proves:", "- none", "Choices:", `- ${choice}`, "Next: none", ""].join("\n");
+  assert.deepEqual(reportFaults(fill("app.txt says hello.", "one word: the request shows one"), d), []);
+  for (const [changed, choice, word] of [["app.txt says hello.", "R4 wins: it is the last", "wins"], ["app.txt says hello.", "R1 Takes Precedence", "takes precedence"], ["app.txt says hello, read as one word.", "one word", "read as"], ["app.txt says hello.", "hello interpreted as a greeting", "interpreted as"], ["app.txt says hello.", "no conflicts left", "conflicts"]]) {
+    const faults = reportFaults(fill(changed, choice), d);
+    assert.equal(faults.length, 1, faults.join("\n"));
+    assert.match(faults[0], new RegExp(`"${word}" settles a conflict`));
+  }
+  assert.deepEqual(reportFaults(fill("app.txt says hello.", "twins: two files"), d), []);
+  assert.deepEqual(reportFaults(fill("app.txt says hello.", "R4 wins"), { ...d, result: "fail" }), []);
+}));
+
 test("brief: the skeleton has each section and is not complete; a filled brief has no fault", () => {
   const faults = briefFaults(briefSkeleton("x"));
   for (const s of BRIEF_SECTIONS) assert.ok(faults.some((f) => f.includes(s)), `no fault for the empty ${s}`);

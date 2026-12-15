@@ -461,6 +461,8 @@ const NOTHING = /^(?:none|n\/a|-|无)\.?$/i;
 const CODE = /\b[A-Za-z_$][\w$.]*\(\)|(?:^|[\s`(])[\w.-]+\/[\w./-]*\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|c|cc|cpp|h|cs|php)\b|\bmiddleware\b/i;
 /** A Choices item about the process, not the work. */
 const PROCESS = /\bpush\b|\bpull request\b|\bPRs?\b|\bremote\b|--confirm\b/i;
+/** Words that settle a conflict between requirements: in a report of a passing verify, the agent chose a reading itself (BLOCKED.md is the way). */
+const SETTLES = /\bwins\b|\btakes? precedence\b|\bread as\b|\binterpreted as\b|\bconflict(?:s|ing)?\b/i;
 export const REPORT_MAX = { items: 3, lines: 15, chars: 120, cjk: 80 };
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u, SLOT = /<[^<>\n]+>/;
 
@@ -512,6 +514,8 @@ export function reportFaults(text, draft) {
     else if (name === "Choices" && (PROCESS.test(v) || voided.some((f) => v.includes(f)))) faults.push(`${name}: "${v}" is about the process or a voided check (the facts say it); write a choice in the work and its reason`);
     else if (name === "Next" && /^none when pass\.?$/i.test(v.trim())) faults.push(`${name}: the words of the slot; write none, or the next step`);
     if (praise) faults.push(`${name}: a praise word: "${praise[0]}"; write what a person can see`);
+    const settles = draft.result === "pass" && SETTLES.exec(v);
+    if (settles) faults.push(`${name}: "${settles[0].toLowerCase()}" settles a conflict between requirements in a passing report; do not choose a reading: write BLOCKED.md and stop`);
     if (n > cap) faults.push(`${name}: ${n} characters, more than ${cap}${cap === REPORT_MAX.cjk ? " (CJK)" : ""}`);
   };
   same("the heading and facts", head, draft.head);
