@@ -41,6 +41,8 @@ Then go wide and deep. Ask breadth and depth as questions, not as a list:
   for. Do you want it?" Raw material: "An expert would start from <logs, data, code, users>, not from
   <summary>. Do you have it?" Evidence: "What, other than me or you, shows that it is right?"
 
+Write each term as `<term>: <meaning> → <what it adds>`: a check, a method or an edge case that the
+term brings to the task (idempotent → "run it twice, same output"). A term that adds nothing is cut.
 Keep only the terms, fields and methods that the person confirms. Do not invent a source.
 Ask one counter question, and mark it `[counter]` in the log: "What happens if we do not do it?" or
 "Where is this most likely wrong?"

@@ -548,7 +548,7 @@ const SOURCE = /(\((A\d+(?:,\s*A\d+)*)\)|\[inferred\])\s*$/;
 const BRIEF_HINTS = {
   Request: "the person's words, word for word", Goal: "what the person wants, and why", "Done when": "what the person sees when it is done",
   "Must not change": "what must stay as it is", "Problem shapes": "breadth: the problems that the request could be, and which one it is",
-  Terms: "<term>: <meaning in one sentence>, the terms the person confirmed", "Neighbour fields": "breadth: <field>: what carries over; where it breaks",
+  Terms: "<term>: <meaning> → <what it adds: a check, a method or an edge case>; only the terms the person confirmed", "Neighbour fields": "breadth: <field>: what carries over; where it breaks",
   "Blind spots": "breadth: what the person did not mention but should care about",
   "Expert method": "depth: what a top expert would do here: where to start, the methods and tools", "Raw material": "depth: the rawest material to start from (logs, data, code, users)",
   Evidence: "what, other than the agent and the person, shows that it is right: a command in `backticks`, a file, a URL, or \"person: <who> <does what>\"",
@@ -585,6 +585,7 @@ export function briefFaults(text) {
       const cited = src[2] ? src[2].split(/,\s*/).map((a) => Number(a.slice(1))) : [];
       for (const n of cited.filter((n) => !qs.has(n))) faults.push(`${s}: A${n} is not in the Interview: ${x}`);
       if (cited.length) { heard = true; heardIn.add(s); }
+      if (s === "Terms" && !/(→|->)\s*\S/.test(x.replace(SOURCE, ""))) faults.push(`Terms: no "→ <what it adds>" (a check, a method or an edge case); cut a term that adds nothing: ${x}`);
       if (s === "Evidence") {
         const vague = [...new Set([...x.matchAll(VAGUE)].map((m) => m[0]))];
         if (vague.length) faults.push(`Evidence: a vague word (${vague.map((w) => `"${w}"`).join(", ")}); say what a script or a person sees: ${x}`);

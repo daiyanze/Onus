@@ -383,9 +383,10 @@ test("brief: the skeleton has each section and is not complete; a filled brief h
   for (const s of BRIEF_SECTIONS) assert.ok(faults.some((f) => f.includes(s)), `no fault for the empty ${s}`);
   const filled = BRIEF_SECTIONS.map((s) => `## ${s}\n${{
     Request: "add a --json flag", Interview: "Q1: who reads it?\nA1: a script.\nQ2 [counter]: what if we do not do it?\nA2: I parse CSV.",
-    Confirmed: "- words: yes\n- next: /onus", Evidence: "- `app --json | jq .` exits 0 (A1)",
+    Confirmed: "- words: yes\n- next: /onus", Evidence: "- `app --json | jq .` exits 0 (A1)", Terms: "- idempotent: same result twice → a check that runs it twice (A1)",
   }[s] ?? "- a line (A1, A2)"}\n`).join("\n");
   assert.deepEqual(briefFaults(filled), []);
+  assert.match(briefFaults(filled.replace(" → a check that runs it twice", "")).join("\n"), /Terms: no "→/);
   assert.match(briefFaults(filled.replace("exits 0 (A1)", "works (A1)")).join("\n"), /vague word \("works"\)/);
   assert.match(briefFaults(filled.replace("- a line (A1, A2)", "- a line (A1, A7)")).join("\n"), /A7 is not in the Interview/);
 });
@@ -393,7 +394,7 @@ test("brief: the skeleton has each section and is not complete; a filled brief h
 test("brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks", () => {
   const filled = BRIEF_SECTIONS.map((s) => `## ${s}\n${{
     Request: "add a --json flag", Interview: "Q1: who reads it?\nA1: a script.\nQ2 [counter]: what if we do not do it?\nA2: I parse CSV.",
-    Confirmed: "- words: yes\n- next: /onus", Evidence: "- `app --json | jq .` exits 0 (A1)", Terms: "- a term [inferred]",
+    Confirmed: "- words: yes\n- next: /onus", Evidence: "- `app --json | jq .` exits 0 (A1)", Terms: "- a term: a meaning → an edge case [inferred]",
   }[s] ?? "- a line (A1, A2)"}\n`).join("\n");
   const next = briefNextRound(filled);
   assert.match(next, /^- round 1: yes\n- words:$/m);
@@ -401,6 +402,6 @@ test("brief: the next round keeps the words; the cap of 10 is for each round; th
   const more = (n) => next.replace("--- round 2 ---\n", `--- round 2 ---\n${Array.from({ length: n }, (_, i) => `Q${i + 3}: ok?\nA${i + 3}: ok.\n`).join("")}`).replace(/^- words:$/m, "- words: best");
   assert.deepEqual(briefFaults(more(30)), []);
   const prompt = briefPrompt(filled);
-  assert.match(prompt, /- a term \(assumed\)/);
+  assert.match(prompt, /- a term: a meaning → an edge case \(assumed\)/);
   assert.doesNotMatch(prompt, /\(A\d|Q1:/);
 });
