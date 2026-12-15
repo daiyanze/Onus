@@ -53,6 +53,10 @@ it with 'unless', 'except', 'takes precedence', or an example that shows the res
 pair in `COVERAGE.md` as `- resolved: R<a> vs R<b>: "<the request's own words>"`, and write the
 checks as the request says.
 
+A project test that asserts what a requirement forbids is not a conflict: the request decides.
+Correct that test to the request's words, name the test and the requirement in the report, and do
+not stop on it. Only two requirements of the request itself can conflict.
+
 ## 3. Make each check tight
 
 - Write the check of each requirement from the request's own words and from each example that

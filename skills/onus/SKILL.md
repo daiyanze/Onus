@@ -61,6 +61,9 @@ part: make each open choice, and write it with its reason in the PR.
    holds, `tried:` the input where they disagree) and stop. Never report done while a conflict is
    open. `BLOCKED.md` blocks only while a locked check fails: when every check and the tests pass,
    `onus verify` fails (exit 1), as the conflict is not real; remove `BLOCKED.md` and finish.
+   A project test that asserts what a requirement forbids is not a conflict: the request decides.
+   Correct that test to the request's words, name the test and the requirement in the report, and
+   do not stop on it. Only two requirements of the request itself can conflict.
 8. **Deliver.** Write the draft of `onus report <sprint>` to a file outside the work tree, fill each `<...>` (ship skill step 2), and run `onus report <sprint> --check <file> --body > <body>` until it exits 0.
    `<body>` is the PR body. Push and open the PR to the base branch with it
    (`gh pr create --body-file <body>`). The gate (`onus ci`) runs it all again in clean copies.
