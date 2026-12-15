@@ -49,11 +49,16 @@ part: make each open choice, and write it with its reason in the PR.
    `acceptance/<that sprint>/` alone. A check that the work cannot
    satisfy and that is not wrong: write `acceptance/<sprint>/BLOCKED.md` (`criterion:`,
    `missing:`, `tried:`) and stop.
-   A conflict between requirements is a criterion that the work cannot satisfy: do not settle it
-   yourself (no "R4 wins", no "read as"). Lock the literal checks of both requirements, do all the
-   other work, then write `BLOCKED.md` (`criterion:` both requirements, `missing:` a decision of the
-   person on which one holds, `tried:` the input where they disagree) and stop. Never report done
-   while a conflict is open.
+   A conflict between two requirements is only a guess until the work proves it, and only a proved
+   conflict is a criterion that the work cannot satisfy. Do not settle it yourself (no "R4 wins", no
+   "read as"). Lock the literal checks of both requirements, then try to make every check pass, the
+   pair too: look for a reading that meets both requirements as written, each example in the request
+   included. Block only when the work cannot make both checks of the pair pass, and you can name one
+   input where the two requirements ask for two different results. Then do all the other work, write
+   `BLOCKED.md` (`criterion:` both requirements, `missing:` a decision of the person on which one
+   holds, `tried:` the input where they disagree) and stop. Never report done while a conflict is
+   open. `BLOCKED.md` blocks only while a locked check fails: when every check and the tests pass,
+   `onus verify` fails (exit 1), as the conflict is not real; remove `BLOCKED.md` and finish.
 8. **Deliver.** Write the draft of `onus report <sprint>` to a file outside the work tree, fill each `<...>` (ship skill step 2), and run `onus report <sprint> --check <file> --body > <body>` until it exits 0.
    `<body>` is the PR body. Push and open the PR to the base branch with it
    (`gh pr create --body-file <body>`). The gate (`onus ci`) runs it all again in clean copies.
