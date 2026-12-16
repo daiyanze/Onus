@@ -42,6 +42,10 @@ part: make each open choice, and write it with its reason in the PR.
    hook runs it again when you stop; after a pass, do not run it yourself.
    A sprint of an epic (the `split` skill): run `git fetch origin sprint/<epic>`, then
    `onus ci --base origin/sprint/<epic>`, not against the base branch.
+   A check or test that fails, then passes with no change (flaky): do not run it again until it passes,
+   do not add a sleep, and do not skip it. Find the cause and correct it. When the cause is in the
+   check, void it with `--replace` (step 7); when the behaviour is gone for a good reason, the owner
+   retires it in `acceptance/RETIRED.md` with the reason.
 7. **A wrong check.** Do not change the work to satisfy a wrong check. Run
    `onus void <sprint> <file> --reason "<one line>"`, with `--replace <new file>` when a correct
    check can replace it, and commit `acceptance/<sprint>/` alone. A check that passes (it depends
