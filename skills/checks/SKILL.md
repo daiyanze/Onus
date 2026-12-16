@@ -55,6 +55,27 @@ the `test` and `none` lines into the PR under "What no check proves".
 - Do not pin a count, a date or an exact output format that a later change or a project test can
   break: match the key words, not a whole line with `^` and `$`.
 
+## 3a. Inputs that you did not pick (generated inputs)
+
+A check with inputs that you picked can share your reading of the request. Use generated inputs
+only when the request has one of these requirements, not for each check:
+
+- **A property check**: a requirement that holds for every input (a round trip such as
+  parse(print(x)) = x, an invariant such as "the total is never negative", idempotent: doing it
+  twice gives the same result as once, or the same result as a naive version). Write a seeded
+  random loop in plain code over a few hundred inputs (edges included: empty, zero, Unicode),
+  and print the seed and the input on a fail. Add no new package: use fast-check or Hypothesis
+  only when the project already has it.
+- **A differential check**: a "must not change" requirement on a path that the work changes, with
+  no project test that covers it. Write the sha of the base commit in the check; at run time make
+  a temp copy of it (`git worktree add --detach <temp folder> <sha>`, removed at the end), give the
+  same inputs to the base and to the work, and compare the outputs. Write the intended differences
+  as a list in the check, each with the requirement that asks for it. The base and the work are the
+  same now, so pair the comparison with the new behaviour in the same check: it fails now for lack
+  of the new behaviour, and the lock takes it.
+
+The kind in `COVERAGE.md` stays `check`.
+
 ## 4. Attack each check before the lock
 
 For each check, think of the cheapest wrong change that passes it: a stub, a constant, a flag
