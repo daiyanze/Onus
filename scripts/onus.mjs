@@ -25,7 +25,9 @@ const TIMEOUT = 120_000, TAIL = 20, HEAD_LINES = 5;
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
 /** A line that switches tests off or narrows the run. */
 const TEST_MARK = /\.(skip|only|todo)\b|\bx(it|describe)\(|@pytest\.mark\.skip|\bt\.Skip\(/;
-const UNLOCKED = new Set(["LOCK.json", "BLOCKED.md", "CONFIRMED.md"]);
+const UNLOCKED = new Set(["LOCK.json", "BLOCKED.md", "CONFIRMED.md", "RISK-ANSWERS.md"]);
+/** The risk list of the project: `- <id> | <path glob or /regex/> | <question> | from: <refs>`. The answers of a sprint: acceptance/<sprint>/RISK-ANSWERS.md. */
+export const RISKS = "acceptance/RISKS.md";
 const UNSTARTED = "You started /onus, and there is no lock on a branch onus/<sprint>. Do the steps of the skill in order: the branch, the checks, onus lock, the plan commit, the work, onus verify. A small request is no reason to skip them: without the lock and onus verify, the work is not done. If a step cannot be done, report which and why.";
 
 export class Stop extends Error {
@@ -394,6 +396,11 @@ export function lateCommits(root, plan, merged = null) {
   return rows.map((row) => row.split(" ")).filter(([, at]) => Number(at) < when).map(([commit]) => commit);
 }
 
+/** The info line of verify on the risk list: none when there is no list or no item fires. The result does not change (observe). */
+function riskInfo(root, sprint, base) {
+  try { const k = risks(root, sprint, { base }); return k?.fired.length ? [`risks: ${k.fired.length} fired, ${k.open.length} without an answer (\`onus risks ${sprint}\`)`] : []; } catch (e) { return e instanceof Stop ? [`risks: ${e.message}`] : []; }
+}
+
 /** Verify a sprint: the tamper rules, then each live check and the project's tests. `log`: keep the run log and apply the caps (not in ci);
  * `write`: false gives the same result and `used` with no line in the run log and no BLOCKED.md (onus report); `outside`: a file that is not work (as BLOCKED.md is not); `tokens`: used so far (Stop hook). */
 export function verify(root, sprint, { base = null, merged = base, timeoutMs = TIMEOUT, skip = [], log = true, write = true, outside = null, tokens = null } = {}) {
@@ -416,6 +423,7 @@ export function verify(root, sprint, { base = null, merged = base, timeoutMs = T
       ...(held.length ? [`Test files that the lock holds: ${held.map(([p, { by }]) => `\`${p}\` (${by})`).join(", ")}.`] : []),
       ...(words ? [`The person confirmed the checks before the work: "${words}" (\`${dirOf(sprint)}/CONFIRMED.md\` in the plan commit).`] : []),
       ...(t.plan ? lateCommits(root, t.plan, merged).map((c) => `late (hint): ${c.slice(0, 7)} was written before the plan commit`) : []),
+      ...riskInfo(root, sprint, base),
     ];
   }
   r.failing = [...r.rows.filter((x) => !x.pass).map((x) => x.file), ...(r.tests && !r.tests.pass ? ["project tests"] : [])];
@@ -655,6 +663,35 @@ export function retiredChecks(root, sprint) {
   return rests.filter((rest) => /^[^\s/:]+:/.test(rest)).map((rest) => rest.slice(0, rest.indexOf(":"))).filter((f) => locked.includes(f));
 }
 
+/** A path glob as a regular expression: `**` any folders, `*` no slash, `?` one character. */
+const globRe = (g) => new RegExp(`^${g.split(/(\*\*\/|\*\*|\*|\?)/).map((p) => ({ "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]" })[p] ?? p.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("")}$`);
+/** The items of a risk list: { id, trigger, question, from }; a line in another shape is not an item. */
+export const riskItems = (text) => lines(text ?? "").map((l) => /^- (\S+) \| (.+?) \| (.+?) \| from: (.+?)\s*$/.exec(l)).filter(Boolean).map(([, id, trigger, question, from]) => ({ id, trigger, question, from }));
+/** The items of the risk list (of `base` when given) that the work of the sprint fires, each with its answer state. Null: no list. */
+export function risks(root, sprint, { base = null } = {}) {
+  const chain = lockVersions(root, sprint);
+  if (!chain) throw new Stop(`${dirOf(sprint)} has no plan commit: lock it and commit the plan first`);
+  const text = base ? blobAt(root, base, RISKS)?.toString("utf8") ?? null : readText(root, RISKS);
+  if (text === null) return null;
+  const outside = [".", ":(exclude)acceptance", ":(exclude).onus"];
+  const files = gitPaths(root, "diff", "--name-only", "--no-renames", chain.plan, "--", ...outside);
+  const added = lines(git(root, "diff", "-U0", "--no-renames", chain.plan, "--", ...outside)).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1));
+  const live = liveChecks(readLock(root, sprint)).map((c) => c.file), answers = new Map();
+  for (const l of lines(readText(root, `${dirOf(sprint)}/RISK-ANSWERS.md`))) { const m = /^- (\S+?):\s*(.*)$/.exec(l.trim()); if (m) answers.set(m[1], m[2].trim()); }
+  const fired = riskItems(text).filter((it) => {
+    const rx = /^\/(.+)\/([a-z]*)$/.exec(it.trigger);
+    if (!rx) return files.some((f) => globRe(it.trigger).test(f));
+    let re;
+    try { re = new RegExp(rx[1], rx[2]); } catch { throw new Stop(`${RISKS}: ${it.id}: the trigger ${it.trigger} is not a regular expression`); }
+    return added.some((l) => re.test(l));
+  }).map((it) => {
+    const a = answers.get(it.id), check = /^check\s+(\S+)$/.exec(a ?? "")?.[1], none = /^none:\s*\S/.test(a ?? "");
+    const fault = a === undefined ? "no answer" : check ? (live.includes(check) ? null : `${check} is not a live check of the lock`) : none ? null : `the answer is not "check <file>" or "none: <why>"`;
+    return { ...it, answer: a ?? null, fault };
+  });
+  return { fired, open: fired.filter((it) => it.fault) };
+}
+
 /** The setup of a clean copy (`onus ci --setup`), run there with ONUS_ROOT; the fault names the copy, or null. */
 export function setupFault(dir, root, command, timeoutMs = TIMEOUT) {
   if (!command) return null;
@@ -819,7 +856,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus risks <sprint> [--base <ref>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -861,6 +898,16 @@ function main(argv) {
     // the PR body: the filled report, then the report of verify, folded
     process.stdout.write(body ? `${text.trimEnd()}\n\n<details><summary>onus verify</summary>\n\n${d.verify}</details>\n` : `${file}: a filled report.\n`);
     return 0;
+  }
+  if (command === "risks") {
+    const base = flag(args, "--base"), [sprint] = args;
+    if (!sprint) throw new Stop(USAGE);
+    if (base) needBase(root, base);
+    const k = risks(root, sprint, { base });
+    if (!k) { console.log(`no ${RISKS}: no risk item.`); return 0; }
+    console.log([`## onus risks ${sprint}: ${k.fired.length} fired, ${k.open.length} without an answer`, "", ...k.fired.map((it) => `- ${it.id} (from: ${it.from}): ${it.question} | ${it.fault ? `${it.fault}${it.answer ? ` ("${it.answer}")` : ""}` : it.answer}`),
+      ...(k.open.length ? ["", `Answer each in ${dirOf(sprint)}/RISK-ANSWERS.md: \`- <id>: check <file>\` (onus lock ${sprint} --add <file>) or \`- <id>: none: <why>\`.`] : [])].join("\n"));
+    return k.open.length ? 1 : 0;
   }
   if (command === "brief") {
     const file = flag(args, "--check"), prompt = flag(args, "--prompt", false), [name] = args;

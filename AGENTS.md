@@ -11,7 +11,7 @@ It ships as the core skill (`skills/onus/SKILL.md`), eight helper skills
 (`checks`, `split`, `ship`, `auto`, `brief`, `interrogate`, `blast-radius`, `correct`; the last four
 adapted from pstack, MIT, with its LICENSE in their folders; the person starts
 them), one script,
-`scripts/onus.mjs` (`lock`, `verify`, `ci`, `void`, `guard`, `report`, `brief`), a Stop hook and a
+`scripts/onus.mjs` (`lock`, `verify`, `ci`, `void`, `guard`, `report`, `brief`, `risks`), a Stop hook and a
 PreToolUse guard in `hooks/`,
 and the reusable gate workflow `.github/workflows/onus-verify.yml`. The old
 commands, sprints and evidence files are in the git history (before the
