@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "sprint": "gate-modes",
+  "request": "Grant (2026-12-15): \"按顺序来\" — build Onus #457 now (after #458). The issue:\n\nRecord how each commit was verified, \"none\" included, so unverified work can be queried; and let the gate run in off / observe / enforce so a new rule can be watched before it blocks.\n\n- `onus ci` lists each commit of the pull request with how it was verified: the sprint that covers it and its result, a plan commit, or `none`.\n- Gate mode input on `onus-verify.yml` and a flag on `onus ci`: `off`, `observe` (run, write the would-block result to the job summary, exit 0), `enforce` (today).\n- The anti-stuck rule of the blog (let the commit through after 2 blocks) is not wanted: the caps and BLOCKED.md of Onus end the loop.\n- Cost: pure script, about 0 model tokens.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 64 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.53728\n  type: 'test'\n  ...\n1..64\n# tests 64\n# suites 0\n# pass 64\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 28494.767725\nnpm notice\nnpm notice New major version of npm available! 10.9.9 -> 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-modes.mjs": "4c827d1ebb000e8d4c1ce65cda1edea69c28fef205807ca8b3dc0390fb2bc61b",
+    "2-commits.mjs": "f0092f3856695f2ac6d2d9799b193bb5be1893e5d5866d98ff5b825afcf866ea",
+    "3-workflow.mjs": "a2b6bfc0d08adef1d054cb7b67e48c49f9e14b7413b8a1bdab8917858eff63e2",
+    "COVERAGE.md": "977c2b3497a69da7946a0b137bbd167474894403fb1297af85983d28741e4525",
+    "REQUEST.md": "242c8ed8c85a9120c94989b0dd84edda716cbbd6eb07eb89d6293e27be5e86ba",
+    "repo.mjs": "7f40d9fde24c5be025f235637d099c502a0e6c009439fd8196079fa7783b40e7",
+    "4-commits.mjs": "410939a3ac705692d9970e3f4ad32faf0e4a68a4885c1e7fbfcccca659154830"
+  },
+  "checks": [
+    {
+      "file": "1-modes.mjs",
+      "failExit": 1,
+      "failOutput": "ci --mode observe with a failing check: exit 1, expected 0\n## onus ci: fail\n\nBase `main` · sprint: s1\n\n### s1: fail\n\n1 of 2 checks pass · head c4c89c9 · plan 2fcc7b7 · lock 64201e55ad2a\n\n- FAIL `2-world.sh` (1):\n  ```\n  (no output)\n  ```\n- pass `1-hello.sh`: app.txt says hello"
+    },
+    {
+      "file": "2-commits.mjs",
+      "failExit": 1,
+      "failOutput": "ci with no sprint: the first commit 980fd9e is not listed as none:\n## onus ci: pass\n\nBase `main` · no sprint in this pull request"
+    },
+    {
+      "file": "3-workflow.mjs",
+      "failExit": 1,
+      "failOutput": "onus-verify.yml has no input mode with default enforce"
+    }
+  ],
+  "added": [],
+  "voids": [
+    {
+      "file": "2-commits.mjs",
+      "reason": "it takes the first line with the short sha, which is the summary line of verify; the commit line starts with '- <sha>'",
+      "voidExit": 1,
+      "voidOutput": "the plan commit 65a02b8 is not listed as plan s3:\n## onus ci: pass\n\nBase `main` · sprint: s3\n\n### s3: pass\n\n2 of 2 checks pass · head ba69224 · plan 65a02b8 · lock 9633039990e8\n\n- pass `1-hello.sh`: app.txt says hello\n- pass `2-world.sh`: app.txt says world\n\n### Commits\n\n3 commits · 0 with no sprint (none)\n\n- 65a02b8 plan: s3: plan s3\n- 82639ff work: hello: s3 pass\n- ba69224 work: world: s3 pass",
+      "replace": "4-commits.mjs",
+      "failExit": 1,
+      "failOutput": "ci with no sprint: the first commit 29ec3fe is not listed as none:\n## onus ci: pass\n\nBase `main` · no sprint in this pull request"
+    }
+  ]
+}

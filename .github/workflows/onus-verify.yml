@@ -29,6 +29,10 @@ on:
         description: A command that makes a clean copy ready for its checks and tests, for example "npm ci".
         type: string
         default: ''
+      mode:
+        description: off (no check runs), observe (run and report, never block) or enforce (the result is the status).
+        type: string
+        default: enforce
 
 permissions:
   contents: read
@@ -62,7 +66,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.ref }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           SETUP: ${{ inputs.setup }}
+          MODE: ${{ inputs.mode }}
         run: |
           if [ -n "$SETUP" ]; then set -- --setup "$SETUP"; fi
           case "$HEAD_REF" in onus/*) set -- "$@" --require-sprint ;; esac
-          node "$GITHUB_WORKSPACE/gate/scripts/onus.mjs" ci --base "origin/$BASE" "$@"
+          node "$GITHUB_WORKSPACE/gate/scripts/onus.mjs" ci --base "origin/$BASE" --mode "$MODE" "$@"
