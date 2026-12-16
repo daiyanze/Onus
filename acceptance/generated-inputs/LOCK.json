@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "sprint": "generated-inputs",
+  "request": "Grant (2026-12-15): \"按顺序来\" — build Onus #455 after #458 and #457. The issue:\n\nChecks today use inputs that the same agent picked, so a check can share the agent's reading of the request. Generated inputs and an old-system oracle test inputs nobody picked.\n\n- checks skill: for a requirement of the form \"for every input X holds\" (round trip, invariant, idempotent, same result as the naive version), write a property check: a seeded random loop in plain node (no new dependency; fast-check/Hypothesis only when the project already has it), a few hundred inputs, print the seed on fail.\n- For \"must not change\" requirements (refactor, migration): a differential check that runs the base commit and the work on the same inputs in a temp copy and compares output, with a written list of intended differences.\n- COVERAGE.md kind stays `check`; the lock and tamper rules do not change.\n- Cost: only on tasks with such a requirement; the generated inputs run as a script, 0 model tokens.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 63 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 5.220905\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 64 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.532134\n  type: 'test'\n  ...\n1..64\n# tests 64\n# suites 0\n# pass 64\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 39356.402653"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-property.mjs": "0ee3ecda46d879eaced1a148118878ac16b27c9b135bbeade204c9f99b728c0c",
+    "2-differential.mjs": "cda5c017a68bcf809d3a1fc78fe5d64cab6db049da26401abdf7911b939efcb9",
+    "3-scope.mjs": "dbbaed28772e45f6391ab401985129e01f2346f4756f5c0276e0f89df1e89261",
+    "COVERAGE.md": "ffefa9bc9b9c48efafaeddc4ea183b866b1b60662ffec96d36fb3286e9ade5a2",
+    "REQUEST.md": "05025fb6b03ddf156f46c08c02249290f5258813fdd522cc4f40819e7b0b7583",
+    "skill.mjs": "1f279c8a0d4ce00d3629bfdec275d07973a05399a691ec6b9a69a75f4db392b8"
+  },
+  "checks": [
+    {
+      "file": "1-property.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not name a property check"
+    },
+    {
+      "file": "2-differential.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not name a differential check"
+    },
+    {
+      "file": "3-scope.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill has no section on generated inputs"
+    }
+  ],
+  "added": []
+}
