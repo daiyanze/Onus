@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "sprint": "risk-list",
+  "request": "Grant (2026-12-15): \"按顺序来\" — build Onus #456 after #455. Default-on only after the onus-test eval (#458) shows a gain. The issue:\n\nHidden requirements (the ones the request does not say) are where a lone agent goes wrong. A checklist whose items fire from the diff asks only the questions that apply.\n\n- `acceptance/RISKS.md` (project-owned, read from the base branch like the gate): each line has a trigger (a path glob or a diff regex), a question, and the PRs/issues it came from.\n- `onus risks <sprint>` (script, 0 model tokens) matches triggers against the work diff and prints only the fired items. The agent answers each one before verify: a new check (`lock --add`) or a `none` line with the reason. The report lists fired items and answers.\n- Starts empty; items come from rule extraction (#459), not invented.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 63 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 2.46266\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 64 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.070786\n  type: 'test'\n  ...\n1..64\n# tests 64\n# suites 0\n# pass 64\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 28976.391868"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-fire.mjs": "ac3d2e45c245fceff28b3604242055e3c6f4ae640aa6ab76ab8f48dc6ccdfe85",
+    "2-answers.mjs": "6a0ff6f67c7078bb24520d30dda4f32e7e6fc46355006ccba9491da30c37dd81",
+    "3-base.mjs": "0cba36089925672301e58a99da82eac6a9628621fec64853e93a0336769a7e83",
+    "4-verify.mjs": "1eb88654e4ee8e9d41d88d5ea1a6c5d84fb03cfd753472dbd4f2460cd716dda6",
+    "5-docs.mjs": "7bb2edd68de5d4fd9f1572fbf88e24f24d2a2eaa454c10e9e224a588c808141a",
+    "COVERAGE.md": "5b557823969034b77b26b259c71da8a8dfeeea38f3686d71325f89a0d6c35577",
+    "REQUEST.md": "268bad2dba2bbbc799e00dc50156d56090d380cafe18a80305697493bfb069c6",
+    "repo.mjs": "0039361f68ee789d0a3d3520e49f2a1dcc4587859be193423a93a7c875f246c3",
+    "risks.mjs": "a3ca88482bce1c5bfb2bf0ff2cff6f9d2dbd81ddf71bfef3058a354541ccb146"
+  },
+  "checks": [
+    {
+      "file": "1-fire.mjs",
+      "failExit": 1,
+      "failOutput": "onus risks: the path item K1 does not fire for data/users.json:\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook"
+    },
+    {
+      "file": "2-answers.mjs",
+      "failExit": 1,
+      "failOutput": "onus risks with the answer \"- K1: check 9-nope.mjs\": exit 1, expected 1 naming K1:\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook"
+    },
+    {
+      "file": "3-base.mjs",
+      "failExit": 1,
+      "failOutput": "onus risks --base main does not take the list of main:\nonus: the command is not complete or not known.\nusage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook"
+    },
+    {
+      "file": "4-verify.mjs",
+      "failExit": 1,
+      "failOutput": "verify does not print \"- risks: 2 fired, 2 without an answer\":\n## onus verify s1: pass\n\n2 of 2 checks pass · head 025e137 · plan 0e7ebf1 · lock 64201e55ad2a\n\n- pass `1-hello.sh`: app.txt says hello\n- pass `2-world.sh`: app.txt says world"
+    },
+    {
+      "file": "5-docs.mjs",
+      "failExit": 1,
+      "failOutput": "README does not name onus risks <sprint>, acceptance/RISKS.md and RISK-ANSWERS.md"
+    }
+  ],
+  "added": []
+}

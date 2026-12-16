@@ -34,7 +34,9 @@ part: make each open choice, and write it with its reason in the PR.
    `onus lock <sprint> --redo` with the flags of the first lock, then show the new list and stop.
 5. **Work.** Do the work in small commits after the plan commit. Do not edit a locked check.
 6. **Verify.** While you work, run a single check file (`node acceptance/<sprint>/<n>-<name>.mjs`)
-   and the tests near the change, not `onus verify`. When they pass, commit the work and run
+   and the tests near the change, not `onus verify`. When the project has `acceptance/RISKS.md`, run
+   `onus risks <sprint>` and answer each item that it prints (a new check with `onus lock <sprint> --add`,
+   or `none` with the reason) until it exits 0. When the checks pass, commit the work and run
    `onus verify <sprint>` once. A fail: correct the work, then run it again. Exit codes: 0 pass,
    1 fail, 2 tamper, 3 blocked or capped (a cap of the lock is reached: stop and report). The Stop
    hook runs it again when you stop; after a pass, do not run it yourself.
