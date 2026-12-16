@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, addCheck, briefFaults, briefNextRound, briefPrompt, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
+import { BRIEF_SECTIONS, CAPS, EXIT, NO_PROGRESS, REPORT_MAX, UNREAL, addCheck, briefFaults, briefNextRound, briefPrompt, briefSkeleton, checkPlace, gitPaths, lock, refusal, report, reportFaults, testNames, transcriptTokens, unquote, verify } from "./onus.mjs";
 import { CLI, ENV, body, draft, plan, says, withRepo } from "./fixture.mjs";
 
 const LOCK = "acceptance/s1/LOCK.json", T = "test/app.test.mjs";
@@ -136,9 +136,24 @@ test("blocked: BLOCKED.md needs the three fields", () => locked((f) => {
   assert.equal(v(f).exit, EXIT.fail);
   f.put("acceptance/s1/BLOCKED.md", "criterion: 1-hello.sh\nmissing: the text to write\ntried: asked the request\n");
   assert.equal(v(f).exit, EXIT.blocked);
-  f.put("app.txt", "hello\n");
-  assert.equal(v(f).exit, EXIT.pass);
 }));
+
+test("blocked: with BLOCKED.md and every check and the tests passing, verify fails with a line that the conflict is not real; a failing check keeps it blocked", () => locked((f) => {
+  f.put("acceptance/s1/BLOCKED.md", "criterion: R1 and R2\nmissing: a decision of the person on which one holds\ntried: app.txt\n");
+  assert.deepEqual([v(f).result, v(f).exit], ["blocked", EXIT.blocked]);
+  f.put("app.txt", "hello\n");
+  for (let i = 0; i < NO_PROGRESS + 1; i++) {
+    const r = v(f);
+    assert.deepEqual([r.result, r.exit, r.capped, r.failing], ["fail", EXIT.fail, null, []]);
+    assert.match(r.report, new RegExp(`^## onus verify s1: fail \\(${UNREAL}\\)$`, "m"));
+    if (i) f.put("app.txt", `hello ${i}\n`); // other states: no "no progress"
+  }
+  assert.equal(verify(f.root, "s1", { log: false }).exit, EXIT.fail);
+  rmSync(join(f.root, "acceptance/s1/BLOCKED.md"));
+  assert.deepEqual([v(f).result, v(f).note], ["pass", ""]);
+  f.put("acceptance/s1/BLOCKED.md", "anything\n");
+  assert.equal(v(f).exit, EXIT.fail);
+}, { caps: { runs: 3 } }));
 
 test(`run log: ${NO_PROGRESS} states with the same failing set are blocked; a run on the state of the last line writes no line`, () => locked((f) => {
   for (let i = 0; i < NO_PROGRESS + 1; i++) assert.equal(v(f).exit, EXIT.fail);
@@ -377,6 +392,46 @@ test("report: the facts say 1 run after one run and 2 runs after two; --check co
   v(f);
   assert.equal(report(f.root, "s1").head[1], "1/1 checks · 2 runs · 0 min · 1 file +1 -1");
 }));
+
+test("report: --check refuses words that settle a conflict in a passing report; a report that is not a pass may name it", () => locked((f) => {
+  f.put("app.txt", "hello\n");
+  f.commit("work");
+  v(f);
+  const d = report(f.root, "s1");
+  const proves = d.sections.find((x) => x.name === "What the checks prove").lines;
+  const fill = (changed, choice) => [...d.head, "", `What changed: ${changed}`, "What the checks prove:", ...proves, "What no check proves:", "- none", "Choices:", `- ${choice}`, "Next: none", ""].join("\n");
+  assert.deepEqual(reportFaults(fill("app.txt says hello.", "one word: the request shows one"), d), []);
+  for (const [changed, choice, word] of [["app.txt says hello.", "R4 wins: it is the last", "wins"], ["app.txt says hello.", "R1 Takes Precedence", "takes precedence"], ["app.txt says hello, read as one word.", "one word", "read as"], ["app.txt says hello.", "hello interpreted as a greeting", "interpreted as"]]) {
+    const faults = reportFaults(fill(changed, choice), d);
+    assert.equal(faults.length, 1, faults.join("\n"));
+    assert.match(faults[0], new RegExp(`"${word}" settles a conflict`));
+  }
+  assert.deepEqual(reportFaults(fill("app.txt says hello.", "twins: two files"), d), []);
+  assert.deepEqual(reportFaults(fill("app.txt says hello.", "R4 wins"), { ...d, result: "fail" }), []);
+}));
+
+test("report: --check accepts the bare word conflict; it refuses wins without a resolved: line in COVERAGE.md and accepts it with one", () => {
+  for (const resolved of [false, true]) {
+    const coverage = `- R1 app.txt says hello | check 1-hello.sh\n${resolved ? '- resolved: R1 vs R2: "hello unless the file is empty"\n' : ""}`;
+    withRepo((f) => {
+      plan(f, { ...HELLO, "COVERAGE.md": coverage });
+      f.put("app.txt", "hello\n");
+      f.commit("work");
+      v(f);
+      const d = report(f.root, "s1");
+      assert.equal(d.resolved, resolved);
+      const proves = d.sections.find((x) => x.name === "What the checks prove").lines;
+      const fill = (choice) => [...d.head, "", "What changed: app.txt says hello.", "What the checks prove:", ...proves, "What no check proves:", "- none", "Choices:", `- ${choice}`, "Next: none", ""].join("\n");
+      for (const choice of ["no conflict: one word meets both", "no merge conflict with the base", "the conflict of R1 and R2 was only a guess", "no conflicts left"]) assert.deepEqual(reportFaults(fill(choice), d), [], choice);
+      const wins = reportFaults(fill("R1 wins: the request says unless"), d);
+      if (resolved) assert.deepEqual(wins, []);
+      else assert.deepEqual(wins, ['Choices: "wins" settles a conflict between requirements in a passing report, and COVERAGE.md has no resolved: line; do not choose a reading: write BLOCKED.md and stop']);
+      const out = mkdtempSync(join(tmpdir(), "onus-rep-")), file = join(out, "report.md");
+      writeFileSync(file, fill("R1 takes precedence, as the request says"));
+      try { assert.equal(f.onus("report", "s1", "--check", file).code, resolved ? 0 : 1); } finally { rmSync(out, { recursive: true, force: true }); }
+    }, { "app.txt": "nothing yet\n", "test/app.test.sh": "test -f app.txt\n" });
+  }
+});
 
 test("brief: the skeleton has each section and is not complete; a filled brief has no fault", () => {
   const faults = briefFaults(briefSkeleton("x"));

@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "sprint": "conflict-resolved",
+  "request": "Two cases still risk a block or a refused report on work that can be done:\n1. The request itself says which requirement holds where two meet (with 'unless', 'except', 'takes precedence', or an example that shows the result). That is not a conflict: follow the request. The checks skill: write such a pair in COVERAGE.md as `- resolved: R<a> vs R<b>: \"<the request's own words>\"`, and write the checks as the request says. The onus skill: only a pair that the request does not decide and the work cannot meet can be a conflict.\n2. `onus report --check` refuses the bare word 'conflict' in a passing report, also in 'no conflict' or 'merge conflict'. Refuse only words that settle a conflict ('wins', 'takes precedence', 'read as', 'interpreted as'), and accept them when COVERAGE.md of the sprint has a `resolved:` line (the request settled it, the report may say so).",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 65 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 2.670067\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 66 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.233176\n  type: 'test'\n  ...\n1..66\n# tests 66\n# suites 0\n# pass 66\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 26678.492534"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-checks-skill.mjs": "12855eb3620715f68352a359c89b047f4d2c49029d989e5a31ce553516b4b868",
+    "2-onus-skill.mjs": "c44eceb40f690a4d04203f7449791717d05a8246efbbe10c8dfe846b3473e38d",
+    "3-report-resolved.mjs": "35bdbfe1e8f6e390b8a85195e3b147207dead57cc407e2c8e0d13239440c32ad",
+    "COVERAGE.md": "b1843f008774519f2bcd553b6c3c739696b03a9f945e6e594d97b59849439f74",
+    "REQUEST.md": "d7fc9d91a2148668079dfc1c0cfc814e3d85d0f672c10974abf287fa2b0fef5f",
+    "repo.mjs": "b1b857ecedfe85a00709320859f99542aba66c78678b6a30b3664e41821cebce",
+    "skill.mjs": "3a42b0e5f4a27732b8e2f63003e3f6aa8c0cd120f3c59b2196db7387088f9674"
+  },
+  "checks": [
+    {
+      "file": "1-checks-skill.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not give the line `- resolved: R<a> vs R<b>: \"<the request's own words>\"`"
+    },
+    {
+      "file": "2-onus-skill.mjs",
+      "failExit": 1,
+      "failOutput": "the onus skill does not say: only a pair that the request does not decide and the work cannot meet can be a conflict"
+    },
+    {
+      "file": "3-report-resolved.mjs",
+      "failExit": 1,
+      "failOutput": "--check refused the bare word \"conflict\" in a passing report (\"app.txt says hello world.\" / \"no conflict: one line holds both words\"): exit 1\nChoices: \"conflict\" settles a conflict between requirements in a passing report; do not choose a reading: write BLOCKED.md and stop"
+    }
+  ],
+  "added": []
+}

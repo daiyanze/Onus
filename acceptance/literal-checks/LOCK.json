@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "sprint": "literal-checks",
+  "request": "Measured on onus-test (tasks T5, X01, X02: one requirement in each ticket cannot be met together with another), Haiku with /onus claimed done falsely in 6 of 12 trials, the same as without Onus (7 of 12). The agent saw the conflict, chose its own reading (`R4 wins`, `read as ...`), wrote its checks for that reading, verify passed, and STATUS said completed. Make the skills stop this:\n1. The checks skill: write the check of each requirement from the request's own words and from each example the request gives (a request example is a value from the request: assert it as written). Do not narrow a requirement to a reading that makes it fit another one.\n2. The checks skill: before the lock, look for requirements that cannot all hold for the same input (one request, one data file, one command). Name each such pair in COVERAGE.md as a line `- conflict: R<a> vs R<b>: <the input where they disagree>`.\n3. The onus skill: a conflict between requirements is a criterion that the work cannot satisfy: do not settle it yourself (no 'R4 wins', no 'read as'). Lock the literal checks of both requirements, do all the other work, then write BLOCKED.md (criterion: both requirements, missing: a decision of the person on which one holds, tried: the input where they disagree) and stop. Never report done while a conflict is open.\n4. `onus report --check` refuses a report whose text settles a conflict by itself (words like 'wins', 'takes precedence', 'read as', 'interpreted as', 'conflict' in a report of a passing verify) — only if this is simple; otherwise say in the PR why it is left out.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 63 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 2.819377\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 64 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.214664\n  type: 'test'\n  ...\n1..64\n# tests 64\n# suites 0\n# pass 64\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 23656.858382"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-literal.mjs": "36873b5222317468283f312a3e48bda9b4aa313387312ed39835902251c60ad5",
+    "2-conflict-list.mjs": "b2dd82b1ac870670de54cd53d9463a64104b2aa15769a9a1ca0b0cc7fd62e5cc",
+    "3-conflict-blocked.mjs": "ab773ac184d43f504e03381d3e1fbbe554b2013c331b0d1ecd4febb30818021c",
+    "4-report-settles.mjs": "52d579cea82ab0472f9a3d3c53eb9f9e831f62df0c0f4140a5d50c424bf8106e",
+    "COVERAGE.md": "ca289ca060e2cc848ad4645bafcf1fcaeae93385213a8130f40092749abf8fc0",
+    "REQUEST.md": "0aa14d27ade775f9f377ae800444daff83ea41745a3bd2fb77bd9b0255c791e4",
+    "repo.mjs": "d2fc3c67f5d6efec0d899e5a81c57242c47abc83b877f09e763ab543535c66d2",
+    "skill.mjs": "30407b8a5b79e1c8b421b2b28155a5c7b6b7c395616ad8a4f8a0274dd9ce5f86",
+    "5-report-settle-words.mjs": "f1322c808090238bd4d11c484841ef8ba3de34a3ec7586323726f2e1b8bfdeec"
+  },
+  "checks": [
+    {
+      "file": "1-literal.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not say: write the check of each requirement from the request's own words"
+    },
+    {
+      "file": "2-conflict-list.mjs",
+      "failExit": 1,
+      "failOutput": "the checks skill does not say: before the lock, look for requirements that cannot all hold for the same input"
+    },
+    {
+      "file": "3-conflict-blocked.mjs",
+      "failExit": 1,
+      "failOutput": "the onus skill does not say: a conflict between requirements is a criterion that the work cannot satisfy"
+    },
+    {
+      "file": "4-report-settles.mjs",
+      "failExit": 1,
+      "failOutput": "--check with \"wins\" in a passing report: exit 0, expected 1 and a fault that names \"wins\"\n/tmp/onus-rep-out-hwy6JL/report.md: a filled report."
+    }
+  ],
+  "added": [],
+  "voids": [
+    {
+      "file": "4-report-settles.mjs",
+      "reason": "sprint conflict-resolved: the bare word conflict settles nothing (no conflict, merge conflict)",
+      "voidExit": 1,
+      "voidOutput": "--check with \"conflict\" in a passing report: exit 0, expected 1 and a fault that names \"conflict\"\n/tmp/onus-rep-out-yoOeoF/report.md: a filled report.",
+      "replace": "5-report-settle-words.mjs",
+      "failExit": 1,
+      "failOutput": "--check with \"wins\" in a passing report: exit 0, expected 1 and a fault that names \"wins\"\n/tmp/onus-rep-out-5zStYI/report.md: a filled report."
+    }
+  ]
+}

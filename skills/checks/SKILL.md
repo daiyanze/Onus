@@ -41,8 +41,31 @@ Write the list to `acceptance/<sprint>/COVERAGE.md`, one line each:
 The lock holds this file, so the list cannot get shorter after the lock. `onus report` copies
 the `test` and `none` lines into the PR under "What no check proves".
 
+Before the lock, look for requirements that cannot all hold for the same input (one request, one
+data file, one command). Name each such pair in `COVERAGE.md` as a line
+`- conflict: R<a> vs R<b>: <the input where they disagree>` (R<n>: line n of the list): one input
+where the two requirements ask for two different results. This line is a guess to test, not a
+decision: a conflict is only a guess until the work proves it. Write the literal check of each of
+the two, and do not choose one: step 7 of the onus skill tells what to do.
+
+A pair that the request itself decides is not a conflict: follow the request. The request decides
+it with 'unless', 'except', 'takes precedence', or an example that shows the result. Write such a
+pair in `COVERAGE.md` as `- resolved: R<a> vs R<b>: "<the request's own words>"`, and write the
+checks as the request says. A requirement that names an input (a request, a flag, a value) decides
+that input over one that covers it only in general words ('every', 'all', 'any'): the request asked
+for that exception. Write it as a `resolved:` line that quotes the named input, and follow the
+specific requirement. It is still a conflict when both requirements name the same input, or both
+cover it only in general words.
+
+A project test that asserts what a requirement forbids is not a conflict: the request decides.
+Correct that test to the request's words, name the test and the requirement in the report, and do
+not stop on it. Only two requirements of the request itself can conflict.
+
 ## 3. Make each check tight
 
+- Write the check of each requirement from the request's own words and from each example that
+  the request gives. A request example is a value from the request: assert it as written.
+- Do not narrow a requirement to a reading that makes it fit another one.
 - Run the path that a user runs: the CLI, the HTTP route, the public import. Not a private
   function, not a grep of the source.
 - Assert the exact output that the user sees (a value, a line, a status), not only the exit code.
