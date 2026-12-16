@@ -667,24 +667,41 @@ export function retiredChecks(root, sprint) {
 const globRe = (g) => new RegExp(`^${g.split(/(\*\*\/|\*\*|\*|\?)/).map((p) => ({ "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]" })[p] ?? p.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("")}$`);
 /** The items of a risk list: { id, trigger, question, from }; a line in another shape is not an item. */
 export const riskItems = (text) => lines(text ?? "").map((l) => /^- (\S+) \| (.+?) \| (.+?) \| from: (.+?)\s*$/.exec(l)).filter(Boolean).map(([, id, trigger, question, from]) => ({ id, trigger, question, from }));
+/** Whether an item fires: its path glob matches a changed file, or its /regex/ an added line. */
+function fires(it, files, added) {
+  const rx = /^\/(.+)\/([a-z]*)$/.exec(it.trigger);
+  if (!rx) return files.some((f) => globRe(it.trigger).test(f));
+  let re;
+  try { re = new RegExp(rx[1], rx[2]); } catch { throw new Stop(`${RISKS}: ${it.id}: the trigger ${it.trigger} is not a regular expression`); }
+  return added.some((l) => re.test(l));
+}
+const OUTSIDE = [".", ":(exclude)acceptance", ":(exclude).onus"];
+/** The changed files and the added lines from `from` to `to` (the work tree when null), outside acceptance/ and .onus/. */
+const changes = (root, from, to = null) => ({
+  files: gitPaths(root, "diff", "--name-only", "--no-renames", from, ...(to ? [to] : []), "--", ...OUTSIDE),
+  added: lines(git(root, "diff", "-U0", "--no-renames", from, ...(to ? [to] : []), "--", ...OUTSIDE)).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)),
+});
+/** The review of the risk list: the items that fire in none of the last `last` first-parent commits (stale), and the items whose from: names fewer than two refs (weak). */
+export function staleRisks(root, { last = 50 } = {}) {
+  const text = readText(root, RISKS);
+  if (text === null) return null;
+  const items = riskItems(text), hits = new Map(items.map((it) => [it.id, 0]));
+  const commits = lines(tryGit(root, "log", "--first-parent", "-n", String(last), "--format=%H %P", "HEAD") ?? "").map((l) => l.split(" ")).filter((c) => c[1]);
+  for (const [c, parent] of commits) { const ch = changes(root, parent, c); for (const it of items) if (fires(it, ch.files, ch.added)) hits.set(it.id, hits.get(it.id) + 1); }
+  const refs = (from) => from.split(/[,;\s]+/).filter((x) => /\S/.test(x) && x !== "and").length;
+  return { commits: commits.length, stale: items.filter((it) => hits.get(it.id) === 0), weak: items.filter((it) => refs(it.from) < 2) };
+}
+
 /** The items of the risk list (of `base` when given) that the work of the sprint fires, each with its answer state. Null: no list. */
 export function risks(root, sprint, { base = null } = {}) {
   const chain = lockVersions(root, sprint);
   if (!chain) throw new Stop(`${dirOf(sprint)} has no plan commit: lock it and commit the plan first`);
   const text = base ? blobAt(root, base, RISKS)?.toString("utf8") ?? null : readText(root, RISKS);
   if (text === null) return null;
-  const outside = [".", ":(exclude)acceptance", ":(exclude).onus"];
-  const files = gitPaths(root, "diff", "--name-only", "--no-renames", chain.plan, "--", ...outside);
-  const added = lines(git(root, "diff", "-U0", "--no-renames", chain.plan, "--", ...outside)).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1));
+  const { files, added } = changes(root, chain.plan);
   const live = liveChecks(readLock(root, sprint)).map((c) => c.file), answers = new Map();
   for (const l of lines(readText(root, `${dirOf(sprint)}/RISK-ANSWERS.md`))) { const m = /^- (\S+?):\s*(.*)$/.exec(l.trim()); if (m) answers.set(m[1], m[2].trim()); }
-  const fired = riskItems(text).filter((it) => {
-    const rx = /^\/(.+)\/([a-z]*)$/.exec(it.trigger);
-    if (!rx) return files.some((f) => globRe(it.trigger).test(f));
-    let re;
-    try { re = new RegExp(rx[1], rx[2]); } catch { throw new Stop(`${RISKS}: ${it.id}: the trigger ${it.trigger} is not a regular expression`); }
-    return added.some((l) => re.test(l));
-  }).map((it) => {
+  const fired = riskItems(text).filter((it) => fires(it, files, added)).map((it) => {
     const a = answers.get(it.id), check = /^check\s+(\S+)$/.exec(a ?? "")?.[1], none = /^none:\s*\S/.test(a ?? "");
     const fault = a === undefined ? "no answer" : check ? (live.includes(check) ? null : `${check} is not a live check of the lock`) : none ? null : `the answer is not "check <file>" or "none: <why>"`;
     return { ...it, answer: a ?? null, fault };
@@ -856,7 +873,7 @@ function flag(args, name, takesValue = true) {
   return takesValue ? value ?? null : i >= 0;
 }
 const publish = (report) => { process.stdout.write(report); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report); };
-const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus risks <sprint> [--base <ref>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
+const USAGE = "usage: onus lock <sprint> --tests \"<command>\" | --no-tests [--confirm] [--max-runs <n>] [--max-minutes <n>] [--max-tokens <n>] [--redo] | --add <file> | --confirmed \"<words>\"\n       onus verify <sprint> [--base <ref>] | onus verify --hook\n       onus report <sprint> [--check <file> [--body]]\n       onus ci --base <ref> [--setup \"<command>\"] [--require-sprint]\n       onus void <sprint> <file> --reason \"<text>\" [--replace <file>]\n       onus risks <sprint> [--base <ref>] | onus risks --stale [--last <n>]\n       onus brief <name> | onus brief --check <file> | onus brief <name> --prompt\n       onus guard --hook";
 
 function main(argv) {
   const args = [...argv], command = args.shift();
@@ -900,7 +917,17 @@ function main(argv) {
     return 0;
   }
   if (command === "risks") {
-    const base = flag(args, "--base"), [sprint] = args;
+    const base = flag(args, "--base"), stale = flag(args, "--stale", false), last = flag(args, "--last"), [sprint] = args;
+    if (stale) {
+      if (last !== null && !/^[1-9]\d*$/.test(last)) throw new Stop(`--last is a positive integer, not ${last}`);
+      const k = staleRisks(root, { last: last ? Number(last) : 50 });
+      if (!k) { console.log(`no ${RISKS}: no risk item.`); return 0; }
+      const both = new Set([...k.stale, ...k.weak].map((it) => it.id));
+      console.log([`## onus risks --stale: ${k.stale.length} stale in the last ${k.commits} commits, ${k.weak.length} with fewer than two refs`, "",
+        ...[...both].map((id) => { const it = [...k.stale, ...k.weak].find((x) => x.id === id); return `- ${id} (from: ${it.from}): ${it.question} | ${[k.stale.includes(it) ? `stale: fired in none of the last ${k.commits} commits` : null, k.weak.includes(it) ? "needs two or more PRs or issues in from:" : null].filter(Boolean).join("; ")}`; }),
+        ...(both.size ? ["", `Remove a stale item, or keep it with a reason in the pull request; give a weak item a second ref or remove it.`] : [])].join("\n"));
+      return 0;
+    }
     if (!sprint) throw new Stop(USAGE);
     if (base) needBase(root, base);
     const k = risks(root, sprint, { base });

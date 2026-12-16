@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "sprint": "prune-rules",
+  "request": "Grant (2026-12-15): \"按顺序来\" — build Onus #459 last, after the risk list (#456). The issue:\n\nSkill text, checks and rules only grow unless pruned. A rule is born only when the same issue shows in 2+ PRs and can be seen from a diff; rules are tidied on a routine; flaky tests are never skipped, slept or retried.\n\n- Flaky policy in the onus skill (text only): a check or test that fails then passes with no change is not retried or slept; find the cause, or void it with `onus void --replace` / retire it with a reason.\n- Rule birth: a RISKS.md item needs 2 PRs/issues as `from:` and a diff trigger.\n- Pruning: `onus risks --stale` lists items that have not fired in N merged PRs; a monthly review removes them.\n- Cost: about 0 per Onus run.",
+  "tests": "npm test",
+  "testsAtLock": {
+    "exit": 0,
+    "output": "ok 63 - brief: the skeleton has each section and is not complete; a filled brief has no fault\n  ---\n  duration_ms: 2.73517\n  type: 'test'\n  ...\n# Subtest: brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\nok 64 - brief: the next round keeps the words; the cap of 10 is for each round; the prompt has no source marks\n  ---\n  duration_ms: 1.084504\n  type: 'test'\n  ...\n1..64\n# tests 64\n# suites 0\n# pass 64\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 33072.070342"
+  },
+  "caps": {
+    "runs": 10,
+    "minutes": 120,
+    "tokens": null
+  },
+  "files": {
+    "1-stale.mjs": "24d267e6f10f3547b7e497b65653e1f13efbf735bfd69b274fb38b994be02daf",
+    "2-weak.mjs": "e8d5b88b0b9eccf37c2616beb127f13d582234be1c551b344c3f9784b1fabcd2",
+    "3-flaky.mjs": "b1af7ee46ebec3437b09fb18887d3bd1fe50a4091c4bcc3f090735c2ace320dc",
+    "4-docs.mjs": "48525178eecb62947132c2cb4b8ab71e3574db274732c110adf4a2a8482fce3c",
+    "COVERAGE.md": "842e8baeade65d2baa7cebb371b657e52a077afd978df35c0bf3b40d79a8caab",
+    "REQUEST.md": "f84b493ae2fed74e6f2060117436014e52a83ac489dd0eae46a05040be7ad153",
+    "repo.mjs": "553870492e324dc2e9a71d444768c4b89a230d886a4f28e0bcc4b3e1406252df"
+  },
+  "checks": [
+    {
+      "file": "1-stale.mjs",
+      "failExit": 1,
+      "failOutput": "onus risks --stale --last 3: exit 1, expected 0:\nonus: acceptance/--stale has no plan commit: lock it and commit the plan first"
+    },
+    {
+      "file": "2-weak.mjs",
+      "failExit": 1,
+      "failOutput": "onus risks --stale does not list K1 (from: one ref) as needing two or more refs:\nonus: acceptance/--stale has no plan commit: lock it and commit the plan first"
+    },
+    {
+      "file": "3-flaky.mjs",
+      "failExit": 1,
+      "failOutput": "the onus skill does not name a check or test that fails, then passes with no change"
+    },
+    {
+      "file": "4-docs.mjs",
+      "failExit": 1,
+      "failOutput": "README does not name onus risks --stale"
+    }
+  ],
+  "added": []
+}
